@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Demo a handoff, create local worker files, check an entry or simulate a queue
-// with the vendored first-worker CLI, offline.
+// Demo a handoff, try one calculation, create local worker files, check an entry
+// or simulate a queue with the vendored first-worker CLI, offline.
 // This file has no extension, so a parent package.json can make Node load it as
 // CommonJS or ESM. Avoid require, import and __dirname so that both work.
 "use strict";
 
 const usage = `Usage:
   gh first-worker demo
+  gh first-worker try './src/report.ts#buildReport' < sample.json
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker init ./src/report.ts#buildReport [--separate-state]
@@ -18,6 +19,20 @@ const help = `${usage}
 demo needs no project. It saves a sample invoice job in one process, discards
 the reply, then finds and finishes the job from other processes. It runs offline
 in a new temporary directory, removes it and prints one line of JSON.
+
+try runs your own calculation in a temporary worker. It executes the module
+with your local permissions, without a sandbox. Use trusted code only. Review
+the whole file, including top-level code, dynamic import() and require().
+  Code    a pure calculation with no external effects, no subprocesses and no
+          access to files, network or anything else outside the calculation
+  Data    a small synthetic sample, plain JSON in and plain JSON out
+  File    one .ts or .mts file inside the current directory, run as .mts, with
+          no symbolic links and no static imports except import type
+Source and sample can each be up to 256 KiB. The trial allows 30 seconds for
+reading the sample and running the worker. It copies both files to a new
+private folder, runs the calculation once as job try-1 and removes the folder.
+It leaves any existing queue alone. An interruption can leave a
+gh-first-worker-trial-* folder in the system temporary directory.
 
 Each setup command creates one new directory in the current directory.
   invoice   invoice-worker/   worker in invoice-worker/first-job/
@@ -57,6 +72,13 @@ function vendorArgs(args) {
   if (args.length === 1 && command === "check") return ["--check-entry"];
   if (args.length === 2 && command === "check" && /^\.\/[^#]+\.(ts|mts)#[A-Za-z_$][\w$]*$/.test(args[1])) {
     return ["--check-entry", args[1]];
+  }
+  if (command === "try") {
+    // Accept ordinary path components only. The child sees the fixed name of the temporary copy.
+    if (args.length !== 2) return;
+    const match = /^\.\/(?:[\w-](?:[\w. -]*[\w-])?\/)*[\w-][\w. -]*\.m?ts#([A-Za-z_$][\w$]*)$/.exec(args[1]);
+    if (!match || /\/node_modules\/|\.d\.m?ts#/.test(args[1])) return;
+    return ["--check-entry", `./calculation.mts#${match[1]}`];
   }
   if (command === "size") {
     const valid = (args.length === 3 || (args.length === 4 && args[3] === "--demo")) &&
@@ -100,15 +122,78 @@ function addTasks(tasks) {
   writeFileSync("invoice-worker/.vscode/tasks.json", tasks, { flag: "wx", mode: 0o600 });
 }
 
+// Read one project file without following links or waiting on a FIFO.
+function readSource(file) {
+  const { closeSync, constants, fstatSync, openSync, readSync, realpathSync } =
+    process.getBuiltinModule("node:fs");
+  const path = process.getBuiltinModule("node:path").join(process.cwd(), file);
+  // cwd is already a real path, so a difference means that file goes through a link.
+  if (realpathSync(path) !== path) throw new Error("Linked source");
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size > 262_144) throw new Error("Unsuitable source");
+    // Limit the read even if the file changes between stat and read.
+    const bytes = Buffer.alloc(stat.size + 1);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const n = readSync(fd, bytes, offset, bytes.length - offset, null);
+      if (n === 0) break;
+      offset += n;
+    }
+    if (offset !== stat.size) throw new Error("Source changed size");
+    return bytes.subarray(0, offset);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+// Run the caller's trusted calculation once, from a temporary copy. This is not a sandbox.
+function tryCalculation(entry, checkArgs, file) {
+  const { writeFileSync } = process.getBuiltinModule("node:fs");
+  const { dirname, join } = process.getBuiltinModule("node:path");
+  if (process.getBuiltinModule("node:tty").isatty(0)) {
+    return fail("Pipe one small synthetic JSON sample into try. Nothing was run.", 1);
+  }
+  let source;
+  try {
+    source = readSource(file);
+  } catch {
+    // Raw file system errors include the path.
+    return fail("Could not use the source. Choose a readable regular file up to 256 KiB " +
+      "with no symbolic links in its path. Nothing was run.", 1);
+  }
+  const spec = checkArgs[1];
+  prove({
+    name: "trial",
+    id: "try-1",
+    project: ".",
+    prepare(run, root) {
+      writeFileSync(join(root, spec.split("#")[0]), source, { flag: "wx", mode: 0o600 });
+      run("Source check", root, [entry, ...checkArgs]);
+      // The child bounds, validates and saves stdin, so a stalled pipe also meets the deadline.
+      run("Sample check", root, [join(dirname(entry), "check-job-input.mjs"), "--save", "sample.json"],
+        "ignore", "inherit");
+      run("Setup", root, [entry, "--init", "--from", spec]);
+    },
+    hints: {
+      "Source check": "Export this name from one self-contained TypeScript file. " +
+        "Static imports are not supported, except import type. Your code was not run.",
+      "Sample check": "Pipe one valid JSON value up to 256 KiB. Your code was not run.",
+      "work-checked": "Check that the export is a function that accepts this sample, " +
+        "returns plain JSON up to 256 KiB and leaves nothing running.",
+    },
+  });
+}
+
 // Save a job in one process, lose the reply, then recover it from others.
-// Only the generated sample runs, in a new temporary directory.
-function demo(setupArgs) {
+// Everything happens in a new temporary directory, where prepare creates the worker.
+function prove({ name, id, project, prepare, expected, hints = {} }) {
   const { mkdtempSync, realpathSync, rmSync } = process.getBuiltinModule("node:fs");
   const { tmpdir } = process.getBuiltinModule("node:os");
   const { basename, join } = process.getBuiltinModule("node:path");
   const { spawnSync } = process.getBuiltinModule("node:child_process");
 
-  const id = "demo-1";
   const sample = [id, "--input-file", "sample.json"];
   const { isDeepStrictEqual } = process.getBuiltinModule("node:util");
   const deadline = performance.now() + 30_000; // Shared by all child processes.
@@ -120,24 +205,24 @@ function demo(setupArgs) {
   process.on("SIGINT", () => {});
 
   // Name the failed step, but never repeat child output or paths.
-  const run = (step, cwd, args, stdout = "ignore") => {
+  const run = (step, cwd, args, stdout = "ignore", stdin = "ignore") => {
     const child = spawnSync(process.execPath, args, {
       cwd,
       env: {},
-      stdio: ["ignore", stdout, "ignore"],
+      stdio: [stdin, stdout, "ignore"],
       encoding: "utf8",
       timeout: Math.max(1, Math.ceil(deadline - performance.now())),
       killSignal: "SIGKILL",
-      maxBuffer: 65_536,
+      maxBuffer: 262_145, // The largest result the worker saves, plus a newline.
     });
     if (child.error || child.status !== 0) {
       const reason = child.error?.code ?? child.signal ?? `exit ${child.status}`;
-      throw new Error(`${step} did not finish (${reason}).`);
+      throw new Error(`${step} did not finish (${reason}).${hints[step] ? `\n${hints[step]}` : ""}`);
     }
     return child.stdout;
   };
   const worker = (args, stdout) =>
-    run(args[0], join(root, "invoice-worker"), ["first-job/worker.mjs", ...args], stdout);
+    run(args[0], join(root, project), ["first-job/worker.mjs", ...args], stdout);
   const read = (args) => {
     const reply = worker(args, "pipe");
     try {
@@ -158,15 +243,15 @@ function demo(setupArgs) {
       throw new Error("The temporary directory is inside the current directory. " +
         "Run this elsewhere or set TMPDIR to a directory outside your project.");
     }
-    root = mkdtempSync(join(temp, "gh-first-worker-demo-"));
-    run("Setup", root, setupArgs);
+    root = mkdtempSync(join(temp, `gh-first-worker-${name}-`)); // Created with mode 0700.
+    prepare(run, root);
     worker(["request", ...sample]); // Discard the receipt, as if the reply was lost.
     const before = confirm("pending");
     worker(["work-checked", ...sample]);
     const after = confirm("succeeded");
     const result = read(["result-checked", ...sample]);
     const queue = read(["summary"]);
-    if (!isDeepStrictEqual(result, { count: 3, total: 250 }) ||
+    if ((expected && !isDeepStrictEqual(result, expected)) ||
         !isDeepStrictEqual(queue, { pending: 0, completed: 1 })) {
       throw new Error("Unexpected result or queue counts.");
     }
@@ -183,7 +268,7 @@ function demo(setupArgs) {
         "Remove it yourself.");
     }
   }
-  if (problems.length) return fail(`The demo failed.\n${problems.join("\n")}`, 1);
+  if (problems.length) return fail(`The ${name} failed.\n${problems.join("\n")}`, 1);
   console.log(line);
 }
 
@@ -206,7 +291,16 @@ function main(args) {
   const extension = dirname(realpathSync(process.argv[1]));
   const entry = join(extension, "vendor", "first-worker", "examples", "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
-  if (args[0] === "demo") return demo([entry, ...childArgs]);
+  if (args[0] === "demo") {
+    return prove({
+      name: "demo",
+      id: "demo-1",
+      project: "invoice-worker",
+      prepare: (run, root) => run("Setup", root, [entry, ...childArgs]),
+      expected: { count: 3, total: 250 },
+    });
+  }
+  if (args[0] === "try") return tryCalculation(entry, childArgs, args[1].split("#")[0]);
 
   // vendorArgs accepts --vscode only after invoice. Check what we can before creating files.
   const vscode = args[1] === "--vscode";
@@ -226,7 +320,7 @@ function main(args) {
     }
   }
 
-  // Only size without --demo reads stdin.
+  // Of the commands left here, only size without --demo reads stdin.
   const readsTimings = args[0] === "size" && args.length === 3;
   // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
