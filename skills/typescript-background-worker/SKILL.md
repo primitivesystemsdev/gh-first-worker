@@ -1,6 +1,6 @@
 ---
 name: typescript-background-worker
-description: Use when a developer wants to know whether an existing TypeScript function can run as a first background worker. Covers code review, one disposable local trial with synthetic data, and an optional worker to keep.
+description: Use when a developer wants to try a TypeScript background worker, move a function out of a request, check a job after a lost reply or compare a finished calculation before choosing a serverless host. Covers code review and a local trial with synthetic data.
 license: MIT
 ---
 
@@ -18,14 +18,14 @@ This skill installs instructions. On macOS or Linux, check `node --version` for 
 
 Check the source and version. GitHub CLI can print a short commit ID even for an install by tag.
 
-- For `primitivesystemsdev/gh-first-worker`, keep v1.5.0 (`2cb12b46`), v1.5.1 (`012b0c20`) or v1.5.2. All three run the same worker.
-- To match a short ID to v1.5.2, ask before contacting GitHub. Run `gh api repos/primitivesystemsdev/gh-first-worker/git/ref/tags/v1.5.2 --jq .object.sha` and compare the first eight characters. Continue only on a match.
+- For `primitivesystemsdev/gh-first-worker`, keep v1.5.0 (`2cb12b46`), v1.5.1 (`012b0c20`), v1.5.2 (`73da2fdb`) or v1.6.0. All four support the trial and the worker to keep. Only v1.6.0 adds `stage`, `compare` and `check-preview`.
+- To match a short ID to v1.6.0, ask before contacting GitHub. Run `gh api repos/primitivesystemsdev/gh-first-worker/git/ref/tags/v1.6.0 --jq .object.sha` and compare the first eight characters. Treat it as v1.6.0 only on a match.
 - If the source or version is different or unclear, leave it alone and show the entry. Never remove or replace an extension unless asked.
 
-If the extension is absent, offer the [pinned source](https://github.com/primitivesystemsdev/gh-first-worker/tree/2cb12b4683fd4ad8a8a21a97725c290aacfce2d9) for review and ask before downloading. Installing needs Git and access to GitHub. If `gh` asks for a sign-in, the developer handles it. After installation, the calculation runs offline with no npm install or Primitive account.
+If the extension is absent, offer the [v1.6.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.6.0) for review and ask before downloading. Installing needs Git and access to GitHub. If `gh` asks for a sign-in, the developer handles it. After installation, the calculation runs offline with no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin 2cb12b4683fd4ad8a8a21a97725c290aacfce2d9
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.6.0
 ```
 
 ## Review the function
@@ -90,6 +90,40 @@ node first-job/worker.mjs work-checked demo-1 --timeout-ms 30000 < sample.json &
 
 The last line should be `{"hours":2.5}`, now saved in `first-job/requests.sqlite`. Finish pending jobs before editing the function, because the worker rejects a changed entry file.
 
+## Try a finished report as a Primitive job
+
+Use this only if the developer wants to test the calculation locally before choosing a host for a serverless app. A tiny calculation can stay in the request, and infrastructure that already works can stay in place.
+
+Confirm all of these first.
+
+- The extension is v1.6.0. If an older version is installed, show it and stop unless the developer asks to change it.
+- The synthetic `demo-1` succeeded in `first-job/` with the expected answer. The temporary `try-1` left no saved result to compare.
+- The function is still a repeatable calculation in one `.ts` or `.mts` file. The source, `sample.json` and `first-job/` are unchanged.
+- The sample is small and synthetic. Use a flat JSON object, a list of numbers or a list of matching records. The saved answer fits in 64 KiB.
+- `review` does not exist, even as a symlink. If it does, stop and leave it alone.
+
+Have the developer review the source, `first-job/worker.mjs` and `sample.json`, then ask to create the private `review/` folder. `stage` runs `first-job/worker.mjs confirm` with local permissions. It copies the calculation without running it.
+
+```sh
+gh first-worker stage demo-1 measure review < sample.json
+```
+
+Stop if staging fails. Otherwise read `review/package.json`, `review/comparison.json` and all three files under `review/jobs/`. Keep the folder out of Git. Show the developer what you found and ask before the next command, which runs the staged code with local permissions and no sandbox.
+
+```sh
+gh first-worker compare review < sample.json
+```
+
+Expect exactly this output.
+
+```json
+{"mode":"local","matchesSavedResult":true,"job":"measure"}
+```
+
+The extension works offline and never deploys the job. The code it runs still has local permissions.
+
+Stop here and report the result. A match shows that the staged code returns the saved answer for this sample on this machine. It does not test a hosted run or the app's access control. If the developer wants to continue, offer the [serverless preview guide](https://github.com/primitivesystemsdev/examples/blob/ac934b0f76a28ca259d6515a854e907b6d9fcb95/docs/first-worker.md#take-the-finished-calculation-to-a-serverless-app). A preview needs separate approval.
+
 ## Check an existing job
 
 For an app request use its authenticated read path. For the local CLI, use the original worker directory, disk, ID and exact input file. Ask for permission before reading a saved request. Run only `confirm` with that ID and file, without printing the input. If that worker has no `confirm`, stop and read its own guide. Never run `init` or `request` to recover a job.
@@ -103,4 +137,5 @@ For an app request use its authenticated read path. For the local CLI, use the o
 - The code is untrusted, has external effects or contains a secret. Give the location and never repeat the value.
 - A check fails or the answer differs. Leave every file as it is.
 - A trial fails or is interrupted. The code may have run, so a second attempt needs new approval. If the tool reports a leftover `gh-first-worker-trial-*` folder, mention it and ask before deleting anything.
+- `stage` or `compare` fails or is interrupted. Keep `review/` as it is and ask before another attempt or a new folder.
 - A kept job times out or loses its reply. Run `confirm` before considering another pickup.

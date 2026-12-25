@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Demo a handoff, try one calculation, create local worker files, check an entry
-// or simulate a queue with the vendored first-worker CLI, offline.
+// Demo a handoff, try one calculation, create local worker files, check an entry,
+// simulate a queue or try a Primitive job locally with the vendored first-worker CLI, offline.
 // This file has no extension, so a parent package.json can make Node load it as
 // CommonJS or ESM. Avoid require, import and __dirname so that both work.
 "use strict";
@@ -12,7 +12,10 @@ const usage = `Usage:
   gh first-worker forecast
   gh first-worker init ./src/report.ts#buildReport [--separate-state]
   gh first-worker check [./src/job.ts#report]
-  gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]`;
+  gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]
+  gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--timeout-seconds N] < sample.json
+  gh first-worker compare DIRECTORY [--timeout-seconds N] < sample.json
+  gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT]`;
 
 const help = `${usage}
 
@@ -44,7 +47,8 @@ Each setup command creates one new directory in the current directory.
 Setup is offline and only creates files. It does not start work, import your
 code or save a request. It fails if the directory already exists.
 Review the files, then follow the printed steps to start work yourself.
-Those steps may mention --name or --stage-job, which this extension omits.
+Those steps may mention --name, which this extension omits. Where they show
+--stage-job or --compare-job, use gh first-worker stage or compare instead.
 
 check links a single .ts or .mts file as ESM. It does not evaluate the file,
 resolve its static imports or create files. It can reject an import and report
@@ -60,11 +64,61 @@ DEADLINE_MS (1-86400000) includes queue wait. MAX_SLOTS (1-64) is the most
 jobs to try running at once. If firstOnTimeSlots is 1, one job at a time was
 enough for these timings. Use --demo for six sample reports instead of stdin.
 
+Use stage and compare to try a finished report as a self-contained Primitive job.
+They need no npm install or account, and upload nothing. Neither uses a sandbox.
+Use trusted offline code and the original synthetic sample.json, byte for byte.
+  stage    Run from the app root that holds first-job/. It runs your local
+           first-job/worker.mjs confirm to check the completed job, then copies
+           the calculation and a trial schema to a new private folder.
+           If interrupted, stop and inspect the partial folder before retrying.
+  compare  Review every staged file first. It runs the staged TypeScript with
+           your permissions and checks the input, revision and saved answer.
+The calculation must be one self-contained .ts or .mts file. Use .mts in a
+CommonJS app. The sample must be a plain JSON object or a list of numbers or
+matching records. The saved answer can be up to 64 KiB.
+
+check-preview is for an optional, entirely separate Primitive preview. It reads
+the validate and deploy --dry-run output you already saved and checks it against
+the staged files. It never runs your calculation, signs in or approves a run.
+--max-credit-micro-usd checks the saved estimates for one attempt against a
+limit in whole micro-USD. It does not cap spending.
+
+--timeout-seconds takes 30 to 3600 whole seconds and defaults to 30. Use the same
+value for all three commands. Above 30, check-preview needs both options. Keep
+options last, in the order shown.
+
 Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
+
+// Commands for trying a Primitive job locally, with their number of positional arguments.
+const jobCommands = new Map([
+  ["stage", { flag: "--stage-job", count: 3 }],
+  ["compare", { flag: "--compare-job", count: 1 }],
+  ["check-preview", { flag: "--check-preview", count: 3 }],
+]);
+
+// Check syntax only. The vendored command validates IDs, names, paths and files.
+function jobArgs({ flag, count }, values) {
+  const positionals = values.slice(0, count);
+  if (positionals.length < count || positionals.some((value) => !value || value.startsWith("-"))) return;
+  const options = values.slice(count);
+  if (options[0] === "--timeout-seconds") {
+    const seconds = options[1];
+    if (!/^[1-9]\d{1,3}$/.test(seconds) || Number(seconds) < 30 || Number(seconds) > 3600) return;
+    options.splice(0, 2);
+  }
+  if (flag === "--check-preview" && options[0] === "--max-credit-micro-usd") {
+    const limit = options[1];
+    if (!/^(?:0|[1-9]\d{0,15})$/.test(limit) || !Number.isSafeInteger(Number(limit))) return;
+    options.splice(0, 2);
+  }
+  // Anything left is unknown, repeated or out of order.
+  return options.length ? undefined : [flag, ...values];
+}
 
 // Return the only argument lists the vendored CLI can receive, or undefined.
 function vendorArgs(args) {
   const command = args[0];
+  if (jobCommands.has(command)) return jobArgs(jobCommands.get(command), args.slice(1));
   if (args.length === 1 && command === "demo") return ["--init", "--example"];
   if (args.length === 1 && command === "invoice") return ["--init", "--example"];
   if (args.length === 2 && command === "invoice" && args[1] === "--vscode") return ["--init", "--example"];
@@ -320,18 +374,25 @@ function main(args) {
     }
   }
 
-  // Of the commands left here, only size without --demo reads stdin.
-  const readsTimings = args[0] === "size" && args.length === 3;
+  // Of the commands left here, only stage, compare and size without --demo read stdin.
+  const readsStdin = args[0] === "stage" || args[0] === "compare" ||
+    (args[0] === "size" && args.length === 3);
   // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
     env: {},
     // The terminal walkthrough uses demo-1. An editor user will save editor-demo.
-    stdio: [readsTimings ? "inherit" : "ignore", vscode ? "ignore" : "inherit", "inherit"],
+    stdio: [readsStdin ? "inherit" : "ignore", vscode ? "ignore" : "inherit", "inherit"],
   });
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
     if (args[0] === "check") return fail(`The check did not finish (${reason}).`, 1);
     if (args[0] === "size") return fail(`The simulation did not finish (${reason}).`, 1);
+    if (args[0] === "compare") return fail(`The comparison did not finish (${reason}).`, 1);
+    if (args[0] === "check-preview") return fail(`The preview check did not finish (${reason}).`, 1);
+    if (args[0] === "stage") {
+      return fail(`Staging did not finish (${reason}). The new folder may be missing or incomplete. ` +
+        "Do not use it. Inspect it, then stage again with an unused folder name.", 1);
+    }
     return fail(`Setup did not finish (${reason}). Inspect any partial files before retrying.`, 1);
   }
   // The vendored CLI explains its own failures.

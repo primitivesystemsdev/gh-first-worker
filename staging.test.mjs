@@ -1,0 +1,201 @@
+// Offline tests for stage, compare and check-preview. Preview records are synthetic.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { hash } from "node:crypto";
+import {
+  appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = dirname(fileURLToPath(import.meta.url));
+const extension = join(root, "gh-first-worker");
+const time = "--timeout-seconds";
+const cap = "--max-credit-micro-usd";
+const job = "invoice-total";
+const folder = "staged review";
+const jobFiles = ["jobs/calculation.ts", `jobs/${job}.json`, `jobs/${job}.ts`];
+
+function run(script, args, { cwd, input = "", status = 0, nodeFlags = [] }) {
+  const child = spawnSync(process.execPath, [...nodeFlags, script, ...args], {
+    cwd, env: {}, input, encoding: "utf8", timeout: 30_000,
+  });
+  assert.ifError(child.error);
+  assert.equal(child.status, status, `${JSON.stringify(args)}\n${child.stderr}`);
+  return child;
+}
+
+function temporary(t) {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), "gh first worker ")));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+// Use the real extension and vendored package to finish one local invoice.
+function completedInvoice(t) {
+  const parent = temporary(t);
+  run(extension, ["invoice"], { cwd: parent });
+  const app = join(parent, "invoice-worker");
+  const sample = readFileSync(join(app, "sample.json"), "utf8");
+  for (const action of ["request", "work-checked"]) {
+    run("first-job/worker.mjs", [action, "demo-1"], { cwd: app, input: sample });
+  }
+  return {
+    app, sample,
+    stage: (options = [], expected = {}) =>
+      run(extension, ["stage", "demo-1", job, folder, ...options], { cwd: app, input: sample, ...expected }),
+    compare: (options = [], expected = {}) =>
+      run(extension, ["compare", folder, ...options], { cwd: app, input: sample, ...expected }),
+    check: (options = [], expected = {}) =>
+      run(extension, ["check-preview", folder, "validate.json", "preview.json", ...options], { cwd: app, ...expected }),
+  };
+}
+
+// Stand in for saved validate and deploy --dry-run output for the staged files.
+function savePreviews(app, timeoutSeconds) {
+  const files = jobFiles.map(file => {
+    const data = readFileSync(join(app, folder, file));
+    return { file, bytes: data.length, digest: hash("sha256", data) };
+  });
+  const shared = {
+    schemaVersion: 1, status: "preview", mode: "offline", backend: "local-process",
+    name: job, entry: `jobs/${job}.ts`, timeoutSeconds, maxAttempts: 1,
+    bytes: 986, digest: "a".repeat(64), bodyHash: "b".repeat(64), files,
+    target: { baseUrl: null, projectId: null, environment: null },
+    priceRevision: "usage-usd-1", reservedSeconds: timeoutSeconds + 60,
+    maxCreditMicroUsd: (timeoutSeconds + 60) * 100, maxIncrementalMicroUsd: 0,
+  };
+  for (const [file, operation, planId, observedAt] of [
+    ["validate.json", "validate", "plan_1", "2026-01-01T00:00:00Z"],
+    ["preview.json", "deploy", "plan_2", "2026-01-02T00:00:00Z"],
+  ]) writeFileSync(join(app, file), JSON.stringify({ ...shared, operation, planId, observedAt }));
+}
+
+const matched = { mode: "local", matchesSavedResult: true, job };
+
+test("stage, compare and check a completed invoice", t => {
+  const { app, sample, stage, compare, check } = completedInvoice(t);
+  const staged = join(app, folder);
+  // One different byte, but the same JSON value and length.
+  const changed = sample.replace(", ", ",\n");
+  assert.notEqual(changed, sample);
+  assert.deepEqual(JSON.parse(changed), JSON.parse(sample));
+
+  stage([], { input: changed, status: 1 });
+  assert(!existsSync(staged));
+  assert.match(stage().stdout, /Staged jobs\/invoice-total\.ts locally/);
+  assert.deepEqual(readFileSync(join(staged, "jobs/calculation.ts")), readFileSync(join(app, "report.mts")));
+
+  const contents = () => ["comparison.json", "package.json", ...jobFiles].map(file => readFileSync(join(staged, file), "utf8"));
+  const before = contents();
+  stage([], { status: 1 });
+  assert.deepEqual(contents(), before);
+
+  assert.equal(compare([], { input: changed, status: 1 }).stdout, "");
+  assert.deepEqual(JSON.parse(compare().stdout), matched);
+
+  savePreviews(app, 30);
+  const checked = check().stdout;
+  assert.match(checked, /Both offline previews match the 3 staged files for invoice-total/);
+  assert.match(checked, /does not approve or start a deployment/);
+  assert.match(check([cap, "9000"]).stdout, /your limit of 9000 micro-USD/);
+  assert.match(check([cap, "8999"], { status: 1 }).stderr, /exceeds --max-credit/);
+
+  // An edit after the previews were saved makes both of them stale.
+  appendFileSync(join(staged, "jobs/calculation.ts"), "// Edited later.\n");
+  const stale = check([], { status: 1 });
+  assert.equal(stale.stdout, "");
+  for (const label of ["VALIDATE_JSON", "PREVIEW_JSON"]) {
+    assert.match(stale.stderr, new RegExp(`calculation\\.ts does not match ${label}`));
+  }
+});
+
+test("use the staged timeout for comparison and preview checks", t => {
+  const { app, stage, compare, check } = completedInvoice(t);
+  const limit = [time, "900"];
+  stage(limit);
+  assert.equal(JSON.parse(readFileSync(join(app, folder, `jobs/${job}.json`))).timeoutSeconds, 900);
+  assert.match(compare([], { status: 1 }).stderr, /same --timeout-seconds value/);
+  assert.deepEqual(JSON.parse(compare(limit).stdout), matched);
+
+  savePreviews(app, 900);
+  assert.match(check([...limit, cap, "96000"]).stdout, /show 900 seconds and 1 attempt/);
+  assert.match(check([...limit, cap, "95999"], { status: 1 }).stderr, /exceeds --max-credit/);
+  assert.match(check([], { status: 1 }).stderr, /timeoutSeconds 30/);
+  check(limit, { status: 2 }); // Above 30 seconds, the package also requires a credit limit.
+});
+
+const stageArgs = ["stage", "demo-1", job, "new review"];
+const compareArgs = ["compare", folder];
+const checkArgs = ["check-preview", folder, "validate.json", "preview.json"];
+const commands = [stageArgs, compareArgs, checkArgs];
+
+// Copy only the extension. The stub replaces the package, so no real mode can start.
+function stubbed(t) {
+  const directory = temporary(t);
+  const script = join(directory, "gh-first-worker");
+  const examples = join(directory, "vendor/first-worker/examples");
+  copyFileSync(extension, script);
+  mkdirSync(examples, { recursive: true });
+  writeFileSync(join(examples, "first-worker.mjs"), `
+    import { readFileSync, writeFileSync } from "node:fs";
+    writeFileSync(new URL("./launched", import.meta.url), "");
+    const report = { args: process.argv.slice(2), stdin: readFileSync(0, "utf8"), leaked: "LEAK_CHECK" in process.env };
+    console.log(JSON.stringify(report));
+    console.error("package stderr");
+    process.exitCode = 7;
+  `);
+  // Set a variable inside the extension process to show that its child does not inherit it.
+  const nodeFlags = ["--import", 'data:text/javascript,process.env.LEAK_CHECK="1"'];
+  return {
+    launched: () => existsSync(join(examples, "launched")),
+    call: (args, status) => run(script, args, { cwd: directory, input: "original bytes\n", status, nodeFlags }),
+  };
+}
+
+test("map each command to one package flag with its streams and exit code", t => {
+  const { call, launched } = stubbed(t);
+  const timeouts = [[], [time, "30"], [time, "3600"]];
+  for (const [command, flag, stdin, options] of [
+    [stageArgs, "--stage-job", "original bytes\n", timeouts],
+    [compareArgs, "--compare-job", "original bytes\n", timeouts],
+    [checkArgs, "--check-preview", "", [[], [time, "30"], [cap, "0"], [time, "3600", cap, "9007199254740991"]]],
+  ]) {
+    for (const extra of options) {
+      const child = call([...command, ...extra], 7);
+      assert.deepEqual(JSON.parse(child.stdout), { args: [flag, ...command.slice(1), ...extra], stdin, leaked: false });
+      assert.match(child.stderr, /package stderr/);
+    }
+  }
+  assert(launched());
+});
+
+test("reject other arguments before starting the package", t => {
+  const { call, launched } = stubbed(t);
+  const badTimeouts = ["", "29", "3601", "060", "+60", "60.0", "6e1", " 60", "60\n"];
+  const badLimits = ["", "-1", "+1", "01", "1.5", "1e3", "1\n", "9007199254740992"];
+  const badEndings = [
+    ["extra"], [time], [`${time}=60`], ["--timeout", "60"], [time, "60", time, "60"], [time, "60", "extra"],
+    ["--separate-state"], ["--vscode"], [time, "60", "--separate-state"], [time, "60", "--vscode"],
+    ["--json"], ["--run-free-sample"], ...badTimeouts.map(value => [time, value]),
+  ];
+  const rejected = [
+    ...commands.flatMap(command => [
+      command.slice(0, -1),
+      [command[0], time, "60", ...command.slice(1)],
+      ...command.slice(1).flatMap((_, index) => ["", "-x"].map(value => command.with(index + 1, value))),
+      ...badEndings.map(ending => [...command, ...ending]),
+    ]),
+    [...stageArgs, cap, "1"], [...compareArgs, cap, "1"],
+    ...[[cap], [`${cap}=1`], [cap, "1", cap, "1"], [cap, "1", time, "60"], ...badLimits.map(value => [cap, value])]
+      .map(ending => [...checkArgs, ...ending]),
+    // The package's own flags are not extension commands.
+    ["--stage-job", ...stageArgs.slice(1)], ["--compare-job", folder], ["--check-preview", ...checkArgs.slice(1)],
+  ];
+  for (const args of rejected) {
+    assert.notEqual(call(args, 2).stderr, "", JSON.stringify(args));
+    assert(!launched(), `Started the package for ${JSON.stringify(args)}`);
+  }
+});
