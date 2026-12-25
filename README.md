@@ -15,11 +15,13 @@ Use this on **one machine with persistent local storage**. Keep quick work in th
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md) first. Install once using your normal GitHub CLI setup.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.0.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.1.0
 gh first-worker --help
 ```
 
 The download needs GitHub. After that you can create and run the examples offline. No npm install or Primitive account required.
+
+Already have a TypeScript function? [Check it before creating any files](#check-a-typescript-function-before-setup).
 
 ## Try an invoice in two terminals
 
@@ -60,6 +62,20 @@ node first-job/worker.mjs summary
 ```
 
 Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose the worker reply, check again with `confirm`. A timeout can happen after a successful write.
+
+## Check a TypeScript function before setup
+
+From the app root, try the export you want to queue.
+
+```sh
+gh first-worker check './src/report.ts#buildReport'
+```
+
+This reads a single `.ts` or `.mts` file and links the named export as an ES module. It creates no files and never runs your module. You'll see a SHA-256 digest on success. Node may print an experimental VM modules warning.
+
+If the check reports a runtime import, the function depends on another file, package or built-in. That's fine for a local worker with those dependencies available. To try the calculation as a single file, move the computation into its own module and keep the data fetching in your app. Use `import type` for types.
+
+After `init`, run `gh first-worker check` without a path to compare the file with the digest in `first-job/job.json`. If it changed, keep the original code with its queue and use a fresh directory for the new trial. Passing the check tells you the export links. You still need to check that it's a function, review any `require()` or dynamic imports and try a sample input.
 
 ## Use your own function
 

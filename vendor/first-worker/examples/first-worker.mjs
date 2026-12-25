@@ -32,7 +32,7 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           Create invoice-worker with a TypeScript function, sample input and worker.
           Includes route.mjs, a POST and GET handler to call from your own server.
           See route.md there. For an optional test, run node --test route.test.mjs.
-          Its sample is a JSON array, so the invoice cannot be staged.
+          Finish the invoice locally before staging it with --stage-job.
   --init --forecast
           Create forecast-worker with a .ts calculation, sample input and worker.
           Setup never runs the forecast. Finish one request locally, then pass
@@ -71,21 +71,26 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           running it, loading its imports, writing files or uploading anything.
           Omit the argument to check the entry in first-job/job.json.
           Uses Node’s experimental VM modules. Check that the export is callable.
-  --stage-job COMPLETED_ID JOB_NAME NEW_DIRECTORY < sample.json
+  --stage-job COMPLETED_ID JOB_NAME NEW_DIRECTORY [--timeout-seconds N] < sample.json
           From your own trusted app root, run first-job/worker.mjs confirm
           with the original synthetic bytes. Stage one self-contained .ts or .mts
           calculation and a trial schema in a new private directory. In a
-          CommonJS app, use .mts. The sample must be a plain JSON object.
+          CommonJS app, use .mts. Use a plain JSON object or a list of
+          numbers or matching records. Pass the original bytes to both
+          local commands. A staged list travels in the items field.
           The saved answer must fit in 64 KiB of UTF-8 JSON.
-  --compare-job DIRECTORY < sample.json
+          Allow 30 seconds by default or specify 30 to 3600 whole seconds.
+          Use the same timeout for staging, comparison and both preview checks.
+  --compare-job DIRECTORY [--timeout-seconds N] < sample.json
           Review all staged files first. This executes your calculation locally
           with your permissions. Use only trusted offline code with no side effects.
           Compare the result with the saved answer for the same input bytes.
-  --check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--max-credit-micro-usd LIMIT]
+  --check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT]
           Check saved offline validate and deploy --dry-run output against
           the staged files. Never runs the staged code or deploys anything.
           A run can reserve credit even if deploying costs nothing. Set a limit in
           whole micro-USD to check the saved estimates for one attempt.
+          Above 30 seconds, supply both flags in the order shown.
           This stays offline. It never checks an account or approves a run.
   --help Print this help without running anything
 
@@ -331,7 +336,8 @@ This test uses a private copy. Run it before editing the report.
   (cd ./invoice-worker && node --test route.test.mjs)
 
 After saving, run node ./invoice-worker/first-job/worker.mjs summary to
-count pending and completed jobs.
+count pending and completed jobs. To compare a completed invoice locally,
+use --stage-job inside invoice-worker with the same ID and sample.json.
 See invoice-worker/first-job/README.md for time limits and how to stop the worker.
 Commands in that guide run inside invoice-worker.
 To edit report.mts, finish pending work first. After editing, rerun this installer
@@ -478,11 +484,16 @@ const sizing = args[0] === "--size";
 const trial = trials.get(args[0]);
 const simple = !args.length || (args.length === 1 &&
   ["--json", "--check-input", "--init", "--run-free-sample", "--help"].includes(args[0]));
-// check-preview.mjs validates the limit so it can explain a bad value.
-const capped = args[0] === "--check-preview" && args.length === 6 && args[4] === "--max-credit-micro-usd";
-const savedEntry = args[0] === "--check-entry" && args.length === 1;
-const validTrial = trial && (capped || savedEntry || args.length === trial.count + 1) &&
-  args.slice(1, trial.count + 1).every(value => value && !value.startsWith("-"));
+// Dispatch only complete flag pairs, in order. Each command checks its own limits.
+function trialArguments({ count }) {
+  const [command, ...values] = args;
+  if (command === "--check-entry" && !values.length) return true;
+  if (values.length < count || values.slice(0, count).some(value => !value || value.startsWith("-"))) return false;
+  const extra = values.slice(count);
+  if (command !== "--check-entry" && extra[0] === "--timeout-seconds" && extra.length >= 2) extra.splice(0, 2);
+  return !extra.length || (command === "--check-preview" && extra.length === 2 && extra[0] === "--max-credit-micro-usd");
+}
+const validTrial = trial && trialArguments(trial);
 if (!custom && !example && !forecast && (separate || (!simple && !validTrial && !sizing))) {
   console.error(`Unexpected arguments. Run primitive-first-worker --help for examples.\n\n${usage.split("\n", 1)[0]}`);
   process.exitCode = 2;
