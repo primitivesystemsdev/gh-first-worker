@@ -1,8 +1,8 @@
 # Where the worker comes from
 
-The 18 files in [first-worker](first-worker/) are the setup code, entry check, templates and license from [@primitivesystemsdev/first-worker 0.26.0](https://www.npmjs.com/package/@primitivesystemsdev/first-worker/v/0.26.0). Keeping them here lets you use the extension without a package manager. The files match the [source snapshot](https://github.com/primitivesystemsdev/examples/tree/f6091cc0523f41dd62e0afd3568bc727bd47fd4a) byte for byte.
+The 21 files in [first-worker](first-worker/) are the setup code, entry check, timing replay, templates and license from [@primitivesystemsdev/first-worker 0.26.0](https://www.npmjs.com/package/@primitivesystemsdev/first-worker/v/0.26.0). Keeping them here lets you use the extension without a package manager. The files match the [source snapshot](https://github.com/primitivesystemsdev/examples/tree/f6091cc0523f41dd62e0afd3568bc727bd47fd4a) byte for byte.
 
-Use [gh-first-worker](../gh-first-worker) to check a function or create a project. This subset omits the standalone CLI’s other modes, including its hosted demo. Some printed guides mention additional commands available through the full package.
+Use [gh-first-worker](../gh-first-worker) to replay timings, check a function or create a project. This subset omits the standalone CLI’s other modes, including its hosted demo. Some printed guides mention additional commands available through the full package.
 
 ## Check against the published package
 

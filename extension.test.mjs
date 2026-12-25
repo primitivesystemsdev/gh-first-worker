@@ -32,8 +32,8 @@ function exec(command, args, cwd, input = "") {
   return spawnSync(command, args, { cwd, env, input, encoding: "utf8", timeout: 60_000 });
 }
 
-function run(cwd, args, extension = root) {
-  return exec(process.execPath, [join(extension, "gh-first-worker"), ...args], cwd);
+function run(cwd, args, extension = root, input = "") {
+  return exec(process.execPath, [join(extension, "gh-first-worker"), ...args], cwd, input);
 }
 
 function succeeded(result) {
@@ -88,6 +88,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
       "24.24+", "26.15.1+", "does not start work",
       "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
+      "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
+      "arrivalMs,runMs", "only simulates", "starts no workers",
     ]) assert.ok(output.includes(text), text);
     assert.doesNotMatch(output, /CHILD STARTED/);
   }
@@ -417,4 +419,115 @@ test("check rejects a saved entry that changed after init", (t) => {
 
   writeFileSync(join(app, "src/report.ts"), source);
   succeeded(run(app, ["check"]));
+});
+
+test("size rejects bad arguments without starting a child or echoing them", (t) => {
+  const extension = stubExtension(t, 'console.log("CHILD STARTED");');
+  const cwd = temp(t);
+  const bad = ["", "0", "01", "-1", "+1", "1.0", "1e1", "0x1", " 1", "1 ", "1\n", "1,0", "١", "synthetic-secret"];
+  for (const args of [
+    [], ["60000"], ["--demo"], ["60000", "--demo"], ["--demo", "60000", "4"], ["60000", "--demo", "4"],
+    ["60000", "4", ""], ["60000", "4", "--demo", "--demo"], ["60000", "4", "--demo=true"], ["60000", "4", "--demo\n"],
+    ["60000", "4", "--json"], ["60000", "4", "timings.csv"], ["86400001", "4"], ["100000000", "4"],
+    ["60000", "65"], ["60000", "100"],
+    ...bad.flatMap((value) => [[value, "4"], ["60000", value], [value, "4", "--demo"]]),
+  ]) {
+    const result = run(cwd, ["size", ...args], extension, "synthetic-secret\n");
+    assert.equal(result.status, 2, JSON.stringify(args));
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /^Unsupported arguments\.\n\nUsage:/);
+    assert.doesNotMatch(result.stderr, /synthetic-secret/);
+  }
+  assert.equal(run(cwd, ["--size", "60000", "4"], extension).status, 2);
+  assert.deepEqual(readdirSync(cwd), []);
+});
+
+test("only size without --demo passes stdin, always with an empty environment", (t) => {
+  const extension = stubEditorExtension(t, `${stubProject}
+import { readFileSync } from "node:fs";
+writeFileSync("child.json", JSON.stringify({
+  args: process.argv.slice(2), env: Object.keys(process.env), input: readFileSync(0, "utf8"),
+}));`);
+  const timings = "0,100\n10,100\n";
+  for (const [args, expected, input = ""] of [
+    [["size", "1", "1"], ["--size", "1", "1"], timings],
+    [["size", "86400000", "64"], ["--size", "86400000", "64"], timings],
+    [["size", "60000", "4", "--demo"], ["--size", "60000", "4", "--demo"]],
+    [["invoice"], ["--init", "--example"]],
+    [["invoice", "--vscode"], ["--init", "--example"]],
+    [["forecast"], ["--init", "--forecast"]],
+    [["init", spec], ["--init", "--from", spec]],
+    [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
+    [["check"], ["--check-entry"]],
+    [["check", spec], ["--check-entry", spec]],
+  ]) {
+    const cwd = temp(t);
+    succeeded(run(cwd, args, extension, timings));
+    const child = JSON.parse(readFileSync(join(cwd, "child.json"), "utf8"));
+    assert.deepEqual(child.args, expected);
+    assert.equal(child.input, input, args.join(" "));
+    assert.deepEqual(child.env.filter((name) => name !== "__CF_USER_TEXT_ENCODING"), []);
+  }
+});
+
+test("size reports a simulation that did not finish", (t) => {
+  const extension = stubExtension(t, 'process.kill(process.pid, "SIGKILL"); setInterval(() => {}, 1000);');
+  const result = run(temp(t), ["size", "60000", "4", "--demo"], extension);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "The simulation did not finish (SIGKILL).\n");
+});
+
+test("size simulates the demo and piped timings under CJS and ESM parents, without writing files", (t) => {
+  for (const type of ["commonjs", "module"]) {
+    const parent = temp(t);
+    writeFileSync(join(parent, "package.json"), JSON.stringify({ type }));
+    const extension = join(parent, "my extension");
+    mkdirSync(extension);
+    for (const name of ["gh-first-worker", "vendor"]) {
+      cpSync(join(root, name), join(extension, name), { recursive: true });
+    }
+    const app = join(parent, "my app");
+    mkdirSync(app);
+    const before = snapshot(parent);
+    const size = (args, input) => {
+      const output = succeeded(exec(join(extension, "gh-first-worker"), ["size", ...args], app, input));
+      return JSON.parse(output);
+    };
+
+    // The demo ignores stdin, even when it is not valid CSV.
+    const demo = size(["60000", "4", "--demo"], "synthetic-secret\n");
+    assert.equal(demo.count, 6);
+    assert.equal(demo.firstOnTimeSlots, 3);
+    assert.equal(demo.comparisons[1].maxTotalMs, 62000);
+    assert.equal(demo.comparisons[2].maxTotalMs, 45000);
+    assert.doesNotMatch(JSON.stringify(demo), /synthetic-secret/);
+
+    // With one slot the second job waits 90 ms and finishes 190 ms after arrival.
+    const pairs = "0,100\n10,100\n";
+    const enough = size(["250", "2"], pairs);
+    assert.equal(enough.firstOnTimeSlots, 1);
+    assert.equal(enough.lateEvenWithoutWaiting, 0);
+    assert.equal(enough.comparisons[0].maxTotalMs, 190);
+    assert.equal(size(["150", "2"], pairs).firstOnTimeSlots, 2);
+
+    // A longer run than the deadline cannot be fixed by adding a slot.
+    const tooLong = size(["150", "2"], "0,200\n10,100\n");
+    assert.equal(tooLong.lateEvenWithoutWaiting, 1);
+    assert.equal(tooLong.firstOnTimeSlots, null);
+    assert.deepEqual(snapshot(parent), before);
+  }
+});
+
+test("size rejects invalid timings without echoing them or writing files", (t) => {
+  const cwd = temp(t);
+  for (const input of [
+    "synthetic-secret\n", "synthetic-secret,100\n", "0,synthetic-secret\n", "0,100\n10,synthetic-secret\n",
+  ]) {
+    const result = run(cwd, ["size", "60000", "4"], root, input);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.notEqual(result.stderr, "");
+    assert.doesNotMatch(result.stderr, /synthetic-secret/);
+  }
+  assert.deepEqual(readdirSync(cwd), []);
 });
