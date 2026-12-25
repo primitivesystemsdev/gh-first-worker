@@ -18,15 +18,25 @@ This skill installs instructions. On macOS or Linux, check `node --version` for 
 
 Check the source and version. GitHub CLI can print a short commit ID even for an install by tag.
 
-- For `primitivesystemsdev/gh-first-worker`, keep v1.5.0 (`2cb12b46`), v1.5.1 (`012b0c20`), v1.5.2 (`73da2fdb`) or v1.6.0. All four support the trial and the worker to keep. Only v1.6.0 adds `stage`, `compare` and `check-preview`.
-- To match a short ID to v1.6.0, ask before contacting GitHub. Run `gh api repos/primitivesystemsdev/gh-first-worker/git/ref/tags/v1.6.0 --jq .object.sha` and compare the first eight characters. Treat it as v1.6.0 only on a match.
+- For `primitivesystemsdev/gh-first-worker`, keep v1.5.0 (`2cb12b46`), v1.5.1 (`012b0c20`), v1.5.2 (`73da2fdb`), v1.6.0 (`d155df1e`) or v1.7.0. All five support the trial and the worker to keep. `stage`, `compare` and `check-preview` need v1.6.0 or v1.7.0. `demo --wait` and the `--max-jobs` and `--idle-timeout-ms` options in generated workers need v1.7.0.
+- To match a short ID to v1.7.0, ask before contacting GitHub. Run `gh api repos/primitivesystemsdev/gh-first-worker/git/ref/tags/v1.7.0 --jq .object.sha` and compare the first eight characters. Treat it as v1.7.0 only on a match.
 - If the source or version is different or unclear, leave it alone and show the entry. Never remove or replace an extension unless asked.
 
-If the extension is absent, offer the [v1.6.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.6.0) for review and ask before downloading. Installing needs Git and access to GitHub. If `gh` asks for a sign-in, the developer handles it. After installation, the calculation runs offline with no npm install or Primitive account.
+If the extension is absent, offer the [v1.7.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.7.0) for review and ask before downloading. Installing needs Git and access to GitHub. If `gh` asks for a sign-in, the developer handles it. After installation, the calculation runs offline with no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.6.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.7.0
 ```
+
+## Try a waiting worker first
+
+If there is no saved job, offer this optional demo before asking for the developer's code. It needs v1.7.0. Keep an older install as it is and skip this step. Run the demo only after the developer agrees.
+
+```sh
+gh first-worker demo --wait
+```
+
+The demo starts a worker in a private temporary folder, then saves one synthetic invoice from another process. Expect `"workerReadyBeforeRequest":true`, `"after":"succeeded"` and a total of 250. It uses its own queue and cannot check an existing request. If it fails, stop and ask before another run. Creating a worker to keep and launching it are two separate decisions for the operator, who starts it themselves. The [walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.7.0/README.md#start-the-worker-before-the-request) covers a generated worker that takes the oldest request in its queue and stops after one completed job or an idle minute.
 
 ## Review the function
 
@@ -96,7 +106,7 @@ Use this only if the developer wants to test the calculation locally before choo
 
 Confirm all of these first.
 
-- The extension is v1.6.0. If an older version is installed, show it and stop unless the developer asks to change it.
+- The extension is v1.6.0 or v1.7.0. If an older version is installed, show it and stop unless the developer asks to change it.
 - The synthetic `demo-1` succeeded in `first-job/` with the expected answer. The temporary `try-1` left no saved result to compare.
 - The function is still a repeatable calculation in one `.ts` or `.mts` file. The source, `sample.json` and `first-job/` are unchanged.
 - The sample is small and synthetic. Use a flat JSON object, a list of numbers or a list of matching records. The saved answer fits in 64 KiB.

@@ -537,8 +537,9 @@ test("size rejects invalid timings without echoing them or writing files", (t) =
 
 // Run demo with its extension, cwd, TMPDIR and HOME under one private parent.
 // Whatever the outcome, nothing under that parent may change.
-function runDemo(t, initializer) {
+function runDemo(t, initializer, args = ["demo"], type) {
   const parent = temp(t);
+  if (type) writeFileSync(join(parent, "package.json"), JSON.stringify({ type }));
   const [extension, cwd, tmp, home] = ["my extension", "my app", "my tmp", "my home"].map((name) => {
     mkdirSync(join(parent, name));
     return join(parent, name);
@@ -558,7 +559,7 @@ function runDemo(t, initializer) {
   writeFileSync(join(tmp, "keep.txt"), "original\n");
 
   const before = snapshot(parent);
-  const result = spawnSync(join(extension, "gh-first-worker"), ["demo"], {
+  const result = spawnSync(join(extension, "gh-first-worker"), args, {
     cwd, env: { ...env, TMPDIR: tmp, HOME: home }, input: "synthetic stdin\n", encoding: "utf8", timeout: 60_000,
   });
   assert.deepEqual(snapshot(parent), before);
@@ -623,13 +624,112 @@ test("demo refuses to leave temporary work inside the project", (t) => {
   const tmp = join(cwd, "private tmp");
   mkdirSync(tmp);
   const before = snapshot(cwd);
-  const result = spawnSync(process.execPath, [join(root, "gh-first-worker"), "demo"], {
-    cwd, env: { ...env, TMPDIR: tmp }, encoding: "utf8", timeout: 10_000,
-  });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /TMPDIR/);
-  assert.equal(result.stdout, "");
-  assert.deepEqual(snapshot(cwd), before);
+  for (const args of [["demo"], ["demo", "--wait"]]) {
+    const result = spawnSync(process.execPath, [join(root, "gh-first-worker"), ...args], {
+      cwd, env: { ...env, TMPDIR: tmp }, encoding: "utf8", timeout: 10_000,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /TMPDIR/);
+    assert.equal(result.stdout, "");
+    assert.deepEqual(snapshot(cwd), before);
+  }
+});
+
+const waitLine = '{"id":"wait-1","workerReadyBeforeRequest":true,"after":"succeeded",' +
+  '"result":{"count":3,"total":250},"queue":{"pending":0,"completed":1}}\n';
+
+// Set up a stub worker that logs each step. Unless the fault is "result", its saved state always
+// looks right, so the wrapper must also check the worker's output and exit code.
+function waitStub(log, fault = "") {
+  const worker = `import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+const [log, fault] = ${JSON.stringify([log, fault])};
+const args = process.argv.slice(2);
+const serve = args[0] === "serve";
+const note = (text) => appendFileSync(log, text + "\\n");
+note(args.join(" "));
+if (fault) console.error("synthetic-secret");
+if (Object.keys(process.env).some((name) => name !== "__CF_USER_TEXT_ENCODING")) note("leaked env");
+if (!serve && readFileSync(0).length) note("leaked stdin");
+if (serve) {
+  writeFileSync(log + ".pid", String(process.pid));
+  // Start another Node first, so a request that did not wait for Ready is logged too early.
+  spawnSync(process.execPath, ["-e", ""]);
+  if (fault === "early exit") process.exit();
+  process.on("exit", () => note("stopped"));
+  note("ready");
+  console.log("Ready. Press Ctrl-C to stop.");
+  let polls = 0;
+  const timer = setInterval(() => {
+    if (!existsSync("saved") && polls++ < 500) return;
+    clearInterval(timer);
+    console.log(fault === "idle" ? "synthetic-idle" :
+      "Completed 1.\\nJob limit reached. Stopped after 1 completed.");
+    if (fault === "exit code") process.exitCode = 7;
+  }, 10);
+} else {
+  if (args[0] === "request" && fault === "request") process.exit(7);
+  if (args[0] === "request") writeFileSync("saved", "");
+  console.log(JSON.stringify({
+    request: { id: "wait-1", status: "pending" },
+    confirm: { id: "wait-1", status: "succeeded" },
+    "result-checked": { count: 3, total: fault === "result" ? 1 : 250 },
+    summary: { pending: 0, completed: 1 },
+  }[args[0]]));
+}`;
+  return `import { mkdirSync, writeFileSync } from "node:fs";
+mkdirSync("invoice-worker/first-job", { recursive: true });
+writeFileSync("invoice-worker/sample.json", "{}");
+writeFileSync("invoice-worker/first-job/worker.mjs", ${JSON.stringify(worker)});`;
+}
+
+test("demo --wait finishes one job with the real worker, under CJS and ESM parents", (t) => {
+  for (const type of ["commonjs", "module"]) {
+    assert.equal(succeeded(runDemo(t, undefined, ["demo", "--wait"], type).result), waitLine);
+  }
+});
+
+test("demo --wait submits after Ready and checks the result after the worker exits", (t) => {
+  const log = join(temp(t), "log");
+  assert.equal(succeeded(runDemo(t, waitStub(log), ["demo", "--wait"]).result), waitLine);
+  const steps = readFileSync(log, "utf8").trimEnd().split("\n");
+  const sample = "wait-1 --input-file sample.json";
+  assert.deepEqual(steps.slice(0, 4), [
+    "serve --max-jobs 1 --idle-timeout-ms 10000 --timeout-ms 5000", "ready", `request ${sample}`, "stopped",
+  ]);
+  assert.deepEqual(steps.slice(4).sort(), [`confirm ${sample}`, `result-checked ${sample}`, "summary"]);
+});
+
+test("demo --wait fails safely and leaves no worker or files behind", (t) => {
+  for (const fault of ["early exit", "idle", "exit code", "request", "result"]) {
+    const log = join(temp(t), "log");
+    const { result, tmp } = runDemo(t, waitStub(log, fault), ["demo", "--wait"]);
+    assert.equal(result.status, 1, fault);
+    assert.equal(result.stdout, "", fault);
+    assert.notEqual(result.stderr, "", fault);
+    assert.ok(!/synthetic/.test(result.stderr) && !result.stderr.includes(tmp), fault);
+    // The log also proves that the stub ran.
+    assert.equal(/^request /m.test(readFileSync(log, "utf8")), fault !== "early exit", fault);
+    const pid = Number(readFileSync(log + ".pid", "utf8"));
+    assert.throws(() => process.kill(pid, 0), { code: "ESRCH" }, fault);
+  }
+});
+
+test("--wait is only accepted alone after demo, before any setup", (t) => {
+  const marker = join(temp(t), "started");
+  const extension = stubExtension(t, `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(marker)}, "");`);
+  for (const args of [
+    ["--wait"], ["--wait", "demo"], ["demo", "--wait", ""], ["demo", "--wait", "--wait"], ["demo", "--wait", "--json"],
+    ["demo", "--wait=true"], ["demo", "--wait\n"], ["invoice", "--wait"], ["forecast", "--wait"], ["init", spec, "--wait"],
+    ["check", "--wait"], ["try", spec, "--wait"], ["size", "60000", "4", "--wait"], ["stage", "demo-1", "job", "new", "--wait"],
+    ["compare", "new", "--wait"], ["check-preview", "new", "a.json", "b.json", "--wait"],
+  ]) {
+    const result = run(temp(t), args, extension);
+    assert.equal(result.status, 2, JSON.stringify(args));
+    assert.equal(result.stdout, "");
+    assert.equal(existsSync(marker), false, JSON.stringify(args));
+  }
 });
 
 // Create an app that already has an unusable first-job/, and a separate empty TMPDIR.
