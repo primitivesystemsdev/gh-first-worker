@@ -16,9 +16,13 @@ license: MIT
 
 This skill installs instructions. On macOS or Linux, check `node --version` for 24.24+ on 24.x or 26.15.1+ on 26.x. With permission to check the separate extension, run `gh extension list`. GitHub CLI may need a sign-in to list extensions.
 
-Continue if `primitivesystemsdev/gh-first-worker` is listed at `v1.5.0`, `v1.5.1` or the pinned commit below (shown as `2cb12b46`). For any other version or source, show the entry and let the developer decide. Never upgrade, remove, force or re-pin it unless they ask.
+Check the source and version. GitHub CLI can print a short commit ID even for an install by tag.
 
-If it is missing, offer the [pinned source](https://github.com/primitivesystemsdev/gh-first-worker/tree/2cb12b4683fd4ad8a8a21a97725c290aacfce2d9) for review and ask before downloading. Installing needs Git and access to GitHub. If `gh` asks for a sign-in, the developer handles it. After installation, the calculation runs offline with no npm install or Primitive account.
+- For `primitivesystemsdev/gh-first-worker`, keep v1.5.0 (`2cb12b46`), v1.5.1 (`012b0c20`) or v1.5.2. All three run the same worker.
+- To match a short ID to v1.5.2, ask before contacting GitHub. Run `gh api repos/primitivesystemsdev/gh-first-worker/git/ref/tags/v1.5.2 --jq .object.sha` and compare the first eight characters. Continue only on a match.
+- If the source or version is different or unclear, leave it alone and show the entry. Never remove or replace an extension unless asked.
+
+If the extension is absent, offer the [pinned source](https://github.com/primitivesystemsdev/gh-first-worker/tree/2cb12b4683fd4ad8a8a21a97725c290aacfce2d9) for review and ask before downloading. Installing needs Git and access to GitHub. If `gh` asks for a sign-in, the developer handles it. After installation, the calculation runs offline with no npm install or Primitive account.
 
 ```sh
 gh extension install primitivesystemsdev/gh-first-worker --pin 2cb12b4683fd4ad8a8a21a97725c290aacfce2d9
