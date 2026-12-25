@@ -14,10 +14,12 @@ Use this on **one machine with persistent local storage**. Keep quick work in th
 
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md).
 
-Check `gh extension list`. If you have v1.5.0 or v1.5.1, skip installation. For an older version, check its source and pin before changing it. For a new install, run the following commands.
+Check `gh extension list`. For `primitivesystemsdev/gh-first-worker`, keep v1.5.0, v1.5.1 or v1.5.2. GitHub CLI may show [a short commit ID](skills/typescript-background-worker/SKILL.md#check-the-tools) in place of the version. Check any other source and pin before changing it.
+
+For a new install, use the [v1.5.0 commit](https://github.com/primitivesystemsdev/gh-first-worker/tree/2cb12b4683fd4ad8a8a21a97725c290aacfce2d9). The command and worker are identical in all three versions.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.5.1
+gh extension install primitivesystemsdev/gh-first-worker --pin 2cb12b4683fd4ad8a8a21a97725c290aacfce2d9
 gh first-worker --help
 ```
 
@@ -80,14 +82,22 @@ Can the report work outside the app? The [TypeScript background worker skill](sk
 With GitHub CLI 2.94.0, preview the guide first.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.5.1
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.5.2
 ```
 
 In a trusted Git project, check `gh skill list` for an existing copy. To add the guide to Codex, use the command below. For Claude Code, replace `codex` with `claude-code`. Installing the guide adds one Markdown file to the project. The [extension](#install) is a separate install.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker@v1.5.1 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.5.2 --agent codex --scope project
 ```
+
+Verify the install from the same project.
+
+```sh
+gh skill list --scope project --agent codex --json skillName,version,pinned
+```
+
+Look for `typescript-background-worker`, version `v1.5.2` and `"pinned":true`. With GitHub CLI 2.94.0, installing with `@v1.5.2` selects the release. Use `--pin` to keep it during updates.
 
 Start a new session in that project and try this request with your file and export.
 
