@@ -1,12 +1,13 @@
 // Run from the repo root with node --test extension.test.mjs.
-// Needs vendor/first-worker and an executable gh-first-worker. Uses no network.
+// Needs vendor/first-worker, invoice-tasks.json and an executable gh-first-worker. Uses no network.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
-  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync,
+  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 
 const root = import.meta.dirname;
@@ -49,6 +50,20 @@ function stubExtension(t, source) {
   return directory;
 }
 
+function stubEditorExtension(t, source) {
+  const directory = stubExtension(t, source);
+  cpSync(join(root, "invoice-tasks.json"), join(directory, "invoice-tasks.json"));
+  return directory;
+}
+
+// A vendored entry that creates the files --vscode expects. Tests append their own changes.
+const stubProject = `import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+mkdirSync("invoice-worker/first-job", { recursive: true });
+for (const name of ["report.mts", "sample.json", "first-job/job.json", "first-job/worker.mjs"]) {
+  writeFileSync("invoice-worker/" + name, "{}");
+}
+`;
+
 function addReport(app, source) {
   mkdirSync(join(app, "src"));
   writeFileSync(join(app, "package.json"), '{"private":true,"type":"module"}\n');
@@ -69,7 +84,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
   for (const args of [[], ["--help"]]) {
     const output = succeeded(run(cwd, args, extension));
     for (const text of [
-      "gh first-worker invoice", "gh first-worker forecast", `gh first-worker init ${spec}`,
+      "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init ${spec}`,
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
       "24.24+", "26.15.1+", "does not start work",
       "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
@@ -88,6 +103,9 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["check", spec, "--json"], ["check", spec, ""], ["check", "./src/report.ts"], ["check", "./src/report.ts#"],
     ["check", "./src/report.mjs#buildReport"], ["check", "src/report.ts#buildReport"],
     ["check", "/src/report.ts#buildReport"],
+    ["--vscode"], ["--vscode", "invoice"], ["invoice", "--vscode", "--vscode"], ["invoice", "--vscode", ""],
+    ["invoice", "--vscode=true"], ["invoice", "--vscode\n"], ["forecast", "--vscode"],
+    ["init", "--vscode"], ["init", spec, "--vscode"], ["check", "--vscode"], ["check", spec, "--vscode"],
   ]) {
     const result = run(cwd, args, extension);
     assert.equal(result.status, 2, JSON.stringify(args));
@@ -192,6 +210,135 @@ test("a fresh process picks up a saved invoice", (t) => {
   const answer = worker("result-checked");
   assert.match(answer, /"count":\s*3\b/);
   assert.match(answer, /"total":\s*250\b/);
+});
+
+test("invoice --vscode adds only the bundled tasks, under CJS and ESM parents", (t) => {
+  const plain = temp(t);
+  succeeded(run(plain, ["invoice"]));
+  const plainFiles = readdirSync(join(plain, "invoice-worker"), { recursive: true });
+  assert.ok(!plainFiles.includes(".vscode"));
+
+  for (const type of ["commonjs", "module"]) {
+    const parent = temp(t);
+    writeFileSync(join(parent, "package.json"), JSON.stringify({ type }));
+    const extension = join(parent, "my extension");
+    mkdirSync(extension);
+    for (const name of ["gh-first-worker", "invoice-tasks.json", "vendor"]) {
+      cpSync(join(root, name), join(extension, name), { recursive: true });
+    }
+    const app = join(parent, "my app");
+    mkdirSync(join(app, ".vscode"), { recursive: true });
+    writeFileSync(join(app, ".vscode/tasks.json"), "original\n");
+    const extensionBefore = snapshot(extension);
+    const appBefore = snapshot(app);
+
+    const output = succeeded(exec(join(extension, "gh-first-worker"), ["invoice", "--vscode"], app));
+    assert.match(output, /Open the invoice-worker directory itself.*review .* before running them/);
+    assert.match(output, /editor-demo/);
+    assert.doesNotMatch(output, /demo-1/);
+    const project = join(app, "invoice-worker");
+    assert.deepEqual(readFileSync(join(project, ".vscode/tasks.json")),
+      readFileSync(join(root, "invoice-tasks.json")));
+    // The same files as a plain setup means that no queue was created.
+    assert.deepEqual(readdirSync(project, { recursive: true }).sort(),
+      [...plainFiles, ".vscode", ".vscode/tasks.json"].sort());
+    assert.deepEqual(snapshot(app).filter(([path]) => !path.startsWith(project)), appBefore);
+    assert.deepEqual(snapshot(extension), extensionBefore);
+  }
+});
+
+test("the five editor tasks are manual and finish one saved invoice", (t) => {
+  const cwd = temp(t);
+  succeeded(run(cwd, ["invoice", "--vscode"]));
+  const app = join(cwd, "invoice-worker");
+  const { tasks } = JSON.parse(readFileSync(join(app, ".vscode/tasks.json"), "utf8"));
+  const labels = [
+    "primitive-preview", "primitive-save", "primitive-confirm", "primitive-run-saved", "primitive-read-saved",
+  ];
+  assert.deepEqual(tasks.map((task) => task.label).sort(), labels.toSorted());
+
+  // Run a task as VS Code would, with invoice-worker open as the workspace.
+  const runTask = (label) => {
+    const task = tasks.find((item) => item.label === label);
+    assert.equal(task.type, "process");
+    assert.equal(task.command, "node");
+    assert.notEqual(task.runOptions?.runOn, "folderOpen");
+    assert.equal(task.dependsOn, undefined);
+    const args = task.args.map((arg) => arg.replaceAll("${workspaceFolder}", app));
+    const flag = args.indexOf("--input-file");
+    assert.notEqual(flag, -1, label);
+    assert.equal(resolve(app, args[flag + 1]), join(app, "sample.json"));
+    if (label !== "primitive-preview") assert.ok(args.includes("editor-demo"), label);
+    return succeeded(exec(task.command, args, app));
+  };
+  runTask("primitive-preview");
+  runTask("primitive-save");
+  assert.match(runTask("primitive-confirm"), /"pending"/);
+  runTask("primitive-run-saved");
+  assert.match(runTask("primitive-confirm"), /"succeeded"/);
+  const answer = runTask("primitive-read-saved");
+  assert.match(answer, /"count":\s*3\b/);
+  assert.match(answer, /"total":\s*250\b/);
+});
+
+test("invoice --vscode passes the plain invoice arguments and an empty environment", (t) => {
+  const extension = stubEditorExtension(t, `${stubProject}
+writeFileSync("child.json", JSON.stringify({ args: process.argv.slice(2), env: Object.keys(process.env) }));`);
+  const cwd = temp(t);
+  succeeded(run(cwd, ["invoice", "--vscode"], extension));
+  const child = JSON.parse(readFileSync(join(cwd, "child.json"), "utf8"));
+  assert.deepEqual(child.args, ["--init", "--example"]);
+  assert.deepEqual(child.env.filter((name) => name !== "__CF_USER_TEXT_ENCODING"), []);
+});
+
+test("invoice --vscode stops before setup on an existing destination or missing tasks", (t) => {
+  const source = 'console.log("CHILD STARTED");';
+  const extension = stubEditorExtension(t, source);
+  for (const [prepare, message, from = extension] of [
+    [(path) => mkdirSync(path), /already exists/],
+    [(path) => writeFileSync(path, "original\n"), /already exists/],
+    [(path) => symlinkSync("missing", path), /already exists/],
+    [(path) => { mkdirSync(path + "-target"); symlinkSync("invoice-worker-target", path); }, /already exists/],
+    [() => {}, /Could not read the bundled VS Code tasks \(ENOENT\)/, stubExtension(t, source)],
+  ]) {
+    const cwd = temp(t);
+    prepare(join(cwd, "invoice-worker"));
+    const before = snapshot(cwd);
+    const result = run(cwd, ["invoice", "--vscode"], from);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, message);
+    assert.deepEqual(snapshot(cwd), before);
+  }
+});
+
+test("invoice --vscode reports failures and leaves what setup created", (t) => {
+  const partial = /setup reported success, but adding the VS Code tasks failed[^]*Nothing was removed/;
+  for (const [change, status, message] of [
+    ['console.error("setup failed"); process.exitCode = 7;', 7, /^setup failed\n$/],
+    ['process.kill(process.pid, "SIGKILL"); setInterval(() => {}, 1000);', 1, /Setup did not finish \(SIGKILL\)/],
+    ['mkdirSync("invoice-worker/.vscode");', 1, partial],
+    ['mkdirSync("invoice-worker/.vscode"); writeFileSync("invoice-worker/.vscode/tasks.json", "original");', 1, partial],
+    ['symlinkSync("missing", "invoice-worker/.vscode");', 1, partial],
+    ['mkdirSync("other"); symlinkSync("../other", "invoice-worker/.vscode");', 1, partial],
+    ['renameSync("invoice-worker", "other"); symlinkSync("other", "invoice-worker");', 1, partial],
+    ['renameSync("invoice-worker/first-job", "other"); symlinkSync("../other", "invoice-worker/first-job");', 1, partial],
+    ['renameSync("invoice-worker/sample.json", "other"); symlinkSync("../other", "invoice-worker/sample.json");', 1, partial],
+    ['rmSync("invoice-worker/first-job/worker.mjs");', 1, partial],
+    ['rmSync("invoice-worker", { recursive: true });', 1, partial],
+  ]) {
+    const extension = stubEditorExtension(t, stubProject + change);
+    // A plain invoice shows exactly what the same setup leaves behind.
+    const [plain, editor] = [["invoice"], ["invoice", "--vscode"]].map((args) => {
+      const cwd = temp(t);
+      const result = run(cwd, args, extension);
+      return { result, files: snapshot(cwd).map(([path, text]) => [relative(cwd, path), text]) };
+    });
+    assert.equal(editor.result.status, status, change);
+    assert.match(editor.result.stderr, message, change);
+    assert.equal(editor.result.stdout, "", change);
+    assert.deepEqual(editor.files, plain.files, change);
+  }
 });
 
 test("init creates files without importing the module", (t) => {

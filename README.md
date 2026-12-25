@@ -15,13 +15,35 @@ Use this on **one machine with persistent local storage**. Keep quick work in th
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md) first. Install once using your normal GitHub CLI setup.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.1.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.2.0
 gh first-worker --help
 ```
 
 The download needs GitHub. After that you can create and run the examples offline. No npm install or Primitive account required.
 
 Already have a TypeScript function? [Check it before creating any files](#check-a-typescript-function-before-setup).
+
+## Try a worker in VS Code
+
+In a fresh private directory, run
+
+```sh
+gh first-worker invoice --vscode
+```
+
+Open **invoice-worker** itself in VS Code. The new folder has a small TypeScript report, three invoice amounts and [five tasks](invoice-tasks.json). The command leaves the parent folder’s VS Code settings alone. It doesn’t run your code or save an invoice.
+
+Review `report.mts`, `sample.json`, `first-job/` and `.vscode/tasks.json`. Each task starts Node directly. Use **Tasks: Run Task** in the command palette.
+
+1. **primitive-preview** runs the report with your permissions. Expect `{"count":3,"total":250}` in cents.
+2. **primitive-save** queues `editor-demo` using the bytes of `sample.json` on disk. Close the editor and reopen the same folder.
+3. **primitive-confirm** checks the ID and input without saving or running anything. This also works if you missed the save reply.
+4. On `pending`, make sure no worker is already running it. Choose **primitive-run-saved** to finish just this invoice.
+5. On `succeeded`, choose **primitive-read-saved**. The stored answer should match the preview.
+
+Stop on error or `conflict`. A conflict can exit with code 0. Check the folder and the original file, including the final newline. Running Save again in another copy can queue a second invoice.
+
+Already have a worker? Keep the worker with its queue. The plain `invoice` command below creates a separate example without editor tasks. Its demo ID is different.
 
 ## Try an invoice in two terminals
 

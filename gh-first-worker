@@ -5,7 +5,7 @@
 "use strict";
 
 const usage = `Usage:
-  gh first-worker invoice
+  gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker init ./src/report.ts#buildReport [--separate-state]
   gh first-worker check [./src/job.ts#report]`;
@@ -14,6 +14,7 @@ const help = `${usage}
 
 Each setup command creates one new directory in the current directory.
   invoice   invoice-worker/   worker in invoice-worker/first-job/
+            --vscode adds manual tasks in invoice-worker/.vscode/tasks.json
   forecast  forecast-worker/  worker in forecast-worker/first-job/
   init      first-job/        for your own .ts, .mts or .mjs function
             --separate-state keeps the queue in first-job/state/
@@ -34,6 +35,7 @@ Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
 function vendorArgs(args) {
   const command = args[0];
   if (args.length === 1 && command === "invoice") return ["--init", "--example"];
+  if (args.length === 2 && command === "invoice" && args[1] === "--vscode") return ["--init", "--example"];
   if (args.length === 1 && command === "forecast") return ["--init", "--forecast"];
   if (args.length === 1 && command === "check") return ["--check-entry"];
   if (args.length === 2 && command === "check" && /^\.\/[^#]+\.(ts|mts)#[A-Za-z_$][\w$]*$/.test(args[1])) {
@@ -59,6 +61,22 @@ function fail(message, code) {
   process.exitCode = code;
 }
 
+// Add the bundled tasks to the new project. Throw on anything unexpected and remove nothing.
+function addTasks(tasks) {
+  const { lstatSync, mkdirSync, writeFileSync } = process.getBuiltinModule("node:fs");
+  // lstat does not follow links, so a linked directory or file is refused.
+  for (const path of ["invoice-worker", "invoice-worker/first-job"]) {
+    if (!lstatSync(path).isDirectory()) throw new Error(`${path} is not a real directory`);
+  }
+  for (const name of ["report.mts", "sample.json", "first-job/job.json", "first-job/worker.mjs"]) {
+    const path = `invoice-worker/${name}`;
+    if (!lstatSync(path).isFile()) throw new Error(`${path} is not a regular file`);
+  }
+  // Both calls fail if the path exists, even as an empty directory or a dangling link.
+  mkdirSync("invoice-worker/.vscode", { mode: 0o700 });
+  writeFileSync("invoice-worker/.vscode/tasks.json", tasks, { flag: "wx", mode: 0o600 });
+}
+
 function main(args) {
   if (!args.length || (args.length === 1 && args[0] === "--help")) {
     console.log(help);
@@ -70,19 +88,38 @@ function main(args) {
     return fail(`Use Node 24.24+ on 24.x or 26.15.1+ on 26.x. You are running ${process.version}.`, 1);
   }
 
-  const { existsSync, realpathSync } = process.getBuiltinModule("node:fs");
+  const { existsSync, lstatSync, readFileSync, realpathSync } = process.getBuiltinModule("node:fs");
   const { dirname, join } = process.getBuiltinModule("node:path");
   const { spawnSync } = process.getBuiltinModule("node:child_process");
 
   // Resolve from this file, never from cwd. gh links locally installed extensions.
-  const entry = join(dirname(realpathSync(process.argv[1])),
-    "vendor", "first-worker", "examples", "first-worker.mjs");
+  const extension = dirname(realpathSync(process.argv[1]));
+  const entry = join(extension, "vendor", "first-worker", "examples", "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
+
+  // vendorArgs accepts --vscode only after invoice. Check what we can before creating files.
+  const vscode = args[1] === "--vscode";
+  let tasks;
+  if (vscode) {
+    try {
+      tasks = readFileSync(join(extension, "invoice-tasks.json"));
+    } catch (error) {
+      return fail(`Could not read the bundled VS Code tasks (${error.code}). Reinstall this extension.`, 1);
+    }
+    try {
+      if (lstatSync("invoice-worker", { throwIfNoEntry: false })) {
+        return fail("invoice-worker already exists. Nothing was changed.", 1);
+      }
+    } catch (error) {
+      return fail(`Could not check invoice-worker (${error.code}). Nothing was changed.`, 1);
+    }
+  }
 
   // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
     env: {},
-    stdio: ["ignore", "inherit", "inherit"],
+    // The terminal walkthrough uses demo-1. An editor user will save editor-demo.
+    stdio: ["ignore", vscode ? "ignore" : "inherit", "inherit"],
   });
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
@@ -91,6 +128,25 @@ function main(args) {
   }
   // The vendored CLI explains its own failures.
   process.exitCode = child.status;
+  if (!vscode || child.status !== 0) return;
+
+  try {
+    addTasks(tasks);
+  } catch (error) {
+    return fail(`Invoice setup reported success, but adding the VS Code tasks failed (${error.message}).
+invoice-worker/.vscode may be missing or incomplete. Nothing was removed.
+Inspect invoice-worker, or retry in a fresh directory.`, 1);
+  }
+  console.log(`Created invoice-worker with manual VS Code tasks. No requests were saved.
+Open the invoice-worker directory itself in VS Code and review the tasks before running them.
+Check .vscode/tasks.json, report.mts, first-job/ and sample.json on your private disk.
+
+Choose Tasks: Run Task, then primitive-preview to run the sample with your permissions.
+Expect a total of 250 cents. Use primitive-save to queue editor-demo without running it.
+After reopening the same folder, use primitive-confirm to check the ID and file.
+Stop on an error or conflict, even if the command exits 0. Keep the original file.
+If pending and no worker is active, choose primitive-run-saved.
+If succeeded, choose primitive-read-saved to see the answer.`);
 }
 
 main(process.argv.slice(2));
