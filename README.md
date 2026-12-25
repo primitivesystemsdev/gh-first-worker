@@ -6,6 +6,8 @@ Can a report finish after the app exits? [Try one invoice](#try-one-job) or [tes
 gh first-worker demo
 ```
 
+Want a worker ready when the first request arrives? [Start the worker before the request](#start-the-worker-before-the-request).
+
 [Ask a coding agent to try your report](#try-a-report-with-a-coding-agent) or [create a worker in your app](#use-your-own-function). You can also [check that an export stands alone](#check-a-typescript-function-before-setup) without running it.
 
 Already finished a report locally? [Try it as a Primitive job](#try-a-finished-report-as-a-primitive-job) on your machine without uploading it.
@@ -16,12 +18,12 @@ Use this on **one machine with persistent local storage**. Keep quick work in th
 
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md).
 
-Check `gh extension list`. For `primitivesystemsdev/gh-first-worker`, you can keep v1.5.0, v1.5.1 or v1.5.2. They cover everything here except [`stage`, `compare` and `check-preview`](#try-a-finished-report-as-a-primitive-job), which need v1.6.0. GitHub CLI may show [a short commit ID](skills/typescript-background-worker/SKILL.md#check-the-tools) in place of the version. Check any other source and pin before changing it.
+Check `gh extension list`. For `primitivesystemsdev/gh-first-worker`, you can keep v1.5.0, v1.5.1, v1.5.2 or v1.6.0. [`stage`, `compare` and `check-preview`](#try-a-finished-report-as-a-primitive-job) need v1.6.0 or v1.7.0. [`demo --wait` and the `serve` limits shown with it](#start-the-worker-before-the-request) need v1.7.0. GitHub CLI may show [a short commit ID](skills/typescript-background-worker/SKILL.md#check-the-tools) in place of the version. For v1.6.0, that ID is `d155df1e`. Check any other source and pin before changing it.
 
-For a new install, use [v1.6.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.6.0).
+For a new install, use [v1.7.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.7.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.6.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.7.0
 gh first-worker --help
 ```
 
@@ -44,6 +46,62 @@ One process saves three invoice amounts in SQLite and exits. The demo discards t
 There’s one completed job. The demo runs only the bundled calculation. It ignores standard input and removes its temporary folder before printing the result. Use a writable system temporary directory outside your project. If interrupted, it can leave a `gh-first-worker-demo-*` folder there.
 
 Want to keep the files? [Try the same invoice in two terminals](#try-an-invoice-in-two-terminals) or [run it in VS Code](#try-a-worker-in-vs-code).
+
+## Start the worker before the request
+
+With [v1.7.0](#install), run the invoice sample with a worker already waiting.
+
+```sh
+gh first-worker demo --wait
+```
+
+The worker starts first and reports that it’s ready. Another process saves `wait-1`, and the demo discards the reply. Once the worker exits, the demo confirms the same ID and input, then checks the result and queue.
+
+```json
+{"id":"wait-1","workerReadyBeforeRequest":true,"after":"succeeded","result":{"count":3,"total":250},"queue":{"pending":0,"completed":1}}
+```
+
+It follows the same temporary folder rules as [the first demo](#try-one-job) and exits with status 1 if any check fails.
+
+### Run the waiting worker yourself
+
+This optional exercise keeps its files. Use a fresh private directory on a persistent local disk, outside any app and separate from the other invoice examples. Save the printed path and review the files before running them.
+
+```sh
+pwd -P &&
+gh first-worker invoice &&
+cat invoice-worker/report.mts invoice-worker/sample.json invoice-worker/first-job/job.json invoice-worker/first-job/worker.mjs
+```
+
+Open a second terminal at the printed path. In the first, start the only worker for this queue.
+
+```sh
+node invoice-worker/first-job/worker.mjs serve --max-jobs 1 --idle-timeout-ms 60000
+```
+
+It may create an empty queue file. It takes the oldest request and stops after one completed job or one idle minute, counted from its first empty check. The idle limit never interrupts a running calculation.
+
+After `Ready. Press Ctrl-C to stop.` appears, save one request from the second terminal. Use the synthetic `sample.json` unchanged.
+
+```sh
+cd invoice-worker &&
+node first-job/worker.mjs request wait-1 < sample.json
+```
+
+**If the reply is lost, never send the request again.** Confirm the same ID and original bytes from `invoice-worker/`.
+
+```sh
+node first-job/worker.mjs confirm wait-1 < sample.json
+```
+
+Stop on an error, a conflict or an unknown receipt. On `pending`, let the worker finish and confirm again. If the job is still pending and the worker stopped at the idle limit, make sure no pickup is active before running `serve` again. If the worker failed, check the cause first. On `succeeded`, read the saved result.
+
+```sh
+node first-job/worker.mjs result-checked wait-1 < sample.json &&
+node first-job/worker.mjs summary
+```
+
+Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`.
 
 ## Try your function before setup
 
@@ -86,13 +144,13 @@ After the sample succeeds, you can ask the agent to [check the same calculation 
 With GitHub CLI 2.94.0, preview the guide first.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.6.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.7.0
 ```
 
 In a trusted Git project, check `gh skill list` for an existing copy. To add the guide to Codex, use the command below. For Claude Code, replace `codex` with `claude-code`. Installing the guide adds one Markdown file to the project. The [extension](#install) is a separate install.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.6.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.7.0 --agent codex --scope project
 ```
 
 Verify the install from the same project.
@@ -101,7 +159,7 @@ Verify the install from the same project.
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.6.0` and `"pinned":true`. With GitHub CLI 2.94.0, installing with `@v1.6.0` selects the release. Use `--pin` to keep it during updates.
+Look for `typescript-background-worker`, version `v1.7.0` and `"pinned":true`. With GitHub CLI 2.94.0, installing with `@v1.7.0` selects the release. Use `--pin` to keep it during updates.
 
 Start a new session in that project and try this request with your file and export.
 
@@ -193,7 +251,7 @@ Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose 
 
 ## Try a finished report as a Primitive job
 
-Will your report give the same answer as a self-contained Primitive job? With [v1.6.0](#install), `stage` copies a completed local job into a new folder. `compare` runs that copy on your machine and checks the answer. Neither command uploads anything or installs npm packages.
+Will your report give the same answer as a self-contained Primitive job? With [v1.6.0 or v1.7.0](#install), `stage` copies a completed local job into a new folder. `compare` runs that copy on your machine and checks the answer. Neither command uploads anything or installs npm packages.
 
 Create the invoice sample in a new private directory. If you finished `demo-1` in [two terminals](#try-an-invoice-in-two-terminals), return to that `invoice-worker/` and skip to `stage`.
 

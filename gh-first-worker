@@ -6,7 +6,7 @@
 "use strict";
 
 const usage = `Usage:
-  gh first-worker demo
+  gh first-worker demo [--wait]
   gh first-worker try './src/report.ts#buildReport' < sample.json
   gh first-worker invoice [--vscode]
   gh first-worker forecast
@@ -22,6 +22,8 @@ const help = `${usage}
 demo needs no project. It saves a sample invoice job in one process, discards
 the reply, then finds and finishes the job from other processes. It runs offline
 in a new temporary directory, removes it and prints one line of JSON.
+  --wait  starts a worker first, then saves job wait-1 from another process
+          once the worker is ready. The worker finishes that job and exits.
 
 try runs your own calculation in a temporary worker. It executes the module
 with your local permissions, without a sandbox. Use trusted code only. Review
@@ -120,6 +122,7 @@ function vendorArgs(args) {
   const command = args[0];
   if (jobCommands.has(command)) return jobArgs(jobCommands.get(command), args.slice(1));
   if (args.length === 1 && command === "demo") return ["--init", "--example"];
+  if (args.length === 2 && command === "demo" && args[1] === "--wait") return ["--init", "--example"];
   if (args.length === 1 && command === "invoice") return ["--init", "--example"];
   if (args.length === 2 && command === "invoice" && args[1] === "--vscode") return ["--init", "--example"];
   if (args.length === 1 && command === "forecast") return ["--init", "--forecast"];
@@ -240,9 +243,80 @@ function tryCalculation(entry, checkArgs, file) {
   });
 }
 
+const stopSignals = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+// Start a worker, submit one job when it is ready, then wait for it to finish and exit.
+// Settle only after the worker closes, so the caller can safely remove its directory.
+async function serveOne(cwd, submit) {
+  const { spawn } = process.getBuiltinModule("node:child_process");
+  const readyText = "Ready. Press Ctrl-C to stop.\n";
+  const doneText = `${readyText}Completed 1.\nJob limit reached. Stopped after 1 completed.\n`;
+  const ready = Promise.withResolvers(); // Also resolved on failure. Check problem.
+  const closed = Promise.withResolvers();
+  let allowed = readyText; // Nothing can complete before the request.
+  let output = "";
+  let exited = false;
+  let problem;
+  let grace;
+
+  const child = spawn(process.execPath, ["first-job/worker.mjs", "serve",
+    "--max-jobs", "1", "--idle-timeout-ms", "10000", "--timeout-ms", "5000"], {
+    cwd,
+    env: {},
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const stop = (message) => {
+    problem ??= message;
+    ready.resolve();
+    if (exited || grace) return;
+    // Let the worker drain its own child, which has a 5 second limit, before forcing it.
+    grace = setTimeout(() => {
+      child.stdout?.destroy(); // A stray descendant could otherwise hold the pipe open.
+      child.kill("SIGKILL");
+    }, 7_000);
+    child.kill("SIGTERM");
+  };
+  // Allow for the full idle wait, one full job and startup.
+  const limit = setTimeout(stop, 20_000, "The worker did not finish in time.");
+  const finish = (code) => {
+    exited = true;
+    clearTimeout(limit);
+    clearTimeout(grace);
+    if (code !== 0 || output !== doneText) problem ??= "The worker did not report one completed job.";
+    ready.resolve();
+    closed.resolve();
+  };
+  for (const name of stopSignals) process.on(name, () => stop("Cancelled."));
+  child.on("close", finish);
+  child.on("error", () => {
+    problem ??= "The worker could not be started or stopped.";
+    if (child.pid === undefined) finish(); // No child started, so close might never fire.
+  });
+  child.stdout?.on("error", () => stop("Could not read the worker output."));
+  child.stdout?.setEncoding("utf8").on("data", (chunk) => {
+    if (problem) return; // Keep draining the pipe, but store nothing more.
+    output += chunk;
+    if (!allowed.startsWith(output)) stop("The worker printed unexpected output.");
+    else if (output === readyText) ready.resolve();
+  });
+
+  await ready.promise;
+  if (!problem) {
+    allowed = doneText;
+    try {
+      submit();
+    } catch (error) {
+      stop(error.message);
+    }
+  }
+  await closed.promise;
+  if (problem) throw new Error(problem);
+}
+
 // Save a job in one process, lose the reply, then recover it from others.
 // Everything happens in a new temporary directory, where prepare creates the worker.
-function prove({ name, id, project, prepare, expected, hints = {} }) {
+// With wait, a running worker picks up the job. Otherwise this never awaits.
+async function prove({ name, id, project, prepare, expected, wait = false, hints = {} }) {
   const { mkdtempSync, realpathSync, rmSync } = process.getBuiltinModule("node:fs");
   const { tmpdir } = process.getBuiltinModule("node:os");
   const { basename, join } = process.getBuiltinModule("node:path");
@@ -256,7 +330,8 @@ function prove({ name, id, project, prepare, expected, hints = {} }) {
   let line;
 
   // When a terminal interrupt reaches the process group, let the parent clean up.
-  process.on("SIGINT", () => {});
+  // With wait, hold every stop signal so that the worker is never left behind.
+  for (const signal of wait ? stopSignals : ["SIGINT"]) process.on(signal, () => {});
 
   // Name the failed step, but never repeat child output or paths.
   const run = (step, cwd, args, stdout = "ignore", stdin = "ignore") => {
@@ -299,9 +374,16 @@ function prove({ name, id, project, prepare, expected, hints = {} }) {
     }
     root = mkdtempSync(join(temp, `gh-first-worker-${name}-`)); // Created with mode 0700.
     prepare(run, root);
-    worker(["request", ...sample]); // Discard the receipt, as if the reply was lost.
-    const before = confirm("pending");
-    worker(["work-checked", ...sample]);
+    const request = () => worker(["request", ...sample]); // Discard the receipt, as if the reply was lost.
+    let start;
+    if (wait) {
+      await serveOne(join(root, project), request);
+      start = { workerReadyBeforeRequest: true };
+    } else {
+      request();
+      start = { before: confirm("pending") };
+      worker(["work-checked", ...sample]);
+    }
     const after = confirm("succeeded");
     const result = read(["result-checked", ...sample]);
     const queue = read(["summary"]);
@@ -309,7 +391,7 @@ function prove({ name, id, project, prepare, expected, hints = {} }) {
         !isDeepStrictEqual(queue, { pending: 0, completed: 1 })) {
       throw new Error("Unexpected result or queue counts.");
     }
-    line = JSON.stringify({ id, before, after, result, queue });
+    line = JSON.stringify({ id, ...start, after, result, queue });
   } catch (error) {
     // Raw file system errors include the path.
     problems.push(error.code ? `Could not use the temporary directory (${error.code}).` : error.message);
@@ -346,9 +428,11 @@ function main(args) {
   const entry = join(extension, "vendor", "first-worker", "examples", "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
   if (args[0] === "demo") {
+    const wait = args[1] === "--wait";
     return prove({
       name: "demo",
-      id: "demo-1",
+      id: wait ? "wait-1" : "demo-1",
+      wait,
       project: "invoice-worker",
       prepare: (run, root) => run("Setup", root, [entry, ...childArgs]),
       expected: { count: 3, total: 250 },
