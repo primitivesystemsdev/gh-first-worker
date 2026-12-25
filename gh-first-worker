@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Create local worker files, check an entry or simulate a queue with the vendored
-// first-worker CLI, offline.
+// Demo a handoff, create local worker files, check an entry or simulate a queue
+// with the vendored first-worker CLI, offline.
 // This file has no extension, so a parent package.json can make Node load it as
 // CommonJS or ESM. Avoid require, import and __dirname so that both work.
 "use strict";
 
 const usage = `Usage:
+  gh first-worker demo
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker init ./src/report.ts#buildReport [--separate-state]
@@ -13,6 +14,10 @@ const usage = `Usage:
   gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]`;
 
 const help = `${usage}
+
+demo needs no project. It saves a sample invoice job in one process, discards
+the reply, then finds and finishes the job from other processes. It runs offline
+in a new temporary directory, removes it and prints one line of JSON.
 
 Each setup command creates one new directory in the current directory.
   invoice   invoice-worker/   worker in invoice-worker/first-job/
@@ -45,6 +50,7 @@ Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
 // Return the only argument lists the vendored CLI can receive, or undefined.
 function vendorArgs(args) {
   const command = args[0];
+  if (args.length === 1 && command === "demo") return ["--init", "--example"];
   if (args.length === 1 && command === "invoice") return ["--init", "--example"];
   if (args.length === 2 && command === "invoice" && args[1] === "--vscode") return ["--init", "--example"];
   if (args.length === 1 && command === "forecast") return ["--init", "--forecast"];
@@ -94,6 +100,93 @@ function addTasks(tasks) {
   writeFileSync("invoice-worker/.vscode/tasks.json", tasks, { flag: "wx", mode: 0o600 });
 }
 
+// Save a job in one process, lose the reply, then recover it from others.
+// Only the generated sample runs, in a new temporary directory.
+function demo(setupArgs) {
+  const { mkdtempSync, realpathSync, rmSync } = process.getBuiltinModule("node:fs");
+  const { tmpdir } = process.getBuiltinModule("node:os");
+  const { basename, join } = process.getBuiltinModule("node:path");
+  const { spawnSync } = process.getBuiltinModule("node:child_process");
+
+  const id = "demo-1";
+  const sample = [id, "--input-file", "sample.json"];
+  const { isDeepStrictEqual } = process.getBuiltinModule("node:util");
+  const deadline = performance.now() + 30_000; // Shared by all child processes.
+  const problems = [];
+  let root;
+  let line;
+
+  // When a terminal interrupt reaches the process group, let the parent clean up.
+  process.on("SIGINT", () => {});
+
+  // Name the failed step, but never repeat child output or paths.
+  const run = (step, cwd, args, stdout = "ignore") => {
+    const child = spawnSync(process.execPath, args, {
+      cwd,
+      env: {},
+      stdio: ["ignore", stdout, "ignore"],
+      encoding: "utf8",
+      timeout: Math.max(1, Math.ceil(deadline - performance.now())),
+      killSignal: "SIGKILL",
+      maxBuffer: 65_536,
+    });
+    if (child.error || child.status !== 0) {
+      const reason = child.error?.code ?? child.signal ?? `exit ${child.status}`;
+      throw new Error(`${step} did not finish (${reason}).`);
+    }
+    return child.stdout;
+  };
+  const worker = (args, stdout) =>
+    run(args[0], join(root, "invoice-worker"), ["first-job/worker.mjs", ...args], stdout);
+  const read = (args) => {
+    const reply = worker(args, "pipe");
+    try {
+      return JSON.parse(reply);
+    } catch {
+      throw new Error(`${args[0]} returned an unreadable reply.`);
+    }
+  };
+  const confirm = (status) => {
+    const reply = read(["confirm", ...sample]);
+    if (reply?.id !== id || reply.status !== status) throw new Error(`confirm did not report ${status}.`);
+    return status;
+  };
+
+  try {
+    const temp = realpathSync(tmpdir());
+    if (`${temp}/`.startsWith(join(process.cwd(), "/"))) {
+      throw new Error("The temporary directory is inside the current directory. " +
+        "Run this elsewhere or set TMPDIR to a directory outside your project.");
+    }
+    root = mkdtempSync(join(temp, "gh-first-worker-demo-"));
+    run("Setup", root, setupArgs);
+    worker(["request", ...sample]); // Discard the receipt, as if the reply was lost.
+    const before = confirm("pending");
+    worker(["work-checked", ...sample]);
+    const after = confirm("succeeded");
+    const result = read(["result-checked", ...sample]);
+    const queue = read(["summary"]);
+    if (!isDeepStrictEqual(result, { count: 3, total: 250 }) ||
+        !isDeepStrictEqual(queue, { pending: 0, completed: 1 })) {
+      throw new Error("Unexpected result or queue counts.");
+    }
+    line = JSON.stringify({ id, before, after, result, queue });
+  } catch (error) {
+    // Raw file system errors include the path.
+    problems.push(error.code ? `Could not use the temporary directory (${error.code}).` : error.message);
+  }
+  if (root) {
+    try {
+      rmSync(root, { recursive: true });
+    } catch (error) {
+      problems.push(`Could not remove ${basename(root)} from the system temporary directory (${error.code}). ` +
+        "Remove it yourself.");
+    }
+  }
+  if (problems.length) return fail(`The demo failed.\n${problems.join("\n")}`, 1);
+  console.log(line);
+}
+
 function main(args) {
   if (!args.length || (args.length === 1 && args[0] === "--help")) {
     console.log(help);
@@ -113,6 +206,7 @@ function main(args) {
   const extension = dirname(realpathSync(process.argv[1]));
   const entry = join(extension, "vendor", "first-worker", "examples", "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
+  if (args[0] === "demo") return demo([entry, ...childArgs]);
 
   // vendorArgs accepts --vscode only after invoice. Check what we can before creating files.
   const vscode = args[1] === "--vscode";

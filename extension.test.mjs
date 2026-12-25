@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join, relative, resolve } from "node:path";
+import { delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
 
 const root = import.meta.dirname;
@@ -89,7 +89,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "24.24+", "26.15.1+", "does not start work",
       "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
       "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
-      "arrivalMs,runMs", "only simulates", "starts no workers",
+      "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
     ]) assert.ok(output.includes(text), text);
     assert.doesNotMatch(output, /CHILD STARTED/);
   }
@@ -108,6 +108,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["--vscode"], ["--vscode", "invoice"], ["invoice", "--vscode", "--vscode"], ["invoice", "--vscode", ""],
     ["invoice", "--vscode=true"], ["invoice", "--vscode\n"], ["forecast", "--vscode"],
     ["init", "--vscode"], ["init", spec, "--vscode"], ["check", "--vscode"], ["check", spec, "--vscode"],
+    ["--demo"], ["DEMO"], ["demo\n"], ["demo", ""], ["demo", "demo"], ["demo", "demo-1"], ["demo", "--help"],
+    ["demo", "--json"], ["demo", "--vscode"], ["demo", "sample.json"], ["invoice", "demo"],
   ]) {
     const result = run(cwd, args, extension);
     assert.equal(result.status, 2, JSON.stringify(args));
@@ -530,4 +532,101 @@ test("size rejects invalid timings without echoing them or writing files", (t) =
     assert.doesNotMatch(result.stderr, /synthetic-secret/);
   }
   assert.deepEqual(readdirSync(cwd), []);
+});
+
+// Run demo with its extension, cwd, TMPDIR and HOME under one private parent.
+// Whatever the outcome, nothing under that parent may change.
+function runDemo(t, initializer) {
+  const parent = temp(t);
+  const [extension, cwd, tmp, home] = ["my extension", "my app", "my tmp", "my home"].map((name) => {
+    mkdirSync(join(parent, name));
+    return join(parent, name);
+  });
+  for (const name of ["gh-first-worker", "invoice-tasks.json", "vendor"]) {
+    cpSync(join(root, name), join(extension, name), { recursive: true });
+  }
+  if (initializer !== undefined) writeFileSync(join(extension, vendorEntry), initializer);
+
+  // These are neither valid JSON nor valid code, so using one breaks the run.
+  for (const directory of [cwd, join(cwd, "invoice-worker")]) {
+    mkdirSync(join(directory, "first-job"), { recursive: true });
+    for (const name of ["sample.json", "report.mts", "first-job/job.json", "first-job/worker.mjs"]) {
+      writeFileSync(join(directory, name), "synthetic caller file\n");
+    }
+  }
+  writeFileSync(join(tmp, "keep.txt"), "original\n");
+
+  const before = snapshot(parent);
+  const result = spawnSync(join(extension, "gh-first-worker"), ["demo"], {
+    cwd, env: { ...env, TMPDIR: tmp, HOME: home }, input: "synthetic stdin\n", encoding: "utf8", timeout: 60_000,
+  });
+  assert.deepEqual(snapshot(parent), before);
+  return { result, tmp };
+}
+
+test("demo finishes the bundled invoice and leaves nothing behind", (t) => {
+  const { result } = runDemo(t);
+  // Parsing all of stdout also rejects setup output around the JSON.
+  assert.deepEqual(JSON.parse(succeeded(result)), {
+    id: "demo-1",
+    before: "pending",
+    after: "succeeded",
+    result: { count: 3, total: 250 },
+    queue: { pending: 0, completed: 1 },
+  });
+});
+
+test("demo fails cleanly when setup or the saved job breaks", (t) => {
+  const partialSetup = `
+if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN || process.env.NODE_OPTIONS) {
+  throw new Error("Demo passed parent settings to the initializer.");
+}
+mkdirSync("invoice-worker");
+writeFileSync("invoice-worker/report.mts", "partial");
+console.error("synthetic setup failure");
+process.exitCode = 7;`;
+  // Run the real setup, then make the report throw. Update its pinned digest so the worker can reach it.
+  const brokenReport = `
+const setup = spawnSync(process.execPath, [${JSON.stringify(join(root, vendorEntry))}, ...process.argv.slice(2)],
+  { stdio: "inherit" });
+if (setup.status !== 0) throw new Error("The real setup failed.");
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+const report = "invoice-worker/report.mts";
+const job = "invoice-worker/first-job/job.json";
+const original = readFileSync(report, "utf8");
+const broken = 'throw new Error("synthetic report failure");\\n' + original;
+writeFileSync(report, broken);
+writeFileSync(job, readFileSync(job, "utf8").replaceAll(sha256(original), sha256(broken)));`;
+
+  for (const [name, source] of Object.entries({ partialSetup, brokenReport })) {
+    const log = join(temp(t), "initializer-cwd");
+    const { result, tmp } = runDemo(t, `import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+${source}
+writeFileSync(${JSON.stringify(log)}, process.cwd());
+`);
+    // The log proves that the planted fault ran, and that it ran inside the private TMPDIR.
+    assert.ok(existsSync(log), `${name}: ${result.stderr}`);
+    assert.ok(readFileSync(log, "utf8").startsWith(tmp + sep), name);
+    assert.ok(result.status > 0, `${name}: status ${result.status}, signal ${result.signal}`);
+    assert.doesNotMatch(result.stdout, /"after"|succeeded/, name);
+    assert.notEqual(result.stderr, "", name);
+    assert.doesNotMatch(result.stderr, /synthetic setup failure|synthetic report failure/);
+    assert.ok(!result.stderr.includes(tmp));
+  }
+});
+
+test("demo refuses to leave temporary work inside the project", (t) => {
+  const cwd = temp(t);
+  const tmp = join(cwd, "private tmp");
+  mkdirSync(tmp);
+  const before = snapshot(cwd);
+  const result = spawnSync(process.execPath, [join(root, "gh-first-worker"), "demo"], {
+    cwd, env: { ...env, TMPDIR: tmp }, encoding: "utf8", timeout: 10_000,
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /TMPDIR/);
+  assert.equal(result.stdout, "");
+  assert.deepEqual(snapshot(cwd), before);
 });

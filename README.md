@@ -1,27 +1,47 @@
 # Add a background worker with GitHub CLI
 
-Have a TypeScript function that takes longer than an HTTP request should? Give it a local SQLite queue, a Fetch handler and a worker you can run in a second terminal.
+Can you close the app after saving a job and still get the answer? [Try one invoice](#try-one-job) in a temporary directory. You need Node and GitHub CLI. The example runs offline after installation.
+
+Already have a TypeScript function? [Check it](#check-a-typescript-function-before-setup), then [give it a worker](#use-your-own-function).
 
 ```sh
 gh first-worker init './src/report.ts#buildReport'
 ```
 
-This [GitHub CLI extension](https://docs.github.com/en/github-cli/github-cli/using-github-cli-extensions) creates `first-job/` in the current directory. Setup reads the entry file and pins its digest. It leaves the function, package manifest and dependencies alone. You decide when to run it.
+The `init` command in this [GitHub CLI extension](https://docs.github.com/en/github-cli/github-cli/using-github-cli-extensions) creates `first-job/` in the current directory. Setup reads the entry file and pins its digest. It leaves the function, package manifest and dependencies alone. You decide when to run it.
 
 Use this on **one machine with persistent local storage**. Keep quick work in the request. If you already have a worker that meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
 
 ## Install
 
-Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md) first. Install once using your normal GitHub CLI setup.
+Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md).
+
+Check `gh extension list`. If you have v1.4.0, skip installation. For an older version, check its source and pin before changing it. For a new install, run the following commands.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.3.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.4.0
 gh first-worker --help
 ```
 
 The download needs GitHub. After that you can create and run the examples offline. No npm install or Primitive account required.
 
-Already have a TypeScript function? [Check it before creating any files](#check-a-typescript-function-before-setup).
+## Try one job
+
+What if the app saves a request but misses the reply? Run this once after installation.
+
+```sh
+gh first-worker demo
+```
+
+One process saves three invoice amounts in SQLite and exits. The demo discards the reply, checks the same ID and input from another process, then starts a worker to total the amounts in cents.
+
+```json
+{"id":"demo-1","before":"pending","after":"succeeded","result":{"count":3,"total":250},"queue":{"pending":0,"completed":1}}
+```
+
+There’s one completed job. The demo runs only the bundled calculation. It ignores standard input and removes its temporary folder before printing the result. Use a writable system temporary directory outside your project. If interrupted, it can leave a `gh-first-worker-demo-*` folder there.
+
+Want to keep the files? [Try the same invoice in two terminals](#try-an-invoice-in-two-terminals) or [run it in VS Code](#try-a-worker-in-vs-code).
 
 ## Will one worker be enough?
 
