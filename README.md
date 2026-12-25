@@ -1,14 +1,12 @@
 # Add a background worker with GitHub CLI
 
-Can you close the app after saving a job and still get the answer? [Try one invoice](#try-one-job) in a temporary directory. You need Node and GitHub CLI. The example runs offline after installation.
-
-Already have a TypeScript function? [Check it](#check-a-typescript-function-before-setup), then [give it a worker](#use-your-own-function).
+Can a report finish after the app exits? [Try one invoice](#try-one-job) or [test your own TypeScript function](#try-your-function-before-setup). Both use a temporary queue and run offline after [installation](#install).
 
 ```sh
-gh first-worker init './src/report.ts#buildReport'
+gh first-worker demo
 ```
 
-The `init` command in this [GitHub CLI extension](https://docs.github.com/en/github-cli/github-cli/using-github-cli-extensions) creates `first-job/` in the current directory. Setup reads the entry file and pins its digest. It leaves the function, package manifest and dependencies alone. You decide when to run it.
+With a result you can check, [create a worker in your app](#use-your-own-function). You can also [check that an export stands alone](#check-a-typescript-function-before-setup) without running it.
 
 Use this on **one machine with persistent local storage**. Keep quick work in the request. If you already have a worker that meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
 
@@ -16,10 +14,10 @@ Use this on **one machine with persistent local storage**. Keep quick work in th
 
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md).
 
-Check `gh extension list`. If you have v1.4.0, skip installation. For an older version, check its source and pin before changing it. For a new install, run the following commands.
+Check `gh extension list`. If you have v1.5.0, skip installation. For an older version, check its source and pin before changing it. For a new install, run the following commands.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.4.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.5.0
 gh first-worker --help
 ```
 
@@ -42,6 +40,38 @@ One process saves three invoice amounts in SQLite and exits. The demo discards t
 There’s one completed job. The demo runs only the bundled calculation. It ignores standard input and removes its temporary folder before printing the result. Use a writable system temporary directory outside your project. If interrupted, it can leave a `gh-first-worker-demo-*` folder there.
 
 Want to keep the files? [Try the same invoice in two terminals](#try-an-invoice-in-two-terminals) or [run it in VS Code](#try-a-worker-in-vs-code).
+
+## Try your function before setup
+
+A timesheet report should return 2.5 hours for three entries of 30, 45 and 75 minutes. How do you check that the report still works if the app closes right after saving those entries?
+
+Suppose `src/report.ts` contains this calculation.
+
+```ts
+export function buildReport(minutes: number[]) {
+  return { hours: minutes.reduce((total, value) => total + value, 0) / 60 };
+}
+```
+
+**This command runs the file with your local permissions, without a sandbox.** Review the entire file first, including code outside the function, dynamic imports and `require()`. Use a trusted, self-contained calculation and synthetic data. Keep payments, messages, network calls, file access and child processes out of it.
+
+From the directory containing `src/`, run
+
+```sh
+printf '%s\n' '[30,45,75]' | gh first-worker try './src/report.ts#buildReport'
+```
+
+```json
+{"id":"try-1","before":"pending","after":"succeeded","result":{"hours":2.5},"queue":{"pending":0,"completed":1}}
+```
+
+The command copies the file as an ES module into a private temporary directory. One process saves the input and exits. A second finds `try-1` pending. A worker runs the calculation once, then a reader checks the saved result. Compare it with the answer you expected.
+
+- Use a regular `.ts` or `.mts` file under the current directory, with no symlinks. Start with `./` and quote the path and export together. Static runtime imports fail the check. Type-only imports work.
+- Use one JSON value on standard input. The source, input and JSON result can each be up to 256 KiB. Reading the input and running the worker share a 30-second limit.
+- Use a writable system temporary directory outside the project. The command removes its queue and copy of the file before printing the result. An interruption can leave a `gh-first-worker-trial-*` folder there. The command never resumes your app's existing requests.
+
+If the answer matches, [create a worker you can keep](#use-your-own-function). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For a longer job or a module with runtime dependencies, use that editable worker directly.
 
 ## Will one worker be enough?
 

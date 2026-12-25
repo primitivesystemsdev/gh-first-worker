@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
-  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync,
-  writeFileSync,
+  closeSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync,
+  rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve, sep } from "node:path";
@@ -90,6 +90,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
       "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
       "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
+      "gh first-worker try",
     ]) assert.ok(output.includes(text), text);
     assert.doesNotMatch(output, /CHILD STARTED/);
   }
@@ -444,7 +445,7 @@ test("size rejects bad arguments without starting a child or echoing them", (t) 
   assert.deepEqual(readdirSync(cwd), []);
 });
 
-test("only size without --demo passes stdin, always with an empty environment", (t) => {
+test("size passes stdin only for custom timings and always uses an empty environment", (t) => {
   const extension = stubEditorExtension(t, `${stubProject}
 import { readFileSync } from "node:fs";
 writeFileSync("child.json", JSON.stringify({
@@ -629,4 +630,198 @@ test("demo refuses to leave temporary work inside the project", (t) => {
   assert.match(result.stderr, /TMPDIR/);
   assert.equal(result.stdout, "");
   assert.deepEqual(snapshot(cwd), before);
+});
+
+// Create an app that already has an unusable first-job/, and a separate empty TMPDIR.
+function tryApp(t) {
+  const parent = temp(t);
+  const [app, tmp] = ["my app", "my tmp"].map((name) => join(parent, name));
+  mkdirSync(tmp);
+  mkdirSync(join(app, "src/jobs"), { recursive: true });
+  mkdirSync(join(app, "first-job"));
+  for (const name of ["job.json", "worker.mjs", "keep.txt"]) {
+    writeFileSync(join(app, "first-job", name), "synthetic caller file\n");
+  }
+  writeFileSync(join(app, "package.json"), '{"type":"commonjs"}\n');
+  // Sources call note() to log that they ran, with the mode of each entry in TMPDIR.
+  const log = join(temp(t), "ran");
+  const note = `const fs = process.getBuiltinModule("node:fs");
+const note = () => fs.appendFileSync(${JSON.stringify(log)}, fs.readdirSync(${JSON.stringify(tmp)})
+  .map((name) => (fs.statSync(${JSON.stringify(tmp + sep)} + name).mode & 0o777).toString(8)).join() + "\\n");
+`;
+  return { parent, app, tmp, log, note };
+}
+
+// Run try with sample.json as stdin. Whatever the outcome, no file may change or remain.
+function runTry({ parent, app, tmp }, args, { input = '{"secret":"synthetic-secret"}\n', pipe, extension = root } = {}) {
+  const sample = join(app, "sample.json");
+  writeFileSync(sample, input);
+  const state = () => [snapshot(parent), readdirSync(app, { recursive: true }).sort().map((name) => {
+    const { ino, mode, mtimeMs } = lstatSync(join(app, name));
+    return [name, ino, mode, mtimeMs];
+  })];
+  const before = state();
+  const stdin = openSync(sample, "r");
+  try {
+    const result = spawnSync(process.execPath, [join(extension, "gh-first-worker"), "try", ...args], {
+      cwd: app, env: { ...env, TMPDIR: tmp }, encoding: "utf8", timeout: 40_000,
+      ...(pipe ? { input } : { stdio: [stdin, "pipe", "pipe"] }),
+    });
+    assert.deepEqual(state(), before);
+    return result;
+  } finally {
+    closeSync(stdin);
+  }
+}
+
+function tryFailed(result, { parent }, label) {
+  assert.ok(result.status > 0, `${label}: status ${result.status}, signal ${result.signal}`);
+  assert.equal(result.stdout, "", label);
+  assert.notEqual(result.stderr, "", label);
+  // Every planted payload, log and error starts with synthetic-. Stack traces are raw child output.
+  assert.doesNotMatch(result.stderr, /synthetic-|\n\s+at /, label);
+  assert.ok(!result.stderr.includes(parent), label);
+}
+
+test("help says that try runs trusted code without a sandbox", (t) => {
+  const output = succeeded(run(temp(t), ["--help"]));
+  for (const text of [/trust/i, /sandbox/i, /top[-\s]level/i, /dynamic\s+import/i]) assert.match(output, text);
+});
+
+test("try runs the developer's own .ts or .mts calculation once and leaves nothing behind", (t) => {
+  const input = '{ "label": "Café ☕",  "lines": [{ "cents": 50 }, { "cents": 75 }] }\n';
+  for (const [file, pipe] of [["src/report.ts", false], ["src/jobs/report.mts", true]]) {
+    const fixture = tryApp(t);
+    writeFileSync(join(fixture.app, file), `${fixture.note}
+type Sample = { label: string; lines: { cents: number }[] };
+export async function buildReport(sample: Sample) {
+  note();
+  console.log("synthetic-log");
+  return {
+    count: sample.lines.length,
+    label: sample.label,
+    leaked: ["GH_TOKEN", "GITHUB_TOKEN", "NODE_OPTIONS"].filter((name) => name in process.env),
+    total: sample.lines.reduce((sum, line) => sum + line.cents, 0),
+  };
+}
+`);
+    const output = succeeded(runTry(fixture, [`./${file}#buildReport`], { input, pipe }));
+    assert.equal(output, JSON.stringify({
+      id: "try-1",
+      before: "pending",
+      after: "succeeded",
+      result: { count: 2, label: "Café ☕", leaked: [], total: 125 },
+      queue: { pending: 0, completed: 1 },
+    }) + "\n");
+    // One line means one call. 700 is the only entry in TMPDIR, the private directory.
+    assert.equal(readFileSync(fixture.log, "utf8"), "700\n");
+  }
+});
+
+test("try rejects bad arguments without starting a child", (t) => {
+  const fixture = tryApp(t);
+  writeFileSync(join(fixture.app, "src/report.ts"), "export function buildReport() { return 1; }\n");
+  const extension = stubExtension(t, `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(fixture.log)}, "CHILD STARTED");`);
+  for (const args of [
+    [], [""], [spec, spec], [spec, "--json"], [spec + "\n"], ["src/report.ts#buildReport"],
+    [join(fixture.app, "src/report.ts#buildReport")], ["./src/report.ts"], ["./src/report.ts#"],
+    ["./src/report.ts#build-report"], ["./src/report.mjs#buildReport"], ["./src/synthetic-secret.js#buildReport"],
+  ]) {
+    const label = JSON.stringify(args);
+    const result = runTry(fixture, args, { extension });
+    tryFailed(result, fixture, label);
+    assert.equal(result.status, 2, label);
+    assert.match(result.stderr, /^Unsupported arguments\.\n\nUsage:/, label);
+    assert.equal(existsSync(fixture.log), false, label);
+  }
+});
+
+test("try rejects unsafe source paths without running them", (t) => {
+  const fixture = tryApp(t);
+  const { app, parent, log } = fixture;
+  const source = fixture.note + "note();\nexport function buildReport() { return 1; }\n";
+  writeFileSync(join(app, "src/report.ts"), source);
+  writeFileSync(join(parent, "outside.ts"), source);
+  writeFileSync(join(app, "src/large.ts"), `${source}//${"x".repeat(262_144)}\n`);
+  symlinkSync("report.ts", join(app, "src/link.ts"));
+  symlinkSync("src", join(app, "linked"));
+  mkdirSync(join(app, "src/folder.ts"));
+  // Node cannot create a FIFO itself.
+  succeeded(exec("mkfifo", [join(app, "src/fifo.ts")], app));
+  for (const path of [
+    "./../outside.ts", "./src/../src/report.ts", "./src/link.ts", "./linked/report.ts",
+    "./src/folder.ts", "./src/fifo.ts", "./src/missing.ts", "./src/large.ts",
+  ]) {
+    tryFailed(runTry(fixture, [`${path}#buildReport`]), fixture, path);
+    assert.equal(existsSync(log), false, path);
+  }
+  // Prove that the same source runs from an ordinary path.
+  succeeded(runTry(fixture, [spec]));
+  assert.ok(existsSync(log));
+});
+
+test("try rejects static imports, export errors and bad syntax without running the source", (t) => {
+  for (const source of [
+    'import "node:path";\nexport function buildReport() { return 1; }\n',
+    "export function other() { return 1; }\n",
+    'export function buildReport( { return "synthetic-source"; }\n',
+  ]) {
+    const fixture = tryApp(t);
+    writeFileSync(join(fixture.app, "src/report.ts"), `${fixture.note}note();\n${source}`);
+    tryFailed(runTry(fixture, [spec]), fixture, source);
+    assert.equal(existsSync(fixture.log), false, source);
+  }
+});
+
+test("try rejects empty, malformed or large input without running the source", (t) => {
+  const fixture = tryApp(t);
+  writeFileSync(join(fixture.app, "src/report.ts"),
+    fixture.note + "note();\nexport function buildReport() { return 1; }\n");
+  for (const [label, input] of Object.entries({
+    empty: "",
+    blank: " \n",
+    malformed: '{"secret": synthetic-secret}\n',
+    twoValues: '{"secret":"synthetic-secret"} {}\n',
+    // Valid JSON, one byte over 256 KiB.
+    large: JSON.stringify("synthetic-".padEnd(262_143, "x")),
+  })) {
+    tryFailed(runTry(fixture, [spec], { input }), fixture, label);
+    assert.equal(existsSync(fixture.log), false, label);
+  }
+});
+
+test("try reports a failed calculation without its input, logs or errors", (t) => {
+  for (const source of [
+    `export async function buildReport(sample: { secret: string }) {
+  note();
+  console.log(sample.secret);
+  console.error(sample.secret);
+  throw new Error(sample.secret);
+}
+`,
+    'note();\nthrow new Error("synthetic-top-level");\nexport function buildReport() { return 1; }\n',
+    'note();\nexport const buildReport = "synthetic-value";\n',
+    "export function buildReport() { note(); return 1n; }\n",
+    // Exit 0 without finishing the job.
+    "export function buildReport() { note(); process.exit(0); }\n",
+  ]) {
+    const fixture = tryApp(t);
+    writeFileSync(join(fixture.app, "src/report.ts"), fixture.note + source);
+    tryFailed(runTry(fixture, [spec]), fixture, source);
+    // Prove that the planted code caused the failure.
+    assert.ok(existsSync(fixture.log), source);
+  }
+});
+
+test("try refuses a TMPDIR inside the project", (t) => {
+  const fixture = tryApp(t);
+  const tmp = join(fixture.app, "private tmp");
+  mkdirSync(tmp);
+  writeFileSync(join(fixture.app, "src/report.ts"),
+    fixture.note + "note();\nexport function buildReport() { return 1; }\n");
+  const result = runTry({ ...fixture, tmp }, [spec]);
+  tryFailed(result, fixture, "TMPDIR");
+  assert.match(result.stderr, /TMPDIR/);
+  assert.equal(existsSync(fixture.log), false);
 });
