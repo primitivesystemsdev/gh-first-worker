@@ -16,3 +16,6 @@ c023ce765318d9c9c2699186b90c00f7050c1778442f8fca429079f33e33426d  vendor/first-w
 2e830e81fff1a6e226b72c70c34404e16bfeb0e760450127deeb70e0118ebccb  vendor/first-worker/examples/invoice-job/route.mjs
 c12e4a90c8cb38467c0f5b8885d7c83353e8ae7aa66eb55718d2dd19a925396e  vendor/first-worker/examples/invoice-job/route.test.mjs.template
 0ffb88c0246e8aeac8f622d3b42a69ed58c8a7004f627e57b12ad4603d44c4c3  vendor/first-worker/examples/own-function/serve.mjs
+af450b565e1d23d88df84febe286f189803ea772da00395e2713f9bc377ae63f  vendor/first-worker/worker-pilot/replay.mjs
+ab1e5e1e79b3a3010394b5361008ed72675384e295d6e304a4a6f3da28e51767  vendor/first-worker/worker-pilot/scenarios.mjs
+f82b7916ed292f8ad12bd542e723ff1a3a18f03e58ee58f55cf4d6e030208ef6  vendor/first-worker/worker-pilot/size.mjs

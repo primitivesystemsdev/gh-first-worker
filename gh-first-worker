@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Create local worker files or check an entry with the vendored first-worker CLI, offline.
+// Create local worker files, check an entry or simulate a queue with the vendored
+// first-worker CLI, offline.
 // This file has no extension, so a parent package.json can make Node load it as
 // CommonJS or ESM. Avoid require, import and __dirname so that both work.
 "use strict";
@@ -8,7 +9,8 @@ const usage = `Usage:
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker init ./src/report.ts#buildReport [--separate-state]
-  gh first-worker check [./src/job.ts#report]`;
+  gh first-worker check [./src/job.ts#report]
+  gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]`;
 
 const help = `${usage}
 
@@ -29,6 +31,15 @@ resolve its static imports or create files. It can reject an import and report
 which kind it is. Passing does not prove the export is callable or the job works.
 With no argument, it checks the entry in first-job/job.json.
 
+size helps you decide if one worker is enough before you set anything up.
+It only simulates a queue. It starts no workers and creates no files.
+  gh first-worker size 60000 4 < timings.csv
+Pass one arrivalMs,runMs pair per line, ordered by arrival, with no header.
+For example, 5000,30000 is a job that arrived at 5 s and ran for 30 s.
+DEADLINE_MS (1-86400000) includes queue wait. MAX_SLOTS (1-64) is the most
+jobs to try running at once. If firstOnTimeSlots is 1, one job at a time was
+enough for these timings. Use --demo for six sample reports instead of stdin.
+
 Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
 
 // Return the only argument lists the vendored CLI can receive, or undefined.
@@ -40,6 +51,12 @@ function vendorArgs(args) {
   if (args.length === 1 && command === "check") return ["--check-entry"];
   if (args.length === 2 && command === "check" && /^\.\/[^#]+\.(ts|mts)#[A-Za-z_$][\w$]*$/.test(args[1])) {
     return ["--check-entry", args[1]];
+  }
+  if (command === "size") {
+    const valid = (args.length === 3 || (args.length === 4 && args[3] === "--demo")) &&
+      /^[1-9]\d{0,7}$/.test(args[1]) && Number(args[1]) <= 86_400_000 &&
+      /^[1-9]\d?$/.test(args[2]) && Number(args[2]) <= 64;
+    return valid ? ["--size", ...args.slice(1)] : undefined;
   }
   if (command !== "init" || !/^\.\/[^#]+\.(ts|mts|mjs)#[A-Za-z_$][\w$]*$/.test(args[1])) return;
   if (args.length === 2) return ["--init", "--from", args[1]];
@@ -115,15 +132,18 @@ function main(args) {
     }
   }
 
+  // Only size without --demo reads stdin.
+  const readsTimings = args[0] === "size" && args.length === 3;
   // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
     env: {},
     // The terminal walkthrough uses demo-1. An editor user will save editor-demo.
-    stdio: ["ignore", vscode ? "ignore" : "inherit", "inherit"],
+    stdio: [readsTimings ? "inherit" : "ignore", vscode ? "ignore" : "inherit", "inherit"],
   });
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
     if (args[0] === "check") return fail(`The check did not finish (${reason}).`, 1);
+    if (args[0] === "size") return fail(`The simulation did not finish (${reason}).`, 1);
     return fail(`Setup did not finish (${reason}). Inspect any partial files before retrying.`, 1);
   }
   // The vendored CLI explains its own failures.

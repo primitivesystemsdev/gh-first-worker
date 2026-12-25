@@ -15,13 +15,35 @@ Use this on **one machine with persistent local storage**. Keep quick work in th
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md) first. Install once using your normal GitHub CLI setup.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.2.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.3.0
 gh first-worker --help
 ```
 
 The download needs GitHub. After that you can create and run the examples offline. No npm install or Primitive account required.
 
 Already have a TypeScript function? [Check it before creating any files](#check-a-typescript-function-before-setup).
+
+## Will one worker be enough?
+
+Say you have six reports to finish within a minute of each request. Try up to four slots, each running one job at a time.
+
+```sh
+gh first-worker size 60000 4 --demo
+```
+
+Look for `"firstOnTimeSlots":3`. Even two slots take up to 62 seconds including the wait. Three bring that down to 45 seconds. The simulation runs locally and starts no workers.
+
+Replace the sample with two timings of your own. For example, two 30-second reports arrive five seconds apart.
+
+```sh
+printf '0,30000\n5000,30000\n' | gh first-worker size 45000 2
+```
+
+The second report takes 55 seconds including the wait on one slot. Two slots meet the 45-second deadline. If `lateEvenWithoutWaiting` is positive, some jobs take longer than the deadline on their own.
+
+For a longer trace, run `gh first-worker size 45000 2 < timings.csv`. Use elapsed arrival time and run time in whole milliseconds, sorted by arrival. Leave out queue wait from run time. Use only those two numbers per row, no header or customer data. Keep it under 256 KiB and at most 10,000 rows.
+
+[Check the assumptions](https://github.com/primitivesystemsdev/examples/blob/fb45144eec3a28daaca860682dd626c4e725a45d/docs/how-many-background-workers.md#before-you-add-workers) before adding capacity. This assumes an empty queue, instant startup and unchanged run times. Load-test with real contention. Keep a single worker on the example SQLite queue.
 
 ## Try a worker in VS Code
 
