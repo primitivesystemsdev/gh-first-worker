@@ -8,18 +8,20 @@ gh first-worker demo
 
 [Ask a coding agent to try your report](#try-a-report-with-a-coding-agent) or [create a worker in your app](#use-your-own-function). You can also [check that an export stands alone](#check-a-typescript-function-before-setup) without running it.
 
+Already finished a report locally? [Try it as a Primitive job](#try-a-finished-report-as-a-primitive-job) on your machine without uploading it.
+
 Use this on **one machine with persistent local storage**. Keep quick work in the request. If you already have a worker that meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
 
 ## Install
 
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md).
 
-Check `gh extension list`. For `primitivesystemsdev/gh-first-worker`, keep v1.5.0, v1.5.1 or v1.5.2. GitHub CLI may show [a short commit ID](skills/typescript-background-worker/SKILL.md#check-the-tools) in place of the version. Check any other source and pin before changing it.
+Check `gh extension list`. For `primitivesystemsdev/gh-first-worker`, you can keep v1.5.0, v1.5.1 or v1.5.2. They cover everything here except [`stage`, `compare` and `check-preview`](#try-a-finished-report-as-a-primitive-job), which need v1.6.0. GitHub CLI may show [a short commit ID](skills/typescript-background-worker/SKILL.md#check-the-tools) in place of the version. Check any other source and pin before changing it.
 
-For a new install, use the [v1.5.0 commit](https://github.com/primitivesystemsdev/gh-first-worker/tree/2cb12b4683fd4ad8a8a21a97725c290aacfce2d9). The command and worker are identical in all three versions.
+For a new install, use [v1.6.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.6.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin 2cb12b4683fd4ad8a8a21a97725c290aacfce2d9
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.6.0
 gh first-worker --help
 ```
 
@@ -79,16 +81,18 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 Can the report work outside the app? The [TypeScript background worker skill](skills/typescript-background-worker/SKILL.md) walks through a code review, a sample with a known answer and one temporary worker. It can also help you keep a worker on a persistent disk.
 
+After the sample succeeds, you can ask the agent to [check the same calculation for a serverless app](#try-a-finished-report-as-a-primitive-job). It uses the finished job in your local queue.
+
 With GitHub CLI 2.94.0, preview the guide first.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.5.2
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.6.0
 ```
 
 In a trusted Git project, check `gh skill list` for an existing copy. To add the guide to Codex, use the command below. For Claude Code, replace `codex` with `claude-code`. Installing the guide adds one Markdown file to the project. The [extension](#install) is a separate install.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.5.2 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.6.0 --agent codex --scope project
 ```
 
 Verify the install from the same project.
@@ -97,7 +101,7 @@ Verify the install from the same project.
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.5.2` and `"pinned":true`. With GitHub CLI 2.94.0, installing with `@v1.5.2` selects the release. Use `--pin` to keep it during updates.
+Look for `typescript-background-worker`, version `v1.6.0` and `"pinned":true`. With GitHub CLI 2.94.0, installing with `@v1.6.0` selects the release. Use `--pin` to keep it during updates.
 
 Start a new session in that project and try this request with your file and export.
 
@@ -187,6 +191,70 @@ node first-job/worker.mjs summary
 
 Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose the worker reply, check again with `confirm`. A timeout can happen after a successful write.
 
+## Try a finished report as a Primitive job
+
+Will your report give the same answer as a self-contained Primitive job? With [v1.6.0](#install), `stage` copies a completed local job into a new folder. `compare` runs that copy on your machine and checks the answer. Neither command uploads anything or installs npm packages.
+
+Create the invoice sample in a new private directory. If you finished `demo-1` in [two terminals](#try-an-invoice-in-two-terminals), return to that `invoice-worker/` and skip to `stage`.
+
+```sh
+gh first-worker invoice &&
+cd invoice-worker &&
+cat report.mts sample.json first-job/job.json
+```
+
+**Review these files and `first-job/worker.mjs` before continuing.** The remaining steps run local code with your permissions, without a sandbox. Use only code you trust and synthetic data. Stay in `invoice-worker/` and leave `sample.json` unchanged.
+
+Save one request.
+
+```sh
+node first-job/worker.mjs request demo-1 < sample.json
+```
+
+If the receipt goes missing, keep the original request. Run `node first-job/worker.mjs confirm demo-1 < sample.json` from the same folder. Stop on a conflict or error. On `pending`, with no other worker active, finish the job.
+
+```sh
+node first-job/worker.mjs work-checked demo-1 < sample.json
+```
+
+Once it succeeds, stage it as `measure`. This runs your local worker's `confirm` command to check the completed job, then writes `review/`. It doesn't run the report. If `review/` exists, choose an unused name.
+
+```sh
+gh first-worker stage demo-1 measure review < sample.json &&
+cat review/package.json review/comparison.json review/jobs/*
+```
+
+Stop if staging fails. **Read every staged file before the next command.** It runs the staged TypeScript with your permissions, also without a sandbox.
+
+```sh
+gh first-worker compare review < sample.json
+```
+
+```json
+{"mode":"local","matchesSavedResult":true,"job":"measure"}
+```
+
+This means the local copy matched the saved answer for the same input and job revision. The comparison leaves the original queue alone. There was no upload or hosted run.
+
+### Use your own report
+
+- Start with a job that succeeded in `first-job/`. A temporary `gh first-worker try` run doesn't count.
+- Keep the calculation in one self-contained `.ts` or `.mts` file. Use `.mts` in a CommonJS app. The input can be a plain JSON object, a list of numbers or a list of matching records. The saved answer can be up to 64 KiB.
+- For more than the default 30 seconds, put `--timeout-seconds N` after the folder name in both commands. Use the same whole number from 30 to 3600 each time.
+- Keep the staged folder private and out of Git.
+
+### Check a saved preview
+
+This step is optional and separate from the local comparison. You need the separate verified CLI to make the `validate` and `deploy --dry-run` JSON files. This extension doesn't include it. [Follow the preview guide](https://github.com/primitivesystemsdev/examples/blob/ac934b0f76a28ca259d6515a854e907b6d9fcb95/docs/first-worker.md#take-the-finished-calculation-to-a-serverless-app), then check the saved files against `review/`. Here both JSON files are in the current directory. Use their actual paths if you saved them elsewhere.
+
+```sh
+gh first-worker check-preview review validate.json preview.json
+```
+
+The check stays offline. It never runs the staged code or asks you to sign in. Add `--max-credit-micro-usd LIMIT` to check the saved estimates for one attempt against a limit in whole micro-USD. For a timeout above 30 seconds, add both `--timeout-seconds N` and the credit limit, in that order.
+
+A passing check never authorizes an upload, deployment, run or spend.
+
 ## Check a TypeScript function before setup
 
 From the app root, try the export you want to queue.
@@ -217,13 +285,15 @@ Your function gets one JSON input and returns a JSON result. Review its imports 
 
 Use the generated `first-job/route.mjs` from your app to return HTTP 202. Check the signed-in owner and what they approved before accepting work. Keep the app and worker on the same private disk. An interrupted request needs a status check against the same job ID and input.
 
+After a job succeeds, you can [try it as a Primitive job](#try-a-finished-report-as-a-primitive-job) without uploading it.
+
 ## Development
 
 [Primitive Systems](https://primitivesystems.dev/) maintains this extension and the [first-worker source](https://github.com/primitivesystemsdev/examples/tree/main/examples/first-worker-package). From a checkout, check the included files and run the tests without a network connection.
 
 ```sh
 shasum -a 256 -c vendor/SHA256SUMS &&
-node --test extension.test.mjs
+node --test extension.test.mjs staging.test.mjs
 ```
 
 To remove the installed command, use `gh extension remove first-worker`. Projects you created and their queues stay in place.
