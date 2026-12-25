@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Create local worker files with the vendored first-worker CLI, offline.
+// Create local worker files or check an entry with the vendored first-worker CLI, offline.
 // This file has no extension, so a parent package.json can make Node load it as
 // CommonJS or ESM. Avoid require, import and __dirname so that both work.
 "use strict";
@@ -7,11 +7,12 @@
 const usage = `Usage:
   gh first-worker invoice
   gh first-worker forecast
-  gh first-worker init ./src/report.ts#buildReport [--separate-state]`;
+  gh first-worker init ./src/report.ts#buildReport [--separate-state]
+  gh first-worker check [./src/job.ts#report]`;
 
 const help = `${usage}
 
-Each command creates one new directory in the current directory.
+Each setup command creates one new directory in the current directory.
   invoice   invoice-worker/   worker in invoice-worker/first-job/
   forecast  forecast-worker/  worker in forecast-worker/first-job/
   init      first-job/        for your own .ts, .mts or .mjs function
@@ -22,13 +23,22 @@ code or save a request. It fails if the directory already exists.
 Review the files, then follow the printed steps to start work yourself.
 Those steps may mention --name or --stage-job, which this extension omits.
 
+check links a single .ts or .mts file as ESM. It does not evaluate the file,
+resolve its static imports or create files. It can reject an import and report
+which kind it is. Passing does not prove the export is callable or the job works.
+With no argument, it checks the entry in first-job/job.json.
+
 Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
 
 // Return the only argument lists the vendored CLI can receive, or undefined.
-function setupArgs(args) {
+function vendorArgs(args) {
   const command = args[0];
   if (args.length === 1 && command === "invoice") return ["--init", "--example"];
   if (args.length === 1 && command === "forecast") return ["--init", "--forecast"];
+  if (args.length === 1 && command === "check") return ["--check-entry"];
+  if (args.length === 2 && command === "check" && /^\.\/[^#]+\.(ts|mts)#[A-Za-z_$][\w$]*$/.test(args[1])) {
+    return ["--check-entry", args[1]];
+  }
   if (command !== "init" || !/^\.\/[^#]+\.(ts|mts|mjs)#[A-Za-z_$][\w$]*$/.test(args[1])) return;
   if (args.length === 2) return ["--init", "--from", args[1]];
   if (args.length === 3 && args[2] === "--separate-state") {
@@ -54,7 +64,7 @@ function main(args) {
     console.log(help);
     return;
   }
-  const childArgs = setupArgs(args);
+  const childArgs = vendorArgs(args);
   if (!childArgs) return fail(`Unsupported arguments.\n\n${usage}`, 2);
   if (!supportedNode(process.versions.node)) {
     return fail(`Use Node 24.24+ on 24.x or 26.15.1+ on 26.x. You are running ${process.version}.`, 1);
@@ -76,6 +86,7 @@ function main(args) {
   });
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
+    if (args[0] === "check") return fail(`The check did not finish (${reason}).`, 1);
     return fail(`Setup did not finish (${reason}). Inspect any partial files before retrying.`, 1);
   }
   // The vendored CLI explains its own failures.

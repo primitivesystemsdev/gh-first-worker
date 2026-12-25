@@ -55,6 +55,14 @@ function addReport(app, source) {
   writeFileSync(join(app, "src/report.ts"), source);
 }
 
+// List every path with its contents, to show that a command wrote nothing.
+function snapshot(directory) {
+  return readdirSync(directory, { recursive: true, withFileTypes: true }).map((item) => {
+    const path = join(item.parentPath, item.name);
+    return [path, item.isFile() ? readFileSync(path, "utf8") : null];
+  }).sort();
+}
+
 test("help and bad syntax start no child and write nothing", (t) => {
   const extension = stubExtension(t, 'console.log("CHILD STARTED");');
   const cwd = temp(t);
@@ -64,6 +72,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker invoice", "gh first-worker forecast", `gh first-worker init ${spec}`,
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
       "24.24+", "26.15.1+", "does not start work",
+      "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
     ]) assert.ok(output.includes(text), text);
     assert.doesNotMatch(output, /CHILD STARTED/);
   }
@@ -74,6 +83,11 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["init", "--separate-state", spec], ["init", spec, "--run-free-sample"], ["init", spec, "--name", "v2"],
     ["init", spec, "--separate-state", "--separate-state"],
     ["init", "./src/report.ts"], ["init", "./src/report.js#buildReport"], ["init", "/src/report.ts#buildReport"],
+    ["--check-entry"], ["--check-entry", spec], ["check\n"], ["check", ""], ["check", "--help"],
+    ["check", "--check-entry"], ["check", "--separate-state"], ["check", spec + "\n"], ["check", spec, spec],
+    ["check", spec, "--json"], ["check", spec, ""], ["check", "./src/report.ts"], ["check", "./src/report.ts#"],
+    ["check", "./src/report.mjs#buildReport"], ["check", "src/report.ts#buildReport"],
+    ["check", "/src/report.ts#buildReport"],
   ]) {
     const result = run(cwd, args, extension);
     assert.equal(result.status, 2, JSON.stringify(args));
@@ -93,6 +107,9 @@ test("passes only the allowed arguments, with cwd and an empty environment", (t)
     [["forecast"], ["--init", "--forecast"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
+    [["check"], ["--check-entry"]],
+    [["check", spec], ["--check-entry", spec]],
+    [["check", "./src/job.mts#report"], ["--check-entry", "./src/job.mts#report"]],
   ]) {
     const child = JSON.parse(succeeded(run(cwd, args, extension)));
     assert.deepEqual(child.args, expected);
@@ -102,14 +119,17 @@ test("passes only the allowed arguments, with cwd and an empty environment", (t)
   }
 });
 
-test("reports setup failures", (t) => {
+test("reports setup and check failures", (t) => {
   const cwd = temp(t);
-  for (const [source, status, message] of [
+  const killed = 'process.kill(process.pid, "SIGKILL"); setInterval(() => {}, 1000);';
+  for (const [source, status, message, command = "invoice"] of [
     [undefined, 1, /vendored worker is missing/],
     ['console.error("setup failed"); process.exitCode = 7;', 7, /setup failed/],
-    ['process.kill(process.pid, "SIGKILL"); setInterval(() => {}, 1000);', 1, /did not finish \(SIGKILL\)/],
+    [killed, 1, /Setup did not finish \(SIGKILL\)/],
+    ['console.error("check failed"); process.exitCode = 7;', 7, /check failed/, "check"],
+    [killed, 1, /The check did not finish \(SIGKILL\)/, "check"],
   ]) {
-    const result = run(cwd, ["invoice"], stubExtension(t, source));
+    const result = run(cwd, [command], stubExtension(t, source));
     assert.equal(result.status, status);
     assert.match(result.stderr, message);
   }
@@ -193,4 +213,61 @@ export function buildReport() { return 1; }
     assert.notEqual(exec(process.execPath, ["src/report.ts"], app).status, 0);
     assert.ok(existsSync(join(app, "imported")));
   }
+});
+
+test("check links a job without running its top-level throw", (t) => {
+  const app = temp(t);
+  addReport(app, `type Line = { cents: number };
+if (!process.env.REPORT_BUCKET) throw new Error("REPORT_BUCKET is required.");
+export async function buildReport(lines: Line[]) {
+  return { count: lines.length, total: lines.reduce((sum, line) => sum + line.cents, 0) };
+}
+`);
+  const before = snapshot(app);
+  succeeded(run(app, ["check", spec]));
+  assert.deepEqual(snapshot(app), before);
+  // Prove that loading this module would have thrown.
+  const loaded = exec(process.execPath, ["src/report.ts"], app);
+  assert.notEqual(loaded.status, 0);
+  assert.match(loaded.stderr, /REPORT_BUCKET is required/);
+});
+
+test("check fails on a missing export or a static import without running either file", (t) => {
+  const marker = 'process.getBuiltinModule("node:fs").writeFileSync("imported", "yes");\n';
+  for (const source of [
+    marker + "export function other() { return 1; }\n",
+    'import { total } from "./total.ts";\nexport function buildReport() { return total; }\n',
+  ]) {
+    const app = temp(t);
+    addReport(app, source);
+    writeFileSync(join(app, "src/total.ts"), marker + "export const total = 1;\n");
+    const before = snapshot(app);
+    const result = run(app, ["check", spec]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.deepEqual(snapshot(app), before);
+    // Prove that running the entry would have left a marker.
+    succeeded(exec(process.execPath, ["src/report.ts"], app));
+    assert.ok(existsSync(join(app, "imported")));
+  }
+});
+
+test("check rejects a saved entry that changed after init", (t) => {
+  const app = temp(t);
+  const source = "export function buildReport() { return 1; }\n";
+  addReport(app, source);
+  succeeded(run(app, ["init", spec]));
+  const saved = snapshot(app);
+  succeeded(run(app, ["check"]));
+  assert.deepEqual(snapshot(app), saved);
+
+  writeFileSync(join(app, "src/report.ts"), source.replace("1", "2"));
+  const edited = snapshot(app);
+  const result = run(app, ["check"]);
+  assert.equal(result.status, 1, result.stderr);
+  // The edited file still links, so only the saved binding is stale.
+  succeeded(run(app, ["check", spec]));
+  assert.deepEqual(snapshot(app), edited);
+
+  writeFileSync(join(app, "src/report.ts"), source);
+  succeeded(run(app, ["check"]));
 });
