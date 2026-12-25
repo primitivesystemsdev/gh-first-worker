@@ -6,7 +6,7 @@ Can a report finish after the app exits? [Try one invoice](#try-one-job) or [tes
 gh first-worker demo
 ```
 
-With a result you can check, [create a worker in your app](#use-your-own-function). You can also [check that an export stands alone](#check-a-typescript-function-before-setup) without running it.
+[Ask a coding agent to try your report](#try-a-report-with-a-coding-agent) or [create a worker in your app](#use-your-own-function). You can also [check that an export stands alone](#check-a-typescript-function-before-setup) without running it.
 
 Use this on **one machine with persistent local storage**. Keep quick work in the request. If you already have a worker that meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
 
@@ -14,10 +14,10 @@ Use this on **one machine with persistent local storage**. Keep quick work in th
 
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md).
 
-Check `gh extension list`. If you have v1.5.0, skip installation. For an older version, check its source and pin before changing it. For a new install, run the following commands.
+Check `gh extension list`. If you have v1.5.0 or v1.5.1, skip installation. For an older version, check its source and pin before changing it. For a new install, run the following commands.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.5.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.5.1
 gh first-worker --help
 ```
 
@@ -72,6 +72,26 @@ The command copies the file as an ES module into a private temporary directory. 
 - Use a writable system temporary directory outside the project. The command removes its queue and copy of the file before printing the result. An interruption can leave a `gh-first-worker-trial-*` folder there. The command never resumes your app's existing requests.
 
 If the answer matches, [create a worker you can keep](#use-your-own-function). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For a longer job or a module with runtime dependencies, use that editable worker directly.
+
+## Try a report with a coding agent
+
+Can the report work outside the app? The [TypeScript background worker skill](skills/typescript-background-worker/SKILL.md) walks through a code review, a sample with a known answer and one temporary worker. It can also help you keep a worker on a persistent disk.
+
+With GitHub CLI 2.94.0, preview the guide first.
+
+```sh
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.5.1
+```
+
+In a trusted Git project, check `gh skill list` for an existing copy. To add the guide to Codex, use the command below. For Claude Code, replace `codex` with `claude-code`. Installing the guide adds one Markdown file to the project. The [extension](#install) is a separate install.
+
+```sh
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker@v1.5.1 --agent codex --scope project
+```
+
+Start a new session in that project and try this request with your file and export.
+
+> Use typescript-background-worker to check whether buildReport in src/report.ts can finish after the caller exits. Show me the input and expected answer first. Ask before any download, file change or execution. Leave my existing queue alone.
 
 ## Will one worker be enough?
 
