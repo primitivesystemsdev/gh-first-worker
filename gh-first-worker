@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+// Create local worker files with the vendored first-worker CLI, offline.
+// This file has no extension, so a parent package.json can make Node load it as
+// CommonJS or ESM. Avoid require, import and __dirname so that both work.
+"use strict";
+
+const usage = `Usage:
+  gh first-worker invoice
+  gh first-worker forecast
+  gh first-worker init ./src/report.ts#buildReport [--separate-state]`;
+
+const help = `${usage}
+
+Each command creates one new directory in the current directory.
+  invoice   invoice-worker/   worker in invoice-worker/first-job/
+  forecast  forecast-worker/  worker in forecast-worker/first-job/
+  init      first-job/        for your own .ts, .mts or .mjs function
+            --separate-state keeps the queue in first-job/state/
+
+Setup is offline and only creates files. It does not start work, import your
+code or save a request. It fails if the directory already exists.
+Review the files, then follow the printed steps to start work yourself.
+Those steps may mention --name or --stage-job, which this extension omits.
+
+Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
+
+// Return the only argument lists the vendored CLI can receive, or undefined.
+function setupArgs(args) {
+  const command = args[0];
+  if (args.length === 1 && command === "invoice") return ["--init", "--example"];
+  if (args.length === 1 && command === "forecast") return ["--init", "--forecast"];
+  if (command !== "init" || !/^\.\/[^#]+\.(ts|mts|mjs)#[A-Za-z_$][\w$]*$/.test(args[1])) return;
+  if (args.length === 2) return ["--init", "--from", args[1]];
+  if (args.length === 3 && args[2] === "--separate-state") {
+    return ["--init", "--from", args[1], "--separate-state"];
+  }
+}
+
+// Match the vendored check. It also guarantees process.getBuiltinModule.
+function supportedNode(version) {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
+  const [major, minor, patch] = version.split(".").map(Number);
+  return (major === 24 && minor >= 24) ||
+    (major === 26 && (minor > 15 || (minor === 15 && patch >= 1)));
+}
+
+function fail(message, code) {
+  console.error(message);
+  process.exitCode = code;
+}
+
+function main(args) {
+  if (!args.length || (args.length === 1 && args[0] === "--help")) {
+    console.log(help);
+    return;
+  }
+  const childArgs = setupArgs(args);
+  if (!childArgs) return fail(`Unsupported arguments.\n\n${usage}`, 2);
+  if (!supportedNode(process.versions.node)) {
+    return fail(`Use Node 24.24+ on 24.x or 26.15.1+ on 26.x. You are running ${process.version}.`, 1);
+  }
+
+  const { existsSync, realpathSync } = process.getBuiltinModule("node:fs");
+  const { dirname, join } = process.getBuiltinModule("node:path");
+  const { spawnSync } = process.getBuiltinModule("node:child_process");
+
+  // Resolve from this file, never from cwd. gh links locally installed extensions.
+  const entry = join(dirname(realpathSync(process.argv[1])),
+    "vendor", "first-worker", "examples", "first-worker.mjs");
+  if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
+
+  // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
+  const child = spawnSync(process.execPath, [entry, ...childArgs], {
+    env: {},
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  if (child.status === null) {
+    const reason = child.error ? child.error.code : child.signal;
+    return fail(`Setup did not finish (${reason}). Inspect any partial files before retrying.`, 1);
+  }
+  // The vendored CLI explains its own failures.
+  process.exitCode = child.status;
+}
+
+main(process.argv.slice(2));

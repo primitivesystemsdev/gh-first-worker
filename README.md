@@ -1,2 +1,89 @@
-# gh-first-worker
-Create a Node.js background worker with GitHub CLI. Queue a TypeScript function on SQLite, return HTTP 202 and check the result after a restart.
+# Add a background worker with GitHub CLI
+
+Have a TypeScript function that takes longer than an HTTP request should? Give it a local SQLite queue, a Fetch handler and a worker you can run in a second terminal.
+
+```sh
+gh first-worker init './src/report.ts#buildReport'
+```
+
+This [GitHub CLI extension](https://docs.github.com/en/github-cli/github-cli/using-github-cli-extensions) creates `first-job/` in the current directory. Setup reads the entry file and pins its digest. It leaves the function, package manifest and dependencies alone. You decide when to run it.
+
+Use this on **one machine with persistent local storage**. Keep quick work in the request. If you already have a worker that meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
+
+## Install
+
+Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md) first. Install once using your normal GitHub CLI setup.
+
+```sh
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.0.0
+gh first-worker --help
+```
+
+The download needs GitHub. After that you can create and run the examples offline. No npm install or Primitive account required.
+
+## Try an invoice in two terminals
+
+In a new private directory outside your app, run the following commands. Save the printed path. Setup stops if `invoice-worker/` already exists.
+
+```sh
+pwd -P &&
+gh first-worker invoice &&
+cat invoice-worker/report.mts invoice-worker/first-job/job.json
+```
+
+Check the sample code and generated worker. This invoice is deliberately small. It adds 50, 75 and 125 cents. Save one request and close the terminal.
+
+```sh
+cd invoice-worker &&
+node first-job/worker.mjs request demo-1 < sample.json
+```
+
+**Return to the printed path in a new terminal**, even if the request reply never arrived. Check the original queue and amounts.
+
+```sh
+pwd -P &&
+cd invoice-worker &&
+node first-job/worker.mjs confirm demo-1 < sample.json
+```
+
+Read the reply. Stop on an error, a conflict or an unknown receipt. Keep the original folder. If you see `pending` and no other worker is active, finish that one job from inside `invoice-worker/`.
+
+```sh
+node first-job/worker.mjs work-checked demo-1 < sample.json
+```
+
+When the job succeeds, or if the check already showed `succeeded`, read the result.
+
+```sh
+node first-job/worker.mjs result-checked demo-1 < sample.json
+node first-job/worker.mjs summary
+```
+
+Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose the worker reply, check again with `confirm`. A timeout can happen after a successful write.
+
+## Use your own function
+
+From the package that owns the function, choose **one** setup command. The entry file must be a regular `.ts`, `.mts` or `.mjs` file in the project with a named export. Quote the argument and include `./`.
+
+| If you want to | Run |
+| --- | --- |
+| Queue an existing calculation | `gh first-worker init './src/report.ts#buildReport'` |
+| Mount the queue separately on one host | `gh first-worker init './src/report.ts#buildReport' --separate-state` |
+| Try an editable stock forecast and a sample HTTP handler | `gh first-worker forecast` |
+
+For your own function, read `first-job/README.md` and `first-job/job.json`. With separate state, follow the one-time setup there for a new volume. Keep the original queue on restarts. The forecast creates `forecast-worker/` with its own sample, job and `route-demo.mjs`.
+
+Your function gets one JSON input and returns a JSON result. Review its imports and top-level code before running the generated commands. Only the entry file is pinned. The worker runs your code with normal Node permissions. Keep it safe to repeat after an interruption.
+
+Use the generated `first-job/route.mjs` from your app to return HTTP 202. Check the signed-in owner and what they approved before accepting work. Keep the app and worker on the same private disk. An interrupted request needs a status check against the same job ID and input.
+
+## Development
+
+[Primitive Systems](https://primitivesystems.dev/) maintains this extension and the [first-worker source](https://github.com/primitivesystemsdev/examples/tree/main/examples/first-worker-package). From a checkout, check the included files and run the tests without a network connection.
+
+```sh
+shasum -a 256 -c vendor/SHA256SUMS &&
+node --test extension.test.mjs
+```
+
+To remove the installed command, use `gh extension remove first-worker`. Projects you created and their queues stay in place.
