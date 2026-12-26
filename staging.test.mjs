@@ -14,6 +14,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 const extension = join(root, "gh-first-worker");
 const time = "--timeout-seconds";
 const cap = "--max-credit-micro-usd";
+const projectFlag = "--development-project";
+const projectId = "prj_" + "c".repeat(32);
 const job = "invoice-total";
 const folder = "staged review";
 const jobFiles = ["jobs/calculation.ts", `jobs/${job}.json`, `jobs/${job}.ts`];
@@ -127,6 +129,40 @@ test("use the staged timeout for comparison and preview checks", t => {
   check(limit, { status: 2 }); // Above 30 seconds, the package also requires a credit limit.
 });
 
+test("check-preview can check just the deploy destination without printing IDs", t => {
+  const { app, stage, check } = completedInvoice(t);
+  const options = [time, "120", cap, "18000"];
+  const guarded = [...options, projectFlag, projectId];
+  stage(options.slice(0, 2));
+  savePreviews(app, 120);
+  const path = join(app, "preview.json");
+  const preview = JSON.parse(readFileSync(path));
+  const original = check(options);
+  assert.equal(original.stderr, "");
+  const target = { baseUrl: "https://primitivesystems.dev", environment: "development", projectId };
+  const planId = "plan_" + "a".repeat(32);
+  const save = changes => writeFileSync(path, JSON.stringify({ ...preview, target, planId, ...changes }));
+  save({});
+  const result = check(guarded);
+  assert.equal(result.stdout, original.stdout);
+  assert.match(result.stderr, /saved preview targets the specified development project/);
+  assert.doesNotMatch(result.stdout + result.stderr, /(?:prj|plan)_\w/);
+  assert.match(check([...options.slice(0, 3), "17999", projectFlag, projectId], { status: 1 }).stderr,
+    /exceeds --max-credit/);
+
+  for (const changes of [
+    { target: undefined }, { target: preview.target }, { target: { ...target, projectId: "prj_" + "b".repeat(32) } },
+    { target: { ...target, environment: "production" } }, { target: { ...target, baseUrl: "https://not-printed.invalid" } },
+    { planId: undefined }, { planId: "plan_" + "A".repeat(32) },
+  ]) {
+    save(changes);
+    const failed = check(guarded, { status: 1 });
+    assert.equal(failed.stdout, "");
+    assert.match(failed.stderr, /PREVIEW_JSON/);
+    assert.doesNotMatch(failed.stderr, /(?:prj|plan)_\w|not-printed|specified development project/);
+  }
+});
+
 test("stage only the selected worker when two revisions share an ID and input", t => {
   const { app, sample, stage, compare } = completedInvoice(t);
   const entry = join(root, "vendor/first-worker/examples/first-worker.mjs");
@@ -198,7 +234,10 @@ test("map each command to one package flag with its streams and exit code", t =>
   for (const [command, flag, stdin, options] of [
     [stageArgs, "--stage-job", "original bytes\n", [...timeouts, ["--name", "v2"], ["--name", "v2", time, "60"]]],
     [compareArgs, "--compare-job", "original bytes\n", timeouts],
-    [checkArgs, "--check-preview", "", [[], [time, "30"], [cap, "0"], [time, "3600", cap, "9007199254740991"]]],
+    [checkArgs, "--check-preview", "", [
+      [], [time, "30"], [cap, "0"], [time, "3600", cap, "9007199254740991"],
+      [cap, "9000", projectFlag, projectId], [time, "120", cap, "18000", projectFlag, projectId],
+    ]],
   ]) {
     for (const extra of options) {
       const child = call([...command, ...extra], 7);
@@ -232,11 +271,19 @@ test("reject other arguments before starting the package", t => {
     [...stageArgs, cap, "1"], [...compareArgs, cap, "1"],
     ...[[cap], [`${cap}=1`], [cap, "1", cap, "1"], [cap, "1", time, "60"], ...badLimits.map(value => [cap, value])]
       .map(ending => [...checkArgs, ...ending]),
+    ...commands.map(command => [...command, projectFlag, projectId]),
+    [...checkArgs, projectFlag, projectId, cap, "1"], [...checkArgs, cap, "1", projectFlag],
+    [...checkArgs, cap, "1", projectFlag, projectId, projectFlag, projectId],
+    [...checkArgs, cap, "1", projectFlag, projectId, time, "30"],
+    ...["", "private-value", projectId.slice(1), projectId.toUpperCase(), projectId + "a", projectId + "\n"]
+      .map(value => [...checkArgs, cap, "1", projectFlag, value]),
     // The package's own flags are not extension commands.
     ["--stage-job", ...stageArgs.slice(1)], ["--compare-job", folder], ["--check-preview", ...checkArgs.slice(1)],
   ];
   for (const args of rejected) {
-    assert.notEqual(call(args, 2).stderr, "", JSON.stringify(args));
+    const result = call(args, 2);
+    assert.notEqual(result.stderr, "", JSON.stringify(args));
+    assert.doesNotMatch(result.stdout + result.stderr, /private-value|prj_\w/i);
     assert(!launched(), `Started the package for ${JSON.stringify(args)}`);
   }
 });

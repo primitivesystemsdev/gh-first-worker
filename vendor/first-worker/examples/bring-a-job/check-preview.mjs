@@ -6,6 +6,7 @@ import { join } from "node:path";
 class CheckError extends Error {}
 const problems = [];
 let failureCode = 1;
+let confirmation = "";
 const stop = message => { throw new CheckError(message); };
 const expect = (ok, message) => { if (!ok) problems.push(message); };
 const isHash = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -48,6 +49,23 @@ function parseLimit(text) {
   return limit;
 }
 
+function parseProject(text) {
+  if (!/^prj_[a-f0-9]{32}$/.test(text)) {
+    failureCode = 2;
+    stop("--development-project needs a project ID made of prj_ followed by 32 lowercase hex characters.");
+  }
+  return text;
+}
+
+// Only the deploy preview is checked. Validate output may not name a project.
+function checkTarget({ target, planId }, projectId) {
+  expect(target?.baseUrl === "https://primitivesystems.dev", "PREVIEW_JSON must target https://primitivesystems.dev. Check the destination, then repeat deploy --dry-run.");
+  expect(target?.environment === "development", "PREVIEW_JSON must target the development environment. Check the environment, then repeat deploy --dry-run.");
+  expect(target?.projectId === projectId, "PREVIEW_JSON does not target the project passed to --development-project. Check the project, then repeat deploy --dry-run.");
+  expect(typeof planId === "string" && /^plan_[a-f0-9]{32}$/.test(planId), "PREVIEW_JSON needs a planId made of plan_ followed by 32 lowercase hex characters. Save deploy --dry-run output again.");
+  confirmation = "The saved preview targets the specified development project.\nOnly the saved target was checked. Nothing was authenticated or uploaded.";
+}
+
 // A deployment can cost nothing while each run still reserves credit.
 function checkCredit(validate, preview, limit, timeout) {
   const reserved = timeout + 60;
@@ -79,9 +97,10 @@ function checkCredit(validate, preview, limit, timeout) {
 
 function compare([stage, validatePath, previewPath, ...extra]) {
   const timeoutText = extra[0] === "--timeout-seconds" ? extra.splice(0, 2)[1] : "30";
-  const capped = extra.length === 2 && extra[0] === "--max-credit-micro-usd";
+  const targeted = extra.length === 4 && extra[2] === "--development-project";
+  const capped = (extra.length === 2 || targeted) && extra[0] === "--max-credit-micro-usd";
   if (!stage || !validatePath || !previewPath || timeoutText === undefined || (extra.length && !capped)) {
-    stop("Use node check-preview.mjs STAGE_DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT]");
+    stop("Use node check-preview.mjs STAGE_DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]");
   }
   const timeout = parseTimeout(timeoutText);
   if (timeout > 30 && !capped) {
@@ -89,6 +108,7 @@ function compare([stage, validatePath, previewPath, ...extra]) {
     stop("--timeout-seconds above 30 also requires --max-credit-micro-usd LIMIT after it.");
   }
   const limit = capped ? parseLimit(extra[1]) : null;
+  const projectId = targeted ? parseProject(extra[3]) : null;
   const comparison = parse(readStaged(stage, "comparison.json"), "comparison.json");
   const name = comparison?.name;
   if (typeof name !== "string" || !/^[a-z][a-z0-9-]{0,30}$/.test(name) || name === "calculation") {
@@ -140,6 +160,7 @@ function compare([stage, validatePath, previewPath, ...extra]) {
     expect(valid(local[key]) && local[key] === plan[key], `${label} is invalid or differs between previews. Repeat both with the same stage, CLI 0.2.0 and esbuild 0.28.2.`);
   }
   const credit = capped ? checkCredit(local, plan, limit, timeout) : "";
+  if (targeted) checkTarget(plan, projectId);
   const envelope = comparison.inputEnvelope === "items"
     ? "\nThe staged job takes an items array. Keep the original array for local comparison."
     : "";
@@ -153,4 +174,7 @@ try { result = compare(process.argv.slice(2)); } catch (error) {
 if (problems.length) {
   console.error(["Preview check failed.", ...problems.map(text => "- " + text)].join("\n"));
   process.exitCode = failureCode;
-} else console.log(result);
+} else {
+  console.log(result);
+  if (confirmation) console.error(confirmation);
+}
