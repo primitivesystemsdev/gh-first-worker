@@ -2,19 +2,20 @@
 // Default: run the two local cases in worker-crash.mjs. --init, --stage-job and --save-csv
 // write files. --compare-job runs reviewed code. Only --run-free-sample
 // loads the hosted client.
+import { ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { hash, randomUUID } from "node:crypto";
 import {
   accessSync, closeSync, constants, fsyncSync, linkSync, lstatSync, mkdirSync,
-  openSync, readFileSync, unlinkSync, writeFileSync,
+  openSync, readFileSync, realpathSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkStdinSample, workerRuntimeError } from "./check-job-input.mjs";
 
 const hostedGuide = "https://github.com/primitivesystemsdev/examples/blob/main/docs/hosted-export.md#try-the-export-without-cloning-the-repo";
-const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --run-free-sample [--save-csv NEW_FILE] | --help]
+const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --inspect-trial RECORDS_DIRECTORY | --run-free-sample [--save-csv NEW_FILE] | --help]
 
 The SQLite examples need a private disk that survives restarts. Both the app
 and worker must share it. A serverless app's disk is disposable and can lose the queue.
@@ -113,6 +114,13 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           PREVIEW_JSON targets that project in development on primitivesystems.dev.
           The ID is prj_ followed by 32 lowercase hex characters.
           This stays offline. It never checks an account or approves a run.
+  --inspect-trial RECORDS_DIRECTORY
+          Lost a reply from the hosted terminal trial? Wait for the writer to stop.
+          Read trial.sqlite offline without a key on macOS or Linux. Use the original
+          private folder on the same machine and user account, without links or backups.
+          Exit 0 recovers a locally saved run ID. Keep it private. The hosted result
+          remains unverified. Use the terminal helper's read step to check the answer.
+          Exit 1 means prepared, unknown or unreadable. Never submit again to check.
   --help Print this help without running anything
 
   --run-free-sample [--save-csv NEW_FILE]
@@ -601,6 +609,72 @@ async function hostedSample(output) {
   }
 }
 
+// Read the original terminal.mjs ledger (hosted-trial-7958fa36). Never load the
+// runtime, the SDK or project code. Local hashes can only catch accidental changes.
+function inspectTrial(directory) {
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+  const digest = value => hash("sha256", JSON.stringify(value));
+  const valid = (value, format) => typeof value === "string" && format.test(value);
+  const uid = process.getuid();
+  const privateToUser = stat => stat.uid === uid && !(stat.mode & 0o077);
+
+  const root = resolve(directory);
+  const file = join(root, "trial.sqlite");
+  const folder = lstatSync(root);
+  ok(realpathSync(directory) === root && folder.isDirectory() && privateToUser(folder));
+  const stat = lstatSync(file);
+  ok(stat.isFile() && privateToUser(stat) && stat.nlink === 1 && stat.size <= 512 * 1024);
+  // Use a private in-memory copy so SQLite can never write beside the file.
+  // Require a settled rollback-mode ledger from the terminal.
+  const bytes = readFileSync(file);
+  ok(bytes[18] === 1 && bytes[19] === 1);
+  for (const suffix of ["-journal", "-wal", "-shm"]) {
+    ok(!lstatSync(file + suffix, { throwIfNoEntry: false }));
+  }
+  const after = lstatSync(file);
+  ok(stat.dev === after.dev && stat.ino === after.ino && stat.ctimeMs === after.ctimeMs);
+
+  const db = new DatabaseSync(":memory:");
+  let body;
+  try {
+    db.deserialize(bytes);
+    db.exec("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON");
+    const schema = db.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name='trial'").get();
+    ok(schema?.sql === "CREATE TABLE trial (slot INTEGER PRIMARY KEY CHECK(slot=1), body TEXT NOT NULL) STRICT");
+    body = db.prepare("SELECT body FROM trial WHERE slot=1").get().body;
+  } finally {
+    db.close();
+  }
+
+  const row = JSON.parse(body);
+  const { status, plan, reviewSha256, runId, createdAt, binding } = row;
+  const { scope } = plan;
+  ok(JSON.stringify(row) === body && plan.owner === "uid-" + uid && digest(plan) === reviewSha256);
+  ok(scope.baseUrl === "https://primitivesystems.dev" && scope.environment === "development" &&
+    scope.backend === "aws" && valid(scope.workspaceId, /^ws_[0-9a-f]{32}$/) &&
+    valid(scope.projectId, /^prj_[0-9a-f]{32}$/) && valid(scope.versionId, /^ver_[0-9a-f]{32}$/));
+  ok(valid(plan.id, /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/) && valid(scope.name, /^[a-z][a-z0-9-]{0,30}$/) &&
+    scope.name !== "calculation" && (plan.inputEnvelope === undefined || plan.inputEnvelope === "items") &&
+    [scope.digest, plan.inputSha256, plan.resultSha256].every(value => valid(value, /^[0-9a-f]{64}$/)));
+  const { timeoutSeconds, maxAttempts, reservedSeconds, maxCreditMicroUsd } = scope;
+  ok(Number.isSafeInteger(timeoutSeconds) && timeoutSeconds >= 30 && timeoutSeconds <= 3600 &&
+    maxAttempts === 1 && reservedSeconds === timeoutSeconds + 60 && maxCreditMicroUsd === reservedSeconds * 100);
+  ok(valid(plan.key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
+  ok(status === "unknown" || !Object.hasOwn(row, "reconcileId"));
+  const summary = { mode: "local", recordedStatus: status, hostedResult: "unverified" };
+  if (status === "accepted") {
+    ok(valid(runId, /^run_[0-9a-f]{32}$/) && typeof createdAt === "string" && Number.isFinite(Date.parse(createdAt)));
+    ok(binding === digest([reviewSha256, runId, createdAt]));
+    summary.runId = runId;
+  } else {
+    // An unknown submission may have a reconcileId. It isn't a receipt.
+    ok((status === "prepared" || status === "unknown") && !Object.hasOwn(row, "runId") &&
+      !Object.hasOwn(row, "binding") && !Object.hasOwn(row, "createdAt"));
+    process.exitCode = 1;
+  }
+  console.log(JSON.stringify(summary));
+}
+
 const trials = new Map([
   ["--check-entry", { file: "check-entry.mjs", count: 1, flags: ["--experimental-vm-modules"] }],
   ["--stage-job", { file: "stage.mjs", count: 3 }],
@@ -622,9 +696,10 @@ const custom = args[0] === "--init" && args[1] === "--from" &&
 const placing = args[0] === "--where";
 const sizing = args[0] === "--size";
 const trial = trials.get(args[0]);
+const inspect = args[0] === "--inspect-trial" && args.length === 2 && args[1] && !args[1].startsWith("-");
 const saveCsv = args.length === 3 && args[0] === "--run-free-sample" && args[1] === "--save-csv" &&
   /^[A-Za-z0-9][A-Za-z0-9._-]{0,123}\.csv$/.test(args[2]);
-const simple = saveCsv || !args.length || (args.length === 1 &&
+const simple = saveCsv || inspect || !args.length || (args.length === 1 &&
   ["--json", "--check-input", "--init", "--run-free-sample", "--help"].includes(args[0]));
 // Dispatch only complete flag pairs, in order. Each command checks its own limits.
 function trialArguments({ count }) {
@@ -646,9 +721,16 @@ if (!custom && !example && !forecast && !postgres && (separate || (!simple && !v
 } else if (runtimeError && args[0] !== "--help") {
   console.error(runtimeError);
   process.exitCode = 1;
-} else if ((saveCsv || trial || args[0] === "--init") && npmChangedDirectory()) {
+} else if ((saveCsv || trial || inspect || args[0] === "--init") && npmChangedDirectory()) {
   console.error("npm changed directories. Retry from the intended directory with npm exec --workspaces=false.");
   process.exitCode = 1;
+} else if (inspect) {
+  try {
+    inspectTrial(args[1]);
+  } catch {
+    console.error("Could not inspect the original private trial records. Keep the files. Do not submit again.");
+    process.exitCode = 1;
+  }
 } else if (trial) {
   const file = fileURLToPath(new URL("./bring-a-job/" + trial.file, import.meta.url));
   const child = spawnSync(process.execPath, [...(trial.flags ?? []), file, ...args.slice(1)], { stdio: "inherit", env: {} });

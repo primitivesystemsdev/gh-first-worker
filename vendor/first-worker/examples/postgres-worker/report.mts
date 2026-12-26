@@ -24,15 +24,12 @@ export async function buildReport(pool: Pool, input: unknown, key: { owner: stri
   if (!isReportInput(input)) throw new Error('Expected a month in YYYY-MM format.');
   const { month } = input;
   const { rows } = await pool.query<Order>(ordersInMonth, [key.owner, `${month}-01`]);
+  checkRows(rows);
   const exceptions = rows.flatMap(explain);
-
-  return {
-    month, // Format for the reader's locale in your UI.
-    ordersChecked: rows.length,
-    overpaidCents: exceptions.reduce((sum, e) => sum + Math.max(e.differenceCents, 0), 0),
-    underpaidCents: exceptions.reduce((sum, e) => sum + Math.max(-e.differenceCents, 0), 0),
-    exceptions,
-  };
+  const overpaidCents = exceptions.reduce((sum, e) => sum + Math.max(e.differenceCents, 0), 0);
+  const underpaidCents = exceptions.reduce((sum, e) => sum + Math.max(-e.differenceCents, 0), 0);
+  checkTotals(overpaidCents, underpaidCents);
+  return { month, ordersChecked: rows.length, overpaidCents, underpaidCents, exceptions };
 }
 
 const pageSize = 1000;
@@ -74,6 +71,7 @@ export async function buildClosedMonth(
   do {
     ({ rows } = await pool.query<Order>(closedMonthPage, [key.owner, `${month}-01`, after, pageSize]));
     key.signal.throwIfAborted();
+    checkRows(rows);
 
     for (const order of rows) {
       // In a UTF-8 database, "C" compares bytes. JavaScript's < can order the same strings differently.
@@ -82,15 +80,11 @@ export async function buildClosedMonth(
       }
       after = order.order_id;
       ordersChecked++;
-      checkAmounts(order);
 
       for (const exception of explain(order)) {
-        if (!exception.orderId) throw new Error("An order with a problem has an empty ID.");
         overpaidCents += Math.max(exception.differenceCents, 0);
         underpaidCents += Math.max(-exception.differenceCents, 0);
-        if (!Number.isSafeInteger(overpaidCents) || !Number.isSafeInteger(underpaidCents)) {
-          throw new Error("The month's total is too large to add exactly.");
-        }
+        checkTotals(overpaidCents, underpaidCents);
         // Stop here instead of collecting exceptions that can never be saved.
         exceptionBytes += Buffer.byteLength(JSON.stringify(exception)) + 1;
         if (exceptionBytes > maxResultBytes) throw tooLarge();
@@ -108,13 +102,35 @@ function tooLarge() {
   return new Error("Too many exceptions: the report is over 64 KiB.");
 }
 
-// If the sum of every amount is safe, so is each step in explain(). This also rejects bigint strings.
+// query<Order> does not validate driver output. In particular, pg returns bigint[] as strings.
+function checkRows(rows: Order[]) {
+  if (!Array.isArray(rows)) throw new Error("Expected an array of orders.");
+  for (const order of rows) {
+    if (typeof order?.order_id !== "string") throw new Error("Expected a text order ID.");
+    if (!Array.isArray(order.charge_cents)) throw new Error("Expected an array of charges.");
+    checkAmounts(order);
+  }
+}
+
+// Bound the sum of all amounts so every step in explain() stays exact.
 function checkAmounts(order: Order) {
   let sum = 0;
-  for (const cents of [order.total_cents, order.refunded_cents, ...order.charge_cents]) {
+  function add(cents: number) {
     if (!Number.isSafeInteger(cents) || cents < 0) throw new Error("Expected amounts in whole, non-negative cents.");
     sum += cents;
     if (!Number.isSafeInteger(sum)) throw new Error("An order's amounts are too large to add exactly.");
+  }
+  add(order.total_cents);
+  add(order.refunded_cents);
+  for (const cents of order.charge_cents) {
+    if (cents === 0) throw new Error("Expected positive charges in whole cents.");
+    add(cents);
+  }
+}
+
+function checkTotals(overpaid: number, underpaid: number) {
+  if (!Number.isSafeInteger(overpaid) || !Number.isSafeInteger(underpaid)) {
+    throw new Error("The month's total is too large to add exactly.");
   }
 }
 
@@ -123,6 +139,7 @@ function explain(order: Order) {
   const charged = order.charge_cents.reduce((sum, cents) => sum + cents, 0);
   const differenceCents = charged - order.refunded_cents - order.total_cents;
   if (differenceCents === 0) return [];
+  if (!order.order_id) throw new Error("An order with a problem has an empty ID.");
 
   // The excess matches a charge that appears more than once.
   const duplicate = order.charge_cents.filter((cents) => cents === differenceCents).length > 1;
