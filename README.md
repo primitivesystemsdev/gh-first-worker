@@ -18,12 +18,17 @@ Use this on **one machine with persistent local storage**. Keep quick work in th
 
 Use macOS or Linux, [GitHub CLI](https://cli.github.com/) and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Review [the command](gh-first-worker) and [the included files](vendor/README.md).
 
-Check `gh extension list`. For `primitivesystemsdev/gh-first-worker`, you can keep v1.5.0, v1.5.1, v1.5.2 or v1.6.0. [`stage`, `compare` and `check-preview`](#try-a-finished-report-as-a-primitive-job) need v1.6.0 or v1.7.0. [`demo --wait` and the `serve` limits shown with it](#start-the-worker-before-the-request) need v1.7.0. GitHub CLI may show [a short commit ID](skills/typescript-background-worker/SKILL.md#check-the-tools) in place of the version. For v1.6.0, that ID is `d155df1e`. Check any other source and pin before changing it.
+Check `gh extension list` before changing an existing install. Confirm the source is `primitivesystemsdev/gh-first-worker` and check the pin. GitHub CLI can show a short commit ID such as `d155df1e` for v1.6.0.
 
-For a new install, use [v1.7.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.7.0).
+- Keep v1.5.0, v1.5.1 or v1.5.2 for a basic trial.
+- [Stage, compare and check a preview](#try-a-finished-report-as-a-primitive-job) from `first-job/` with v1.6.0 or later.
+- [Start a worker before the request](#start-the-worker-before-the-request) with v1.7.0 or later.
+- [Stage from a named worker](#use-your-own-report) such as `first-job-v2/` with v1.8.0.
+
+For a new install, use [v1.8.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.8.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.7.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.8.0
 gh first-worker --help
 ```
 
@@ -49,7 +54,7 @@ Want to keep the files? [Try the same invoice in two terminals](#try-an-invoice-
 
 ## Start the worker before the request
 
-With [v1.7.0](#install), run the invoice sample with a worker already waiting.
+With [v1.7.0 or later](#install), run the invoice sample with a worker already waiting.
 
 ```sh
 gh first-worker demo --wait
@@ -137,7 +142,7 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.7.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.7.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.8.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.8.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -145,7 +150,7 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-Read the [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) or preview it with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The optional [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) still uses v1.7.0 and the default worker. Keep v1.8.0 if you have it. For a named worker, [stage the saved report directly](#use-your-own-report). Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
 gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.7.0
@@ -250,7 +255,7 @@ Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose 
 
 ## Try a finished report as a Primitive job
 
-Will your report give the same answer as a self-contained Primitive job? With [v1.6.0 or v1.7.0](#install), `stage` copies a completed local job into a new folder. `compare` runs that copy on your machine and checks the answer. Neither command uploads anything or installs npm packages.
+Will your report give the same answer as a self-contained Primitive job? With [v1.6.0 or later](#install), `stage` copies a completed local job into a new folder. `compare` runs that copy on your machine and checks the answer. Neither command uploads anything or installs npm packages.
 
 Create the invoice sample in a new private directory. If you finished `demo-1` in [two terminals](#try-an-invoice-in-two-terminals), return to that `invoice-worker/` and skip to `stage`.
 
@@ -295,9 +300,10 @@ This means the local copy matched the saved answer for the same input and job re
 
 ### Use your own report
 
-- Start with a job that succeeded in `first-job/`. A temporary `gh first-worker try` run doesn't count.
+- Stage from the worker that saved the result. The default is `first-job/`. A temporary `gh first-worker try` run doesn't count.
+- For `first-job-v2/`, check that `gh first-worker --help` shows `--name` on `stage`. If it doesn't, stop. The default worker can have a different result for the same ID and input. Use `gh first-worker stage demo-1 measure review --name v2 < sample.json` for that queue. Review the staged files, then compare as above without `--name`.
 - Keep the calculation in one self-contained `.ts` or `.mts` file. Use `.mts` in a CommonJS app. The input can be a plain JSON object, a list of numbers or a list of matching records. The saved answer can be up to 64 KiB.
-- For more than the default 30 seconds, put `--timeout-seconds N` after the folder name in both commands. Use the same whole number from 30 to 3600 each time.
+- For more than the default 30 seconds, put `--timeout-seconds N` last in both commands. Use the same whole number from 30 to 3600 each time.
 - Keep the staged folder private and out of Git.
 
 ### Check a saved preview

@@ -127,6 +127,34 @@ test("use the staged timeout for comparison and preview checks", t => {
   check(limit, { status: 2 }); // Above 30 seconds, the package also requires a credit limit.
 });
 
+test("stage only the selected worker when two revisions share an ID and input", t => {
+  const { app, sample, stage, compare } = completedInvoice(t);
+  const entry = join(root, "vendor/first-worker/examples/first-worker.mjs");
+  const options = ["--name", "v2"];
+  const source = "export function largest(cents: number[]) { return { largest: Math.max(...cents) }; }\n";
+  writeFileSync(join(app, "largest.mts"), source);
+  run(entry, ["--init", "--from", "./largest.mts#largest", ...options], { cwd: app });
+  const invoke = (dir, action) =>
+    run(dir + "/worker.mjs", [action, "demo-1"], { cwd: app, input: sample }).stdout;
+  invoke("first-job-v2", "request");
+  // A completed default job is no substitute for a pending named one.
+  assert.match(stage(options, { status: 1 }).stderr, /first-job-v2/);
+  assert(!existsSync(join(app, folder)));
+  invoke("first-job-v2", "work-checked");
+  const prior = JSON.parse(invoke("first-job", "confirm"));
+  const selected = JSON.parse(invoke("first-job-v2", "confirm"));
+  assert.notEqual(prior.sha256, selected.sha256);
+
+  const limit = [time, "60"];
+  assert.match(stage([...options, ...limit]).stdout, /first-job-v2/);
+  const staged = join(app, folder);
+  assert.equal(readFileSync(join(staged, "jobs/calculation.ts"), "utf8"), source);
+  assert.equal(JSON.parse(readFileSync(join(staged, "comparison.json"))).resultSha256, selected.sha256);
+  assert.deepEqual(JSON.parse(compare(limit).stdout), matched);
+  assert.deepEqual(JSON.parse(invoke("first-job", "confirm")), prior);
+  assert.deepEqual(JSON.parse(invoke("first-job-v2", "confirm")), selected);
+});
+
 const stageArgs = ["stage", "demo-1", job, "new review"];
 const compareArgs = ["compare", folder];
 const checkArgs = ["check-preview", folder, "validate.json", "preview.json"];
@@ -159,7 +187,7 @@ test("map each command to one package flag with its streams and exit code", t =>
   const { call, launched } = stubbed(t);
   const timeouts = [[], [time, "30"], [time, "3600"]];
   for (const [command, flag, stdin, options] of [
-    [stageArgs, "--stage-job", "original bytes\n", timeouts],
+    [stageArgs, "--stage-job", "original bytes\n", [...timeouts, ["--name", "v2"], ["--name", "v2", time, "60"]]],
     [compareArgs, "--compare-job", "original bytes\n", timeouts],
     [checkArgs, "--check-preview", "", [[], [time, "30"], [cap, "0"], [time, "3600", cap, "9007199254740991"]]],
   ]) {
@@ -188,6 +216,10 @@ test("reject other arguments before starting the package", t => {
       ...command.slice(1).flatMap((_, index) => ["", "-x"].map(value => command.with(index + 1, value))),
       ...badEndings.map(ending => [...command, ...ending]),
     ]),
+    [...stageArgs, "--name"], [...stageArgs, "--name", "v2", "--name", "v3"],
+    [...stageArgs, time, "60", "--name", "v2"],
+    ...["", "-v2", "../v2", "V2", "a".repeat(33)].map(label => [...stageArgs, "--name", label]),
+    [...compareArgs, "--name", "v2"], [...checkArgs, "--name", "v2"],
     [...stageArgs, cap, "1"], [...compareArgs, cap, "1"],
     ...[[cap], [`${cap}=1`], [cap, "1", cap, "1"], [cap, "1", time, "60"], ...badLimits.map(value => [cap, value])]
       .map(ending => [...checkArgs, ...ending]),

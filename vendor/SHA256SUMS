@@ -6,10 +6,10 @@ d2feb1c69bcb70730022515ef307cef65094e1d14f077c54808d3478411e0040  vendor/first-w
 bfbd1ebd1010cefee7f78a3112a3b3bf8f16775ff51c75d1c7edfee886b095d6  vendor/first-worker/examples/bring-a-job/forecast.ts
 37c9ca50faffedcba93f104cd9562d993839b7e9236528ebd88bbc8b343d7532  vendor/first-worker/examples/bring-a-job/replay.mjs
 c76c242ef960742a3cb2eeaa7261a421df62a32e3138c635c9b22ff342336e8e  vendor/first-worker/examples/bring-a-job/sample.mjs
-a5fde7bdd6d4ee7b5549513a7cd08889c95006380fcbeaaa074658b50fd2f60e  vendor/first-worker/examples/bring-a-job/stage.mjs
+4e76513b375ab7b30a720b08e1442d79f5b63405f2da070b5a7dfe92df40b0a3  vendor/first-worker/examples/bring-a-job/stage.mjs
 c023ce765318d9c9c2699186b90c00f7050c1778442f8fca429079f33e33426d  vendor/first-worker/examples/check-job-input.mjs
 7f4e7c478614c6f45cd44ccf0fab5dab693e4b06b21e21213679c668b90fa05e  vendor/first-worker/examples/first-job.md
-061bfe9d88bd7aa7316c68777bb02295abc1c41022c345d9f552014247a72d30  vendor/first-worker/examples/first-worker.mjs
+8f438d6a83736e4cc48a158d0f69457d017ee5acab6cfd4f9992d79424014336  vendor/first-worker/examples/first-worker.mjs
 495724dc3ff77998f8af61ef51c1792c7357f69ad6eb70401921a9eab4886ee5  vendor/first-worker/examples/function-client.d.mts
 6b62daa6d98a6d484aaa4df72886f888e8a6ccbf3e158e2664fa2a3347796912  vendor/first-worker/examples/function-client.mjs
 2ae0cbfebcf63d6ca3b21154d41228d960d5fe6e31775b7426470646e64ce624  vendor/first-worker/examples/function-route.d.mts
