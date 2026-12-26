@@ -137,31 +137,30 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-Can the report work outside the app? The [TypeScript background worker skill](skills/typescript-background-worker/SKILL.md) walks through a code review, a sample with a known answer and one temporary worker. It can also help you keep a worker on a persistent disk.
+No report code yet? From the root of a reviewed [v1.7.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.7.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
-After the sample succeeds, you can ask the agent to [check the same calculation for a serverless app](#try-a-finished-report-as-a-primitive-job). It uses the finished job in your local queue.
+```sh
+node ./gh-first-worker demo
+```
 
-With GitHub CLI 2.94.0, preview the guide first.
+This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
+
+Read the [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) or preview it with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
 gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.7.0
 ```
 
-In a trusted Git project, check `gh skill list` for an existing copy. To add the guide to Codex, use the command below. For Claude Code, replace `codex` with `claude-code`. Installing the guide adds one Markdown file to the project. The [extension](#install) is a separate install.
+In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
 gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.7.0 --agent codex --scope project
-```
-
-Verify the install from the same project.
-
-```sh
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.7.0` and `"pinned":true`. With GitHub CLI 2.94.0, installing with `@v1.7.0` selects the release. Use `--pin` to keep it during updates.
+Look for `typescript-background-worker`, version `v1.7.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
-Start a new session in that project and try this request with your file and export.
+In a new session, substitute your file and export in this request.
 
 > Use typescript-background-worker to check whether buildReport in src/report.ts can finish after the caller exits. Show me the input and expected answer first. Ask before any download, file change or execution. Leave my existing queue alone.
 
