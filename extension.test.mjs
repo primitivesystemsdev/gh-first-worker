@@ -2,9 +2,11 @@
 // Needs vendor/first-worker, invoice-tasks.json and an executable gh-first-worker. Uses no network.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { hash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import {
-  closeSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync,
-  rmSync, symlinkSync, writeFileSync,
+  chmodSync, closeSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
+  readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve, sep } from "node:path";
@@ -96,6 +98,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
       "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
       "gh first-worker try", "Only stage accepts --name", "init creates first-job/",
+      "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
       "node first-job-v2/worker.mjs confirm demo-1 < sample.json",
       "Do not submit again or guess the folder", "never the queue. Omit --name.",
@@ -105,6 +108,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
   }
   for (const args of [
     [""], ["-h"], ["--help", "invoice"], ["--init"], ["--json"], ["--run-free-sample"],
+    ["inspect-trial"], ["inspect-trial", ""], ["inspect-trial", "--help"],
+    ["inspect-trial", "records", "--use-credit"], ["inspect-trial", "records", "submit"],
     ["--where"], ["where", ""], ["where", "--demo=true"], ["where", "--demo", "--demo"],
     ["where", "--run-free-sample"], ["where", "--demo", "--init"], ["where", "--separate-state"],
     ["where", "--vscode"], ["where", "--wait"], ["where", "facts.json"], ["demo", "where"],
@@ -134,6 +139,123 @@ test("help and bad syntax start no child and write nothing", (t) => {
     assert.match(result.stderr, /^Unsupported arguments\.\n\nUsage:/);
   }
   assert.deepEqual(readdirSync(cwd), []);
+});
+
+// Match the private one-row SQLite format used by hosted-trial-7958fa36.
+function trialFixture(directory) {
+  const file = join(directory, "trial.sqlite");
+  const digest = value => hash("sha256", JSON.stringify(value));
+  const plan = {
+    owner: "uid-" + process.getuid(), id: "private-report",
+    scope: {
+      baseUrl: "https://primitivesystems.dev", environment: "development", backend: "aws",
+      workspaceId: "ws_" + "1".repeat(32), projectId: "prj_" + "2".repeat(32), versionId: "ver_" + "3".repeat(32),
+      digest: "a".repeat(64), name: "measure", timeoutSeconds: 120, maxAttempts: 1,
+      reservedSeconds: 180, maxCreditMicroUsd: 18000,
+    },
+    key: "11111111-2222-4333-8444-555555555555", inputSha256: "b".repeat(64), resultSha256: "c".repeat(64),
+    inputEnvelope: "items",
+  };
+  const prepared = { status: "prepared", plan, reviewSha256: digest(plan) };
+  const runId = "run_" + "4".repeat(32);
+  const createdAt = "2026-12-26T00:00:00Z";
+  const accepted = { ...prepared, status: "accepted", runId, createdAt,
+    binding: digest([prepared.reviewSha256, runId, createdAt]) };
+  writeFileSync(file, "", { mode: 0o600 });
+  const db = new DatabaseSync(file);
+  try {
+    db.exec("CREATE TABLE trial (slot INTEGER PRIMARY KEY CHECK(slot=1), body TEXT NOT NULL) STRICT");
+    db.prepare("INSERT INTO trial VALUES (1, ?)").run(JSON.stringify(accepted));
+  } finally { db.close(); }
+  return { file, digest, plan, prepared, accepted, runId };
+}
+
+test("inspect-trial recovers only a bound local run ID, without an SDK or key", t => {
+  const directory = temp(t);
+  const { file, digest, plan, prepared, accepted, runId } = trialFixture(directory);
+  const script = join(stubExtension(t), "gh-first-worker");
+  function inspect(row) {
+    const db = new DatabaseSync(file);
+    try { db.prepare("UPDATE trial SET body=?").run(JSON.stringify(row)); } finally { db.close(); }
+    const before = readFileSync(file);
+    // Grant only file reads. No vendor, child processes or file writes.
+    const result = exec(process.execPath, [
+      "--permission", "--allow-fs-read=" + script, "--allow-fs-read=" + directory, script, "inspect-trial", directory,
+    ], directory);
+    assert.deepEqual(readFileSync(file), before);
+    assert.deepEqual(readdirSync(directory), ["trial.sqlite"]);
+    return result;
+  }
+  const unknown = { ...prepared, status: "unknown" };
+  for (const row of [prepared, unknown, { ...unknown, reconcileId: runId }, accepted]) {
+    const result = inspect(row);
+    assert.equal(result.status, row === accepted ? 0 : 1, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.deepEqual(JSON.parse(result.stdout), {
+      mode: "local", recordedStatus: row.status, hostedResult: "unverified", ...(row === accepted ? { runId } : {}),
+    });
+  }
+  const other = { ...plan, owner: "uid-someone-else" };
+  const invalid = { ...plan, scope: { ...plan.scope, maxAttempts: 2 } };
+  for (const row of [
+    { ...prepared, plan: other, reviewSha256: digest(other) },
+    { ...prepared, plan: invalid, reviewSha256: digest(invalid) },
+    { ...accepted, plan: { ...plan, id: "changed" } },
+    { ...accepted, runId: "run_" + "5".repeat(32) }, { ...accepted, status: "unknown" },
+    { ...accepted, createdAt: "2026-12-27T00:00:00Z" }, { ...accepted, status: "matched" },
+    { ...accepted, reconcileId: runId }, { ...prepared, reconcileId: runId },
+  ]) {
+    const result = inspect(row);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.doesNotMatch(result.stderr, /private-report|11111111|run_|trial\.sqlite/);
+  }
+});
+
+test("inspect-trial leaves missing, linked and non-private records alone", t => {
+  const cwd = temp(t);
+  const records = join(cwd, "private-records");
+  const file = join(records, "trial.sqlite");
+  function refused(dir) {
+    const before = snapshot(cwd);
+    const result = run(cwd, ["inspect-trial", dir]);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /Do not submit again/);
+    assert.doesNotMatch(result.stderr, /private-records/);
+    assert.deepEqual(snapshot(cwd), before);
+  }
+  refused(records);
+  mkdirSync(records, { mode: 0o700 });
+  refused(records);
+  trialFixture(records);
+  const inspect = () => succeeded(run(cwd, ["inspect-trial", "private-records"]));
+  inspect();
+  symlinkSync(records, join(cwd, "link"));
+  refused("link/");
+  const linked = join(cwd, "linked");
+  mkdirSync(linked, { mode: 0o700 });
+  symlinkSync(file, join(linked, "trial.sqlite"));
+  refused(linked);
+  linkSync(file, join(cwd, "copy"));
+  refused(records);
+  rmSync(join(cwd, "copy"));
+  chmodSync(file, 0o644);
+  refused(records);
+  chmodSync(file, 0o600);
+  chmodSync(records, 0o755);
+  refused(records);
+  chmodSync(records, 0o700);
+  writeFileSync(file + "-journal", "");
+  refused(records);
+  rmSync(file + "-journal");
+  inspect();
+  const db = new DatabaseSync(file);
+  try { db.exec("PRAGMA journal_mode=WAL"); } finally { db.close(); }
+  assert.deepEqual(readdirSync(records), ["trial.sqlite"]);
+  refused(records);
+  writeFileSync(file, "invalid");
+  refused(records);
 });
 
 test("passes only the allowed arguments, with cwd and an empty environment", (t) => {

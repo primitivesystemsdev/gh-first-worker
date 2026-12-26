@@ -17,7 +17,8 @@ const usage = `Usage:
   gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]
   gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
   gh first-worker compare DIRECTORY [--timeout-seconds N] < sample.json
-  gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT]`;
+  gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]
+  gh first-worker inspect-trial RECORDS_DIRECTORY`;
 
 const help = `${usage}
 
@@ -111,8 +112,21 @@ the staged files. It never runs your calculation, signs in or approves a run.
 limit in whole micro-USD. It does not cap spending.
 
 --timeout-seconds takes 30 to 3600 whole seconds and defaults to 30. Use the same
-value for all three commands. Above 30, check-preview needs both options. Keep
-options last, in the order shown.
+value for all three commands. Above 30, check-preview needs the timeout and
+credit limit in that order.
+
+To check where the saved deploy preview would go, add --development-project ID
+last, after the credit limit. Use prj_ followed by 32 lowercase hex characters.
+This checks PREVIEW_JSON for that project in development on primitivesystems.dev.
+The validate result can have a blank target. Without this flag, check-preview
+doesn't check the destination.
+
+Lost the reply to a hosted terminal trial? After the command stops, point
+inspect-trial at the original private records folder, without links or backups.
+It reads trial.sqlite offline with no key. Only the terminal trial creates it.
+Exit 0 recovers a locally recorded run ID. This cannot verify the hosted result.
+Exit 1 means prepared, unknown or unreadable. Never submit again to check.
+Use the terminal guide's read step to check an accepted run.
 
 Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
 
@@ -141,6 +155,10 @@ function jobArgs({ flag, count }, values) {
     const limit = options[1];
     if (!/^(?:0|[1-9]\d{0,15})$/.test(limit) || !Number.isSafeInteger(Number(limit))) return;
     options.splice(0, 2);
+    if (options[0] === "--development-project") {
+      if (!/^prj_[0-9a-f]{32}$/.test(options[1])) return;
+      options.splice(0, 2);
+    }
   }
   // Anything left is unknown, repeated or out of order.
   return options.length ? undefined : [flag, ...values];
@@ -443,15 +461,92 @@ async function prove({ name, id, project, prepare, expected, wait = false, hints
   console.log(line);
 }
 
+// Read the original terminal.mjs ledger (hosted-trial-7958fa36). Never load the
+// runtime, the SDK or project code. Local hashes can only catch accidental changes.
+function inspectTrial(directory) {
+  const { ok } = process.getBuiltinModule("node:assert/strict");
+  const { hash } = process.getBuiltinModule("node:crypto");
+  const { lstatSync, readFileSync, realpathSync } = process.getBuiltinModule("node:fs");
+  const { resolve, join } = process.getBuiltinModule("node:path");
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+  const digest = value => hash("sha256", JSON.stringify(value));
+  const valid = (value, format) => typeof value === "string" && format.test(value);
+  const uid = process.getuid();
+  const privateToUser = stat => stat.uid === uid && !(stat.mode & 0o077);
+
+  const root = resolve(directory);
+  const file = join(root, "trial.sqlite");
+  const folder = lstatSync(root);
+  ok(realpathSync(directory) === root && folder.isDirectory() && privateToUser(folder));
+  const stat = lstatSync(file);
+  ok(stat.isFile() && privateToUser(stat) && stat.nlink === 1 && stat.size <= 512 * 1024);
+  // Use a private in-memory copy so SQLite can never write beside the file.
+  // Require a settled rollback-mode ledger from the terminal.
+  const bytes = readFileSync(file);
+  ok(bytes[18] === 1 && bytes[19] === 1);
+  for (const suffix of ["-journal", "-wal", "-shm"]) {
+    ok(!lstatSync(file + suffix, { throwIfNoEntry: false }));
+  }
+  const after = lstatSync(file);
+  ok(stat.dev === after.dev && stat.ino === after.ino && stat.ctimeMs === after.ctimeMs);
+
+  const db = new DatabaseSync(":memory:");
+  let body;
+  try {
+    db.deserialize(bytes);
+    db.exec("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON");
+    const schema = db.prepare("SELECT sql FROM sqlite_schema WHERE type='table' AND name='trial'").get();
+    ok(schema?.sql === "CREATE TABLE trial (slot INTEGER PRIMARY KEY CHECK(slot=1), body TEXT NOT NULL) STRICT");
+    body = db.prepare("SELECT body FROM trial WHERE slot=1").get().body;
+  } finally {
+    db.close();
+  }
+
+  const row = JSON.parse(body);
+  const { status, plan, reviewSha256, runId, createdAt, binding } = row;
+  const { scope } = plan;
+  ok(JSON.stringify(row) === body && plan.owner === "uid-" + uid && digest(plan) === reviewSha256);
+  ok(scope.baseUrl === "https://primitivesystems.dev" && scope.environment === "development" &&
+    scope.backend === "aws" && valid(scope.workspaceId, /^ws_[0-9a-f]{32}$/) &&
+    valid(scope.projectId, /^prj_[0-9a-f]{32}$/) && valid(scope.versionId, /^ver_[0-9a-f]{32}$/));
+  ok(valid(plan.id, /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/) && valid(scope.name, /^[a-z][a-z0-9-]{0,30}$/) &&
+    scope.name !== "calculation" && (plan.inputEnvelope === undefined || plan.inputEnvelope === "items") &&
+    [scope.digest, plan.inputSha256, plan.resultSha256].every(value => valid(value, /^[0-9a-f]{64}$/)));
+  const { timeoutSeconds, maxAttempts, reservedSeconds, maxCreditMicroUsd } = scope;
+  ok(Number.isSafeInteger(timeoutSeconds) && timeoutSeconds >= 30 && timeoutSeconds <= 3600 &&
+    maxAttempts === 1 && reservedSeconds === timeoutSeconds + 60 && maxCreditMicroUsd === reservedSeconds * 100);
+  ok(valid(plan.key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
+  ok(status === "unknown" || !Object.hasOwn(row, "reconcileId"));
+  const summary = { mode: "local", recordedStatus: status, hostedResult: "unverified" };
+  if (status === "accepted") {
+    ok(valid(runId, /^run_[0-9a-f]{32}$/) && typeof createdAt === "string" && Number.isFinite(Date.parse(createdAt)));
+    ok(binding === digest([reviewSha256, runId, createdAt]));
+    summary.runId = runId;
+  } else {
+    // An unknown submission may have a reconcileId. It isn't a receipt.
+    ok((status === "prepared" || status === "unknown") && !Object.hasOwn(row, "runId") &&
+      !Object.hasOwn(row, "binding") && !Object.hasOwn(row, "createdAt"));
+    process.exitCode = 1;
+  }
+  console.log(JSON.stringify(summary));
+}
+
 function main(args) {
   if (!args.length || (args.length === 1 && args[0] === "--help")) {
     console.log(help);
     return;
   }
   const childArgs = vendorArgs(args);
-  if (!childArgs) return fail(`Unsupported arguments.\n\n${usage}`, 2);
+  const inspect = args[0] === "inspect-trial" && args.length === 2 && args[1] && !args[1].startsWith("-");
+  if (!childArgs && !inspect) return fail(`Unsupported arguments.\n\n${usage}`, 2);
   if (!supportedNode(process.versions.node)) {
     return fail(`Use Node 24.24+ on 24.x or 26.15.1+ on 26.x. You are running ${process.version}.`, 1);
+  }
+
+  if (inspect) {
+    try { return inspectTrial(args[1]); } catch {
+      return fail("Could not inspect the original private trial records. Keep the files. Do not submit again.", 1);
+    }
   }
 
   const { existsSync, lstatSync, readFileSync, realpathSync } = process.getBuiltinModule("node:fs");

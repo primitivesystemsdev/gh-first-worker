@@ -10,7 +10,8 @@ license: MIT
 
 - **First report, no worker chosen.** [Check where it can run](#where-can-the-report-run) before considering setup.
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
-- **Existing request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
+- **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
+- **Existing local request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
 - **No change needed.** Keep fast work in the request when it can stop with the request. Keep a worker that meets the deadline.
 
 ## Check the tools
@@ -27,14 +28,15 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.8.0 (`ae1c3ab5`) | Also `stage --name` for an existing worker |
 | v1.9.0 (`dc652674`) | Also `where` and `where --demo` |
 | v1.10.0 (`0773a17a`) | Also `postgres` for an offline setup |
-| v1.11.0 | The generated PostgreSQL worker also supports `work-closed-month` |
+| v1.11.0 (`4ad8d59f`) | The generated PostgreSQL worker also supports `work-closed-month` |
+| v1.12.0 | Also `check-preview --development-project` and `inspect-trial` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.11.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.12.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.11.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.11.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.12.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.11.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.12.0
 ```
 
 ## Where can the report run?
@@ -43,7 +45,7 @@ If a report must finish after the tab closes, ask whether it needs live data and
 
 [Check the extension](#check-the-tools) first. Keep older installs and skip this command there. With v1.9.0 or later, offer `gh first-worker where --demo` for a synthetic report. Expect `local_worker` for the sample. Ask before running commands.
 
-For the actual decision, review the seven answers in `gh first-worker --help` with the developer. Pipe only those answers to `gh first-worker where`. Never include code or records. Use [the field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.11.0/README.md#where-should-a-report-run) with permission to contact GitHub.
+For the actual decision, review the seven answers in `gh first-worker --help` with the developer. Pipe only those answers to `gh first-worker where`. Never include code or records. Use [the field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.12.0/README.md#where-should-a-report-run) with permission to contact GitHub.
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
@@ -160,6 +162,12 @@ Expect exactly this output.
 The comparison stays local. It never deploys the job.
 
 Stop here and report the result. A match shows that the staged code returns the saved answer for this sample on this machine. It does not test a hosted run or the app's access control. If the developer wants to continue, offer the [serverless preview guide](https://github.com/primitivesystemsdev/examples/blob/ac934b0f76a28ca259d6515a854e907b6d9fcb95/docs/first-worker.md#take-the-finished-calculation-to-a-serverless-app). A preview needs separate approval.
+
+## Check a development preview or find a lost reply
+
+If a developer already staged and compared a 120-second calculation, ask before opening [the terminal guide](https://github.com/primitivesystemsdev/examples/blob/7f6ad0feffc52a13bfc95e8923b49d3db1d31d53/examples/bring-a-job/TERMINAL.md). With permission, v1.12.0 can check an existing deploy preview offline. Use the original stage, saved validation, development preview and project ID confirmed by the operator. For the guide's 18,000 micro-USD limit, run `gh first-worker check-preview "$stage" "$scratch/validate.json" "$records/preview.json" --timeout-seconds 120 --max-credit-micro-usd 18000 --development-project "${JOBS_PROJECT_ID:?}"`. Stop on a mismatch. The check can't confirm plan expiry or authorize deployment or spending.
+
+For a lost submission reply, skip setup and deployment. With v1.12.0 and permission to inspect the original private folder, wait for the writer to stop and run `gh first-worker inspect-trial "$records"` on the same machine and account. Never use a backup. Exit 0 only recovers a local run ID. Keep it private. Exit 1 means prepared, unknown or unreadable. Preserve the records and direct the operator to [read the original run](https://github.com/primitivesystemsdev/examples/blob/7f6ad0feffc52a13bfc95e8923b49d3db1d31d53/examples/bring-a-job/TERMINAL.md#read-the-original-records). Never request a key in chat or submit again.
 
 ## Check an existing job
 

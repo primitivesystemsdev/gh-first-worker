@@ -103,12 +103,15 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           Review all staged files first. This executes your calculation locally
           with your permissions. Use only trusted offline code with no side effects.
           Compare the result with the saved answer for the same input bytes.
-  --check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT]
+  --check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]
           Check saved offline validate and deploy --dry-run output against
           the staged files. Never runs the staged code or deploys anything.
           A run can reserve credit even if deploying costs nothing. Set a limit in
           whole micro-USD to check the saved estimates for one attempt.
-          Above 30 seconds, supply both flags in the order shown.
+          Above 30 seconds, supply the timeout and credit limit in the order shown.
+          Add --development-project ID last, after the credit limit, to check that
+          PREVIEW_JSON targets that project in development on primitivesystems.dev.
+          The ID is prj_ followed by 32 lowercase hex characters.
           This stays offline. It never checks an account or approves a run.
   --help Print this help without running anything
 
@@ -633,6 +636,7 @@ function trialArguments({ count }) {
     extra.splice(0, 2);
   }
   if (command !== "--check-entry" && extra[0] === "--timeout-seconds" && extra.length >= 2) extra.splice(0, 2);
+  if (command === "--check-preview" && extra.length === 4 && extra[2] === "--development-project") extra.splice(2);
   return !extra.length || (command === "--check-preview" && extra.length === 2 && extra[0] === "--max-credit-micro-usd");
 }
 const validTrial = trial && trialArguments(trial);
