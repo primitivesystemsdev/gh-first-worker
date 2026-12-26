@@ -1,19 +1,23 @@
 #!/usr/bin/env node
-// Default: run the two local cases in worker-crash.mjs. --init and --stage-job
+// Default: run the two local cases in worker-crash.mjs. --init, --stage-job and --save-csv
 // write files. --compare-job runs reviewed code. Only --run-free-sample
 // loads the hosted client.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+  accessSync, closeSync, constants, fsyncSync, linkSync, lstatSync, mkdirSync,
+  openSync, readFileSync, unlinkSync, writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkStdinSample, workerRuntimeError } from "./check-job-input.mjs";
 
 const hostedGuide = "https://github.com/primitivesystemsdev/examples/blob/main/docs/hosted-export.md#try-the-export-without-cloning-the-repo";
-const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --run-free-sample | --help]
+const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --run-free-sample [--save-csv NEW_FILE] | --help]
 
-A local queue needs one private disk that survives restarts, shared by the app
-and worker. A serverless app's disk is disposable and can lose the queue.
+The SQLite examples need a private disk that survives restarts. Both the app
+and worker must share it. A serverless app's disk is disposable and can lose the queue.
 
 Stops a local worker after it saves a CSV, retries it with the same request ID,
 then repeats the exercise with a changed ID.
@@ -33,6 +37,10 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           Read one synthetic JSON value from stdin offline (262144 bytes max).
           Print only byte counts or a diagnostic. Never save or submit the sample.
   --init  Create a new first-export directory with the SQLite worker and tests
+  --init --postgres
+          Create postgres-worker for an app with PostgreSQL and no shared disk.
+          Includes a TypeScript month-end report, worker and HTTP routes.
+          Setup only copies files. It never installs pg or connects to a database.
   --init --example
           Create invoice-worker with a TypeScript function, sample input and worker.
           Includes route.mjs, a POST and GET handler to call from your own server.
@@ -103,7 +111,7 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           This stays offline. It never checks an account or approves a run.
   --help Print this help without running anything
 
-  --run-free-sample
+  --run-free-sample [--save-csv NEW_FILE]
           Optional way to evaluate managed execution without a persistent host.
           Start a real job on primitivesystems.dev with 200 synthetic rows.
           This fixed export does not upload, run or test your code.
@@ -112,6 +120,14 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           ${hostedGuide}
           Progress goes to an interactive terminal on stderr. The result is JSON on stdout.
           The client requests cleanup when it has a trial token.
+          With permission, add --save-csv report.csv to keep the verified
+          download after deletion is requested and revocation confirmed.
+          Use a new .csv filename in this private directory on macOS or Linux
+          with local hard links. Start with a letter or digit. Use only ASCII
+          letters, digits, dots, underscores and hyphens, up to 128 characters.
+          The JSON receipt confirms hosted verification only. Wait for exit
+          code 0 and the save confirmation before using the CSV.
+          Keep the JSON receipt even if saving fails. Do not run the trial again.
           Other commands need no hosted access. Review your own code before running it.
 
 Exit codes: 0 success, 1 command failed, 2 bad arguments`;
@@ -430,6 +446,37 @@ and edits. Commands in that guide run inside forecast-worker.
 To try POST and GET with a separate request, review forecast-worker/route-demo.mjs.`);
 }
 
+function installPostgres() {
+  // Match postgres-worker/bundle.py. Read the complete sample before creating anything.
+  const root = "postgres-worker";
+  const server = [
+    "README.md", "demo-orders.sql", "demo.mjs", "input.d.mts", "input.mjs", "queue.d.mts", "queue.mjs",
+    "report.mts", "route.d.mts", "route.md", "route.mjs", "route.test.mjs", "schema.sql",
+  ];
+  const manifest = {
+    name: "primitive-postgres-worker",
+    private: true,
+    engines: { node: ">=24.24.0 <25 || >=26.15.1 <27" },
+    dependencies: { pg: "8.23.1" },
+  };
+  const files = [
+    ["LICENSE", readFileSync(new URL("../LICENSE", import.meta.url))],
+    ["check-job-input.mjs", readFileSync(new URL("./check-job-input.mjs", import.meta.url))],
+    ...server.map(name => ["server/" + name, readFileSync(new URL("./postgres-worker/" + name, import.meta.url))]),
+    ["package.json", JSON.stringify(manifest, null, 2) + "\n"],
+  ];
+  mkdirSync(root, { mode: 0o700 });
+  mkdirSync(join(root, "server"), { mode: 0o700 });
+  for (const [name, data] of files) writeFileSync(join(root, name), data, { flag: "wx", mode: 0o600 });
+  console.log(`Created postgres-worker. Setup did not install pg or open a database connection.
+Review the files, then check the HTTP routes offline from this directory.
+
+  node --test postgres-worker/server/route.test.mjs
+
+For the month-end report, open postgres-worker/server/README.md. Follow the
+"From the ZIP" instructions with a new disposable local PostgreSQL 17 database.`);
+}
+
 async function installStarter(spec, directory, example, separate) {
   if (example) return installExample(separate);
   if (spec !== undefined) return installFunction(spec, directory, separate);
@@ -468,6 +515,87 @@ function npmChangedDirectory() {
   return npm_lifecycle_event === "npx" && INIT_CWD && INIT_CWD !== process.cwd();
 }
 
+// Refuse occupied names (including dangling links) before opening a trial.
+// The final hard link also protects a file created while the sample runs.
+function csvDestinationError(file) {
+  if (process.platform !== "darwin" && process.platform !== "linux") {
+    return "Saving a CSV requires macOS or Linux.";
+  }
+  try {
+    if (lstatSync(file, { throwIfNoEntry: false })) return "The CSV name is already in use.";
+    accessSync(".", constants.W_OK | constants.X_OK);
+  } catch {
+    return "Cannot check the CSV name or write to this directory.";
+  }
+}
+
+function saveDownload(file, csv) {
+  const temp = `.save-csv-${randomUUID()}.tmp`;
+  const fd = openSync(temp, "wx", 0o600);
+  try {
+    try {
+      writeFileSync(fd, csv);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    linkSync(temp, file);
+  } finally {
+    try {
+      unlinkSync(temp);
+    } catch {
+      console.error("A private .save-csv-*.tmp file may remain in this directory.");
+    }
+  }
+}
+
+async function hostedSample(output) {
+  const problem = output && csvDestinationError(output);
+  if (problem) {
+    console.error(problem + " No request was sent.");
+    process.exitCode = 1;
+    return;
+  }
+  let hosted, result;
+  try {
+    // Import only after checking all arguments and the destination.
+    hosted = await import("./hosted-export.mjs");
+    const options = { progress: hosted.terminalProgress };
+    result = output
+      ? await hosted.runFreeSampleWithCsv(options)
+      : { receipt: await hosted.runFreeSample(options) };
+  } catch (error) {
+    console.error(hosted
+      ? hosted.failureMessage(error, { workerCli: true })
+      : "Could not load the hosted sample. No request was sent.");
+    process.exitCode = 1;
+    return;
+  }
+
+  // Finish writing the hosted receipt before a local save can be interrupted.
+  // A closed output pipe must not prevent an approved CSV save.
+  try {
+    await new Promise((resolve, reject) => {
+      process.stdout.once("error", reject);
+      process.stdout.write(JSON.stringify(result.receipt, null, 2) + "\n", (error) =>
+        error ? reject(error) : resolve());
+    });
+  } catch {
+    console.error("Hosted verification succeeded but the JSON receipt could not be written. Do not rerun.");
+    process.exitCode = 1;
+  }
+  if (output) {
+    try {
+      saveDownload(output, result.csv);
+      console.error("Saved the verified CSV in the current directory.");
+    } catch {
+      console.error("Hosted verification succeeded but the CSV could not be saved. " +
+        "Do not rerun the command. It would open another trial.");
+      process.exitCode = 1;
+    }
+  }
+}
+
 const trials = new Map([
   ["--check-entry", { file: "check-entry.mjs", count: 1, flags: ["--experimental-vm-modules"] }],
   ["--stage-job", { file: "stage.mjs", count: 3 }],
@@ -481,6 +609,7 @@ if (separate) args.pop();
 const runtimeError = workerRuntimeError();
 const example = args.length === 2 && args[0] === "--init" && args[1] === "--example";
 const forecast = args.length === 2 && args[0] === "--init" && args[1] === "--forecast";
+const postgres = !separate && args.length === 2 && args[0] === "--init" && args[1] === "--postgres";
 const label = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const named = args.length === 5 && args[3] === "--name" && label.test(args[4]);
 const custom = args[0] === "--init" && args[1] === "--from" &&
@@ -488,7 +617,9 @@ const custom = args[0] === "--init" && args[1] === "--from" &&
 const placing = args[0] === "--where";
 const sizing = args[0] === "--size";
 const trial = trials.get(args[0]);
-const simple = !args.length || (args.length === 1 &&
+const saveCsv = args.length === 3 && args[0] === "--run-free-sample" && args[1] === "--save-csv" &&
+  /^[A-Za-z0-9][A-Za-z0-9._-]{0,123}\.csv$/.test(args[2]);
+const simple = saveCsv || !args.length || (args.length === 1 &&
   ["--json", "--check-input", "--init", "--run-free-sample", "--help"].includes(args[0]));
 // Dispatch only complete flag pairs, in order. Each command checks its own limits.
 function trialArguments({ count }) {
@@ -503,13 +634,13 @@ function trialArguments({ count }) {
   return !extra.length || (command === "--check-preview" && extra.length === 2 && extra[0] === "--max-credit-micro-usd");
 }
 const validTrial = trial && trialArguments(trial);
-if (!custom && !example && !forecast && (separate || (!simple && !validTrial && !sizing && !placing))) {
+if (!custom && !example && !forecast && !postgres && (separate || (!simple && !validTrial && !sizing && !placing))) {
   console.error(`Unexpected arguments. Run primitive-first-worker --help for examples.\n\n${usage.split("\n", 1)[0]}`);
   process.exitCode = 2;
 } else if (runtimeError && args[0] !== "--help") {
   console.error(runtimeError);
   process.exitCode = 1;
-} else if ((trial || args[0] === "--init") && npmChangedDirectory()) {
+} else if ((saveCsv || trial || args[0] === "--init") && npmChangedDirectory()) {
   console.error("npm changed directories. Retry from the intended directory with npm exec --workspaces=false.");
   process.exitCode = 1;
 } else if (trial) {
@@ -539,10 +670,13 @@ if (!custom && !example && !forecast && (separate || (!simple && !validTrial && 
 } else if (args[0] === "--init") {
   const directory = named ? `first-job-${args[4]}` : "first-job";
   try {
-    if (forecast) await installForecast(separate);
+    if (postgres) installPostgres();
+    else if (forecast) await installForecast(separate);
     else await installStarter(args[2], directory, example, separate);
   } catch (error) {
-    if (error.code === "EEXIST" && (example || forecast)) {
+    if (error.code === "EEXIST" && postgres) {
+      console.error("postgres-worker already exists. Keep it intact and choose another working directory.");
+    } else if (error.code === "EEXIST" && (example || forecast)) {
       console.error(`${example ? "invoice" : "forecast"}-worker already exists. A new directory starts a separate queue. ` +
         "For a lost reply, use confirm on your original trusted worker with the same ID and input bytes.");
     } else if (error.code === "EEXIST") {
@@ -560,17 +694,7 @@ if (!custom && !example && !forecast && (separate || (!simple && !validTrial && 
 } else if (args[0] === "--help") {
   console.log(usage);
 } else if (args[0] === "--run-free-sample") {
-  let hosted;
-  try {
-    // Import here so that no other path can load the network client.
-    hosted = await import("./hosted-export.mjs");
-    console.log(JSON.stringify(await hosted.runFreeSample({ progress: hosted.terminalProgress }), null, 2));
-  } catch (error) {
-    console.error(hosted
-      ? hosted.failureMessage(error, { workerCli: true })
-      : "Could not load the hosted sample. No request was sent.");
-    process.exitCode = 1;
-  }
+  await hostedSample(saveCsv ? args[2] : undefined);
 } else {
   try {
     const cases = [runCase("same", [], 1), runCase("changed", ["--duplicate"], 2)];

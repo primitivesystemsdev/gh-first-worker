@@ -85,6 +85,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
     const output = succeeded(run(cwd, args, extension));
     for (const text of [
       "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init ${spec}`,
+      "gh first-worker postgres", "postgres-worker/", "never installs pg or connects to a database",
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
       "24.24+", "26.15.1+", "does not start work",
       "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
@@ -105,6 +106,9 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["where", "--run-free-sample"], ["where", "--demo", "--init"], ["where", "--separate-state"],
     ["where", "--vscode"], ["where", "--wait"], ["where", "facts.json"], ["demo", "where"],
     ["invoice", "--run-free-sample"], ["invoice", "--separate-state"], ["invoice", "forecast"],
+    ["--postgres"], ["init", "--postgres"], ["where", "postgres"], ["postgres", "--demo"],
+    ["postgres", "--vscode"], ["postgres", "--separate-state"], ["postgres", "other-directory"],
+    ["postgres", "--run-free-sample"], ["postgres", "--save-csv", "orders.csv"],
     ["forecast", "--separate-state"], ["init"], ["init", "--run-free-sample"], ["init", "--from", spec],
     ["init", "--separate-state", spec], ["init", spec, "--run-free-sample"], ["init", spec, "--name", "v2"],
     ["init", spec, "--separate-state", "--separate-state"],
@@ -136,6 +140,7 @@ test("passes only the allowed arguments, with cwd and an empty environment", (t)
   for (const [args, expected] of [
     [["invoice"], ["--init", "--example"]],
     [["forecast"], ["--init", "--forecast"]],
+    [["postgres"], ["--init", "--postgres"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
     [["check"], ["--check-entry"]],
@@ -192,7 +197,7 @@ test("never overwrites an existing directory", (t) => {
   const app = temp(t);
   addReport(app, "export function buildReport() { return 1; }\n");
   for (const [args, directory] of [
-    [["invoice"], "invoice-worker"], [["forecast"], "forecast-worker"],
+    [["invoice"], "invoice-worker"], [["forecast"], "forecast-worker"], [["postgres"], "postgres-worker"],
     [["init", spec], "first-job"], [["init", spec, "--separate-state"], "first-job"],
   ]) {
     const target = join(app, directory);
@@ -204,6 +209,28 @@ test("never overwrites an existing directory", (t) => {
     assert.deepEqual(readdirSync(target), ["keep.txt"]);
     assert.equal(readFileSync(join(target, "keep.txt"), "utf8"), "original\n");
   }
+});
+
+test("postgres writes private files and the printed route check needs no install", (t) => {
+  const cwd = temp(t);
+  const output = succeeded(run(cwd, ["postgres"]));
+  const project = join(cwd, "postgres-worker");
+  assert.deepEqual(readdirSync(cwd), ["postgres-worker"]);
+  assert.deepEqual(readdirSync(project).sort(), ["LICENSE", "check-job-input.mjs", "package.json", "server"]);
+  assert.equal(lstatSync(project).mode & 0o777, 0o700);
+  const manifest = JSON.parse(readFileSync(join(project, "package.json"), "utf8"));
+  assert.equal(manifest.private, true);
+  assert.deepEqual(manifest.dependencies, { pg: "8.23.1" });
+  const server = join(project, "server");
+  const templates = join(root, "vendor/first-worker/examples/postgres-worker");
+  assert.deepEqual(readdirSync(server).sort(), readdirSync(templates).sort());
+  for (const name of readdirSync(templates)) {
+    assert.deepEqual(readFileSync(join(server, name)), readFileSync(join(templates, name)));
+  }
+  const check = "postgres-worker/server/route.test.mjs";
+  assert.ok(output.includes("node --test " + check));
+  assert.ok(output.includes("postgres-worker/server/README.md"));
+  succeeded(exec(process.execPath, ["--test", check], cwd));
 });
 
 test("a fresh process picks up a saved invoice", (t) => {
@@ -533,6 +560,7 @@ writeFileSync("child.json", JSON.stringify({
     [["invoice"], ["--init", "--example"]],
     [["invoice", "--vscode"], ["--init", "--example"]],
     [["forecast"], ["--init", "--forecast"]],
+    [["postgres"], ["--init", "--postgres"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
     [["check"], ["--check-entry"]],

@@ -14,7 +14,9 @@ Want a worker ready when the first request arrives? [Start the worker before the
 
 Lost a reply? [Read the original receipt](#recover-a-saved-request) before starting another job. Already finished a report locally? [Try it as a Primitive job](#try-a-finished-report-as-a-primitive-job) on your machine without uploading it.
 
-The SQLite examples need **one machine with persistent local storage**. Keep quick work in the request when cancellation is safe. If you already have a worker that meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
+The SQLite examples need **one machine with persistent local storage**. On separate machines, [try a PostgreSQL report](#check-orders-in-postgresql).
+
+Keep quick work in the request when cancellation is safe. If your worker meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
 
 ## Install
 
@@ -27,15 +29,16 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Start a worker before the request](#start-the-worker-before-the-request) with v1.7.0 or later.
 - [Stage from a named worker](#use-your-own-report) such as `first-job-v2/` with v1.8.0 or later.
 - [Check where a report can run](#where-should-a-report-run) with v1.9.0 or later.
+- [Create a PostgreSQL report](#check-orders-in-postgresql) with v1.10.0 or later.
 
-For a new install, use [v1.9.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.9.0).
+For a new install, use [v1.10.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.10.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.9.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.10.0
 gh first-worker --help
 ```
 
-The download needs GitHub. After that you can create and run the examples offline. No npm install or Primitive account required.
+The download needs GitHub. After that, setup and the SQLite examples work offline without npm or a Primitive account. Running the PostgreSQL report also requires `pg` and a database.
 
 ## Where should a report run?
 
@@ -59,6 +62,24 @@ For your own report, pipe one UTF-8 JSON object up to 4096 bytes with no BOM. Us
 - Use `standalone_typescript` for JSON in and out with no network, files, native dependencies or side effects. Otherwise use `other`.
 - Use `small` for up to 256 KiB of input including the wrapper, up to 64 KiB of output and comfortably under an hour per attempt. Otherwise use `large`, or `unknown` if unmeasured.
 - Mark `data` as `sensitive` if either input or output is sensitive. Use `unknown` if unsure.
+
+### Check orders in PostgreSQL
+
+Got `database_queue`? If your app and worker can reach the same PostgreSQL primary, try a month-end check for duplicate charges and underpayments. They can run on separate machines.
+
+Check that `gh first-worker --help` lists `postgres`. In a fresh private directory, run
+
+```sh
+gh first-worker postgres
+```
+
+This runs `--init --postgres` from the bundled CLI. It creates `postgres-worker/` without installing anything or connecting to a database. Review the files, then check the HTTP routes offline.
+
+```sh
+node --test postgres-worker/server/route.test.mjs
+```
+
+To run the report, follow **From the ZIP** in `postgres-worker/server/README.md`. Skip the download and extraction. This step needs `pg` and a new disposable local PostgreSQL 17 database. Save one request and confirm it from a fresh process. After pickup, expect two exceptions among five November orders.
 
 ## Try one job
 
@@ -168,7 +189,7 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.9.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.9.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.10.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.10.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -176,20 +197,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.9.0 covers placement, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.10.0 covers placement, PostgreSQL setup, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.9.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.10.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.9.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.10.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.9.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.10.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
