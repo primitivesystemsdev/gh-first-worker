@@ -30,11 +30,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Stage from a named worker](#use-your-own-report) such as `first-job-v2/` with v1.8.0 or later.
 - [Check where a report can run](#where-should-a-report-run) with v1.9.0 or later.
 - [Create a PostgreSQL report](#check-orders-in-postgresql) with v1.10.0 or later.
+- [Run a longer report on a closed month](#check-orders-in-postgresql) with v1.11.0 or later.
 
-For a new install, use [v1.10.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.10.0).
+For a new install, use [v1.11.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.11.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.10.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.11.0
 gh first-worker --help
 ```
 
@@ -79,7 +80,19 @@ This runs `--init --postgres` from the bundled CLI. It creates `postgres-worker/
 node --test postgres-worker/server/route.test.mjs
 ```
 
-To run the report, follow **From the ZIP** in `postgres-worker/server/README.md`. Skip the download and extraction. This step needs `pg` and a new disposable local PostgreSQL 17 database. Save one request and confirm it from a fresh process. After pickup, expect two exceptions among five November orders.
+To try the report, open `postgres-worker/server/README.md` and follow **From the ZIP** through **Set up the local database**. Skip the download and extraction. Use `pg` and a new disposable local PostgreSQL 17 database. Stop after loading the sample orders.
+
+From `postgres-worker/server/`, run `node demo.mjs submit` once, then `node demo.mjs confirm` in a fresh process. Only start a worker if the reply says `pending`. If it says `succeeded`, read the result with `node demo.mjs status`. For any other reply or error, stop and check the request and database.
+
+Use one worker mode per queue. For live orders, run `node demo.mjs work`. Its single query sees the whole month at one point in time. Keep that calculation well under five minutes.
+
+**Does a closed month take longer?** With v1.11.0 or later, try the paged report in a separate, fresh queue. Only use it once the orders, payments and refunds are fixed. Each page reads a new snapshot, so edits between pages can change the totals. After confirming the request in that queue as `pending`, run
+
+```sh
+node demo.mjs work-closed-month
+```
+
+The worker renews its lease for up to 30 minutes per attempt, including the final save. The sample fits on one page. With either worker, run `node demo.mjs status` and expect two exceptions among Alice’s five November orders.
 
 ## Try one job
 
@@ -189,7 +202,7 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.10.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.10.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.11.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.11.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -197,20 +210,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.10.0 covers placement, PostgreSQL setup, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.11.0 covers placement, choosing a PostgreSQL worker, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.10.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.11.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.10.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.11.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.10.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.11.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 

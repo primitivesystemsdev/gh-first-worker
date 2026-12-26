@@ -112,26 +112,114 @@ const claim = `
   FROM next_job AS n WHERE j.owner = n.owner AND j.id = n.id
   RETURNING j.owner, j.id, j.claim_token, j.status`;
 
+// Keep the original expiry plus 25 minutes as an absolute cap. Send precise
+// UTC text back to PostgreSQL without a JS Date or a session DateStyle.
+const longClaim = claim + `,
+    to_char((j.lease_until + interval '25 minutes') AT TIME ZONE 'UTC',
+            'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS deadline`;
+
 // Check the clock after acquiring the row lock, even if a competing writer
-// held it past expiry. SQL NULL means a failed attempt. JSON null is "null".
-const finish = `
+// held it past expiry. Renewal and completion use exactly the same fence.
+const lockClaim = `
   WITH held AS (
     SELECT owner, id, lease_until FROM primitive_reports.jobs
     WHERE owner = $1 AND id = $2 AND claim_token = $3
     FOR UPDATE
-  )
+  )`;
+const unexpired = `
+  FROM held WHERE j.owner = held.owner AND j.id = held.id AND held.lease_until > clock_timestamp()`;
+
+// SQL NULL means a failed attempt. JSON null is "null".
+const finish = `${lockClaim}
   UPDATE primitive_reports.jobs AS j SET
     status = CASE WHEN $4::text IS NOT NULL THEN 'succeeded'
                   WHEN j.attempts = 3 THEN 'failed' ELSE 'pending' END,
-    result = $4, claim_token = NULL, lease_until = NULL
-  FROM held WHERE j.owner = held.owner AND j.id = held.id AND held.lease_until > clock_timestamp()
+    result = $4, claim_token = NULL, lease_until = NULL${unexpired}
   RETURNING j.status`;
+
+const renew = `${lockClaim}
+  UPDATE primitive_reports.jobs AS j SET
+    lease_until = LEAST(clock_timestamp() + interval '5 minutes', $4::timestamptz)${unexpired}
+    AND $4::timestamptz > clock_timestamp()
+  RETURNING j.id`;
+
+const renewalMs = 2 * 60_000;
+const limitMs = 30 * 60_000;
+
+// Count pool and reply delays against the local budget. PostgreSQL enforces
+// the hard limit even if JS timers stall. Use finite pool and query timeouts.
+async function withRenewals(pool, params, started, report) {
+  const expired = () => performance.now() - started >= limitMs;
+  if (expired()) return;
+  const controller = new AbortController();
+  const loss = Promise.withResolvers();
+  let timer;
+  let inFlight;
+
+  function abandon() {
+    stop();
+    loss.resolve();
+    controller.abort();
+  }
+
+  function schedule(delay) {
+    timer = setTimeout(() => { inFlight = extend(); }, delay);
+  }
+
+  async function extend() {
+    if (expired()) return abandon();
+    try {
+      const { rows } = await pool.query(renew, params);
+      if (!rows.length) return abandon();
+      if (timer !== undefined) schedule(renewalMs);
+    } catch (error) {
+      loss.reject(error);
+      controller.abort();
+    }
+  }
+
+  function stop() {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+
+  async function run() {
+    const result = await report(controller.signal);
+    stop();
+    // A renewal already sent must succeed before we can try to save.
+    await inFlight;
+    if (expired()) return abandon();
+    return result;
+  }
+
+  const elapsed = performance.now() - started;
+  const watchdog = setTimeout(abandon, limitMs - elapsed);
+  schedule(Math.max(0, renewalMs - elapsed));
+  try {
+    // Settle on loss even if the report ignores its signal. Only the caller
+    // can write the result, so a late computation cannot finish the claim.
+    return await Promise.race([run(), loss.promise]);
+  } finally {
+    stop();
+    clearTimeout(watchdog);
+  }
+}
 
 // Use a read-only calculation. A slow or interrupted worker can overlap a retry.
 // No transaction or pool connection stays open while the function runs.
-export async function workOne(pool, calculate) {
+export function workOne(pool, calculate) {
+  return work(pool, calculate, false);
+}
+
+// For reports that yield to the event loop. Check signal between pages.
+export function workLongReport(pool, calculate) {
+  return work(pool, calculate, true);
+}
+
+async function work(pool, calculate, long) {
   if (typeof calculate !== "function") throw new TypeError("Pass a report function.");
-  const { rows: [job] } = await pool.query(claim);
+  const started = long ? performance.now() : 0;
+  const { rows: [job] } = await pool.query(long ? longClaim : claim);
   if (!job) return { status: "idle" };
   if (job.status === "failed") return { status: "failed" };
   const { owner, id, claim_token } = job;
@@ -144,13 +232,20 @@ export async function workOne(pool, calculate) {
   );
   if (!current) return { status: "lost" };
 
-  let result;
-  try {
-    const output = await calculate(JSON.parse(current.input), { owner, id });
-    result = encode(output, 65536);
-  } catch {
-    result = null;
+  async function report(signal) {
+    try {
+      const context = signal ? { owner, id, signal } : { owner, id };
+      const output = await calculate(JSON.parse(current.input), context);
+      if (!signal?.aborted) return encode(output, 65536);
+    } catch {
+      return null;
+    }
   }
+
+  const result = long
+    ? await withRenewals(pool, [...lease, job.deadline], started, report)
+    : await report();
+  if (result === undefined) return { status: "lost" };
   // Database errors must propagate. A lost reply can hide a committed save.
   const { rows: [saved] } = await pool.query(finish, [...lease, result]);
   return { status: saved?.status ?? "lost" };

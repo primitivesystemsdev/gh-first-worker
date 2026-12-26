@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 const root = import.meta.dirname;
 const spec = "./src/report.ts#buildReport";
@@ -86,6 +87,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
     for (const text of [
       "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init ${spec}`,
       "gh first-worker postgres", "postgres-worker/", "never installs pg or connects to a database",
+      "confirm the request is pending", "node demo.mjs work reads them in one query",
+      "fixed orders, payments and refunds in a separate queue", "node demo.mjs work-closed-month",
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
       "24.24+", "26.15.1+", "does not start work",
       "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
@@ -107,6 +110,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["where", "--vscode"], ["where", "--wait"], ["where", "facts.json"], ["demo", "where"],
     ["invoice", "--run-free-sample"], ["invoice", "--separate-state"], ["invoice", "forecast"],
     ["--postgres"], ["init", "--postgres"], ["where", "postgres"], ["postgres", "--demo"],
+    ["postgres", "work"], ["postgres", "work-closed-month"], ["work-closed-month"],
     ["postgres", "--vscode"], ["postgres", "--separate-state"], ["postgres", "other-directory"],
     ["postgres", "--run-free-sample"], ["postgres", "--save-csv", "orders.csv"],
     ["forecast", "--separate-state"], ["init"], ["init", "--run-free-sample"], ["init", "--from", spec],
@@ -230,7 +234,42 @@ test("postgres writes private files and the printed route check needs no install
   const check = "postgres-worker/server/route.test.mjs";
   assert.ok(output.includes("node --test " + check));
   assert.ok(output.includes("postgres-worker/server/README.md"));
+  assert.ok(output.includes("For fixed orders, try work-closed-month after confirming the saved request."));
   succeeded(exec(process.execPath, ["--test", check], cwd));
+});
+
+test("generated PostgreSQL reports agree across a page boundary for fixed orders", async (t) => {
+  const cwd = temp(t);
+  succeeded(run(cwd, ["postgres"]));
+  const report = join(cwd, "postgres-worker/server/report.mts");
+  const { buildReport, buildClosedMonth } = await import(pathToFileURL(report).href);
+  const orders = Array.from({ length: 1001 }, (_, index) => ({
+    order_id: String(1000 + index), total_cents: 100, refunded_cents: 0, charge_cents: [100],
+  }));
+  orders[999].charge_cents = [100, 100];
+  orders[1000].charge_cents = [75];
+  const key = { owner: "demo-alice", id: "november", signal: new AbortController().signal };
+  const input = { month: "2026-11" };
+  const reads = [];
+  const pool = {
+    async query(_sql, params) {
+      reads.push(params);
+      if (params.length === 2) return { rows: orders };
+      const [, , after, limit] = params;
+      return { rows: orders.filter(row => after === null || row.order_id > after).slice(0, limit) };
+    },
+  };
+  const live = await buildReport(pool, input, key);
+  const closed = await buildClosedMonth(pool, input, key);
+  assert.deepEqual(reads, [
+    ["demo-alice", "2026-11-01"],
+    ["demo-alice", "2026-11-01", null, 1000],
+    ["demo-alice", "2026-11-01", "1999", 1000],
+  ]);
+  assert.deepEqual(closed, live);
+  assert.equal(closed.ordersChecked, 1001);
+  assert.equal(closed.overpaidCents, 100);
+  assert.equal(closed.underpaidCents, 25);
 });
 
 test("a fresh process picks up a saved invoice", (t) => {

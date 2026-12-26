@@ -26,14 +26,15 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.7.0 (`c5898314`) | Also `demo --wait` and generated worker limits `--max-jobs` and `--idle-timeout-ms` |
 | v1.8.0 (`ae1c3ab5`) | Also `stage --name` for an existing worker |
 | v1.9.0 (`dc652674`) | Also `where` and `where --demo` |
-| v1.10.0 | Also `postgres` for an offline setup |
+| v1.10.0 (`0773a17a`) | Also `postgres` for an offline setup |
+| v1.11.0 | The generated PostgreSQL worker also supports `work-closed-month` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.10.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.11.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.10.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.10.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.11.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.11.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.10.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.11.0
 ```
 
 ## Where can the report run?
@@ -42,11 +43,15 @@ If a report must finish after the tab closes, ask whether it needs live data and
 
 [Check the extension](#check-the-tools) first. Keep older installs and skip this command there. With v1.9.0 or later, offer `gh first-worker where --demo` for a synthetic report. Expect `local_worker` for the sample. Ask before running commands.
 
-For the actual decision, review the seven answers in `gh first-worker --help` with the developer. Pipe only those answers to `gh first-worker where`. Never include code or records. Use [the field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.10.0/README.md#where-should-a-report-run) with permission to contact GitHub.
+For the actual decision, review the seven answers in `gh first-worker --help` with the developer. Pipe only those answers to `gh first-worker where`. Never include code or records. Use [the field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.11.0/README.md#where-should-a-report-run) with permission to contact GitHub.
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
 For `database_queue`, ask if the app and worker can reach the same PostgreSQL primary. If so, check that `gh first-worker --help` lists `postgres`. Skip it on older versions. With approval, run `gh first-worker postgres` in a fresh private folder. Review `postgres-worker/server/README.md` and the generated files. Offer `node --test postgres-worker/server/route.test.mjs` for an offline route check. Stop there. Installing `pg` and running the report against a disposable local PostgreSQL 17 database are separate decisions.
+
+If the developer asks to run the report, follow the generated guide. From `postgres-worker/server/`, run `node demo.mjs confirm` after submission. Only start a worker on `pending`. Use `node demo.mjs work` for live orders. It reads them in one query.
+
+For a longer report, check whether the generated guide includes `node demo.mjs work-closed-month`. Each page sees its own snapshot. Offer this command only when the orders, payments and refunds are fixed and the request is confirmed as `pending` in a separate queue for that mode. With either worker, check the result with `node demo.mjs status`.
 
 ## Try a waiting worker first
 
