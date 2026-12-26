@@ -6,6 +6,7 @@
 "use strict";
 
 const usage = `Usage:
+  gh first-worker where [--demo]
   gh first-worker demo [--wait]
   gh first-worker try './src/report.ts#buildReport' < sample.json
   gh first-worker invoice [--vscode]
@@ -18,6 +19,15 @@ const usage = `Usage:
   gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT]`;
 
 const help = `${usage}
+
+where suggests a place to run a report before setup. It runs offline, skips
+project inspection and submits nothing. Try gh first-worker where --demo for a
+report that must finish after the tab closes. Or pipe these seven answers as
+one UTF-8 JSON object (4 KiB max). Leave out code and customer data.
+  {"existingQueueMeetsDeadline":false,"mayRunInRequest":false,
+   "mayRunInBrowser":false,"sharedPrivateDisk":true,
+   "calculation":"standalone_typescript","jobSize":"small","data":"non_sensitive"}
+Read path, reason, nextCheck and guide in the JSON result.
 
 demo needs no project. It saves a sample invoice job in one process, discards
 the reply, then finds and finishes the job from other processes. It runs offline
@@ -49,8 +59,14 @@ Each setup command creates one new directory in the current directory.
 Setup is offline and only creates files. It does not start work, import your
 code or save a request. It fails if the directory already exists.
 Review the files, then follow the printed steps to start work yourself.
-Those steps may mention --name, which this extension omits. Where they show
---stage-job or --compare-job, use gh first-worker stage or compare instead.
+Only stage accepts --name here. init creates first-job/ and cannot create a
+named worker. Use stage and compare for --stage-job and --compare-job.
+
+Lost a reply? Check the original worker, disk, ID and input. For example,
+from the app root, if first-job-v2/ saved demo-1, read its receipt with
+  node first-job-v2/worker.mjs confirm demo-1 < sample.json
+Do not submit again or guess the folder. Stop on error or conflict even
+with exit code 0. The same ID and input can exist in both queues.
 
 check links a single .ts or .mts file as ESM. It does not evaluate the file,
 resolve its static imports or create files. It can reject an import and report
@@ -75,6 +91,7 @@ Use trusted offline code and the original synthetic sample.json, byte for byte.
            If interrupted, stop and inspect the partial folder before retrying.
   compare  Review every staged file first. It runs the staged TypeScript with
            your permissions and checks the input, revision and saved answer.
+           It reads the staged files, never the queue. Omit --name.
 The calculation must be one self-contained .ts or .mts file. Use .mts in a
 CommonJS app. The sample must be a plain JSON object or a list of numbers or
 matching records. The saved answer can be up to 64 KiB.
@@ -140,6 +157,11 @@ function vendorArgs(args) {
     const match = /^\.\/(?:[\w-](?:[\w. -]*[\w-])?\/)*[\w-][\w. -]*\.m?ts#([A-Za-z_$][\w$]*)$/.exec(args[1]);
     if (!match || /\/node_modules\/|\.d\.m?ts#/.test(args[1])) return;
     return ["--check-entry", `./calculation.mts#${match[1]}`];
+  }
+  if (command === "where") {
+    if (args.length === 1) return ["--where"];
+    if (args.length === 2 && args[1] === "--demo") return ["--where", "--demo"];
+    return;
   }
   if (command === "size") {
     const valid = (args.length === 3 || (args.length === 4 && args[3] === "--demo")) &&
@@ -462,9 +484,9 @@ function main(args) {
     }
   }
 
-  // Of the commands left here, only stage, compare and size without --demo read stdin.
+  // The where and size demos ignore stdin. Only custom inputs need it.
   const readsStdin = args[0] === "stage" || args[0] === "compare" ||
-    (args[0] === "size" && args.length === 3);
+    (args[0] === "where" && args.length === 1) || (args[0] === "size" && args.length === 3);
   // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
     env: {},
@@ -474,6 +496,7 @@ function main(args) {
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
     if (args[0] === "check") return fail(`The check did not finish (${reason}).`, 1);
+    if (args[0] === "where") return fail(`The placement check did not finish (${reason}).`, 1);
     if (args[0] === "size") return fail(`The simulation did not finish (${reason}).`, 1);
     if (args[0] === "compare") return fail(`The comparison did not finish (${reason}).`, 1);
     if (args[0] === "check-preview") return fail(`The preview check did not finish (${reason}).`, 1);

@@ -136,7 +136,9 @@ test("stage only the selected worker when two revisions share an ID and input", 
   run(entry, ["--init", "--from", "./largest.mts#largest", ...options], { cwd: app });
   const invoke = (dir, action) =>
     run(dir + "/worker.mjs", [action, "demo-1"], { cwd: app, input: sample }).stdout;
-  invoke("first-job-v2", "request");
+  invoke("first-job-v2", "request"); // Discard the receipt. Reopen in another process.
+  assert.deepEqual(JSON.parse(invoke("first-job-v2", "confirm")), { id: "demo-1", status: "pending" });
+  assert.equal(JSON.parse(invoke("first-job", "confirm")).status, "succeeded");
   // A completed default job is no substitute for a pending named one.
   assert.match(stage(options, { status: 1 }).stderr, /first-job-v2/);
   assert(!existsSync(join(app, folder)));
@@ -144,6 +146,13 @@ test("stage only the selected worker when two revisions share an ID and input", 
   const prior = JSON.parse(invoke("first-job", "confirm"));
   const selected = JSON.parse(invoke("first-job-v2", "confirm"));
   assert.notEqual(prior.sha256, selected.sha256);
+  assert.deepEqual(JSON.parse(invoke("first-job-v2", "result-checked")), { largest: Math.max(...JSON.parse(sample)) });
+
+  // Both comparisons can pass. The choice of worker is made at stage, not compare.
+  const args = { cwd: app, input: sample };
+  run(extension, ["stage", "demo-1", job, "default-review"], args);
+  assert.equal(JSON.parse(readFileSync(join(app, "default-review/comparison.json"))).resultSha256, prior.sha256);
+  assert.deepEqual(JSON.parse(run(extension, ["compare", "default-review"], args).stdout), matched);
 
   const limit = [time, "60"];
   assert.match(stage([...options, ...limit]).stdout, /first-job-v2/);
