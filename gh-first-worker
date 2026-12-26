@@ -57,6 +57,10 @@ Each setup command creates one new directory in the current directory.
   forecast  forecast-worker/  worker in forecast-worker/first-job/
   postgres  postgres-worker/  month-end report and HTTP routes in server/
             Setup never installs pg or connects to a database.
+            Follow server/README.md and confirm the request is pending.
+            For live orders, node demo.mjs work reads them in one query.
+            For fixed orders, payments and refunds in a separate queue,
+            run node demo.mjs work-closed-month from server/.
   init      first-job/        for your own .ts, .mts or .mjs function
             --separate-state keeps the queue in first-job/state/
 

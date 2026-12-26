@@ -35,6 +35,89 @@ export async function buildReport(pool: Pool, input: unknown, key: { owner: stri
   };
 }
 
+const pageSize = 1000;
+const maxResultBytes = 65536; // The queue's limit for a saved result.
+
+// A null cursor starts the month, because an empty order_id is valid and sorts first.
+// If pages are slow, index (owner, order_id COLLATE "C"). The primary key may use another collation.
+const closedMonthPage = `
+  SELECT order_id, total_cents, charge_cents, refunded_cents
+  FROM primitive_reports.demo_orders
+  WHERE owner = $1
+    AND ordered_on >= $2::date
+    AND ordered_on < ($2::date + interval '1 month')::date
+    AND ($3::text IS NULL OR order_id COLLATE "C" > $3::text)
+  ORDER BY order_id COLLATE "C"
+  LIMIT $4`;
+
+/**
+ * The same report for a large month, read one page at a time.
+ *
+ * Only use this once the month's rows are final. Each page is a separate query with its own
+ * snapshot, so an order added behind the cursor would be missed, and edits between pages would
+ * mix old and new amounts in one total. This function cannot detect that. Use buildReport for a
+ * month that can still change: its single query sees one snapshot.
+ *
+ * Aborting key.signal stops the report after the current query, not during it.
+ */
+export async function buildClosedMonth(
+  pool: Pool, input: unknown, key: { owner: string; id: string; signal: AbortSignal },
+) {
+  if (!isReportInput(input)) throw new Error('Expected a month in YYYY-MM format.');
+  key.signal.throwIfAborted();
+  const { month } = input;
+  const exceptions: ReturnType<typeof explain> = [];
+  let ordersChecked = 0, overpaidCents = 0, underpaidCents = 0, exceptionBytes = 0;
+  let after: string | null = null;
+  let rows: Order[];
+
+  do {
+    ({ rows } = await pool.query<Order>(closedMonthPage, [key.owner, `${month}-01`, after, pageSize]));
+    key.signal.throwIfAborted();
+
+    for (const order of rows) {
+      // In a UTF-8 database, "C" compares bytes. JavaScript's < can order the same strings differently.
+      if (after !== null && Buffer.compare(Buffer.from(order.order_id), Buffer.from(after)) <= 0) {
+        throw new Error("Order pages did not move forward.");
+      }
+      after = order.order_id;
+      ordersChecked++;
+      checkAmounts(order);
+
+      for (const exception of explain(order)) {
+        if (!exception.orderId) throw new Error("An order with a problem has an empty ID.");
+        overpaidCents += Math.max(exception.differenceCents, 0);
+        underpaidCents += Math.max(-exception.differenceCents, 0);
+        if (!Number.isSafeInteger(overpaidCents) || !Number.isSafeInteger(underpaidCents)) {
+          throw new Error("The month's total is too large to add exactly.");
+        }
+        // Stop here instead of collecting exceptions that can never be saved.
+        exceptionBytes += Buffer.byteLength(JSON.stringify(exception)) + 1;
+        if (exceptionBytes > maxResultBytes) throw tooLarge();
+        exceptions.push(exception);
+      }
+    }
+  } while (rows.length === pageSize);
+
+  const result = { month, ordersChecked, overpaidCents, underpaidCents, exceptions };
+  if (Buffer.byteLength(JSON.stringify(result)) > maxResultBytes) throw tooLarge();
+  return result;
+}
+
+function tooLarge() {
+  return new Error("Too many exceptions: the report is over 64 KiB.");
+}
+
+// If the sum of every amount is safe, so is each step in explain(). This also rejects bigint strings.
+function checkAmounts(order: Order) {
+  let sum = 0;
+  for (const cents of [order.total_cents, order.refunded_cents, ...order.charge_cents]) {
+    if (!Number.isSafeInteger(cents) || cents < 0) throw new Error("Expected amounts in whole, non-negative cents.");
+    sum += cents;
+    if (!Number.isSafeInteger(sum)) throw new Error("An order's amounts are too large to add exactly.");
+  }
+}
+
 // Return nothing for a correct order. Equal installments and refunded duplicates are correct.
 function explain(order: Order) {
   const charged = order.charge_cents.reduce((sum, cents) => sum + cents, 0);

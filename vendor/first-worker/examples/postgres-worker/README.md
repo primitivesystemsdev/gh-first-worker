@@ -61,6 +61,8 @@ node demo.mjs confirm
 
 Only run the worker if confirmation returns `pending`. If it’s already `succeeded`, read the result with `node demo.mjs status`. On `missing`, `conflict` or a connection error, stop and check the database and original request.
 
+Choose one worker for this queue. For orders that can still change, run the single query below. For the same demo with fixed data, you can substitute [the closed-month worker](#when-the-report-takes-more-than-five-minutes).
+
 ```sh
 node demo.mjs work
 node demo.mjs status
@@ -74,6 +76,43 @@ You don’t pass an ID to the worker. It picks the oldest available job. Expect 
 | order-1005 | -2500 | The customer paid 5000 of 7500. |
 
 A split payment and a refunded duplicate both balance. Bob’s account also has an `order-1002`. His order is 500 cents over, and stays out of Alice’s report.
+
+## When the report takes more than five minutes
+
+Use this only for a **closed month**. Freeze the orders, payments and refunds first. Each page sees its own database snapshot. If someone adds or edits an order mid-run, you can miss it or mix totals from two points in time. The worker can’t tell whether the month is closed.
+
+With a fresh queue and the demo request confirmed as `pending`, run these commands in place of the previous pair.
+
+```sh
+node demo.mjs work-closed-month
+node demo.mjs status
+```
+
+Expect the same two exceptions. The worker reads up to 1,000 orders per page, keeping the exceptions and running totals. The demo fits on one page. To run it from your own process, give the pool at least two connections so a renewal can run during a read.
+
+```js
+import { Pool } from "pg";
+import { workLongReport } from "./queue.mjs";
+import { buildClosedMonth } from "./report.mts";
+
+const pool = new Pool({
+  max: 2,
+  connectionTimeoutMillis: 5000,
+  statement_timeout: 50000,
+  query_timeout: 55000,
+});
+pool.on("error", () => console.error("An idle database connection closed."));
+try {
+  const attempt = await workLongReport(pool, (input, key) => buildClosedMonth(pool, input, key));
+  console.log(attempt.status);
+} finally {
+  await pool.end();
+}
+```
+
+The initial five-minute lease renews after two minutes and again two minutes after each reply. Each claim has **30 minutes total**, including the final save. Leave room for database delays. Index the page query for your data and bound the number of payments per order. Paging limits the order count per read. It doesn't limit the size of one order.
+
+If a renewal fails, the worker signals the calculation to stop. Check `key.signal.throwIfAborted()` between reads in your own report. An active query can still finish. Synchronous work can block the timer. PostgreSQL checks the current claim and its expiry before accepting the result. On `lost` or a database error, check the original request with `confirm` before deciding what to do next. Use one worker mode per queue.
 
 ## Return 202 from your app
 
@@ -97,7 +136,7 @@ Call it again from a supervisor or scheduled job. Back off on `idle` and databas
 - Use one report definition per queue. Finish or isolate old jobs before changing its meaning. Use a unique ID within each owner and retain the request while clients may retry.
 - Use a restricted database role. Use the default `pg` type parsers. The example needs schema usage, `SELECT`, `INSERT` and `UPDATE` on `primitive_reports.jobs` and read access to the source rows. Keep the tables private. The app enforces ownership. Direct database access can read other accounts.
 - Each claim is a short statement in autocommit mode. It skips locked jobs and grants a five-minute lease. Only the current, unexpired claim can save a result. A stopped worker leaves work eligible after expiry. Keep polling for recovery. Three unsuccessful attempts exhaust the job. A later pass marks a final expired claim failed.
-- Size the calculation to finish well within five minutes. Retries can overlap. Use a different design for emails, payments and other effects. The example has no heartbeat or retry delay.
+- Keep the default calculation well within five minutes. Only the closed-month worker renews. Retries can overlap and there is no retry delay. Use a different design for emails, payments and other effects.
 - This sample fits in memory. A result over 64 KiB of JSON fails the attempt. Bound the source query and set a timeout before handling large tables. Keep large files in private storage and authorize downloads separately.
 
 When finished, remove only the disposable database you created for this run and close the sample shell. Keep your real application database separate.

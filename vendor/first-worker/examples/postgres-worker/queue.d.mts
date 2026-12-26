@@ -24,3 +24,15 @@ export function workOne<Input>(
   pool: QueryPool,
   calculate: (input: Input, key: ReportKey) => unknown,
 ): Promise<{ status: "idle" | "pending" | "succeeded" | "failed" | "lost" }>;
+
+/**
+ * For read-only reports that yield to the event loop. Check signal between
+ * pages. Renew the five-minute lease two minutes after asking for the claim,
+ * then two minutes after each renewal reply. PostgreSQL caps it at 30 minutes.
+ * A lost renewal or local 30-minute watchdog aborts the signal and returns lost.
+ * Renewal errors abort and reject. A final write error can hide a saved result.
+ */
+export function workLongReport<Input>(
+  pool: QueryPool,
+  calculate: (input: Input, key: ReportKey & { signal: AbortSignal }) => unknown,
+): Promise<{ status: "idle" | "pending" | "succeeded" | "failed" | "lost" }>;

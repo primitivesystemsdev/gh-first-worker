@@ -39,7 +39,8 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
   --init  Create a new first-export directory with the SQLite worker and tests
   --init --postgres
           Create postgres-worker for an app with PostgreSQL and no shared disk.
-          Includes a TypeScript month-end report, worker and HTTP routes.
+          Includes a TypeScript report, HTTP routes and an optional worker
+          for closed months that take longer than five minutes.
           Setup only copies files. It never installs pg or connects to a database.
   --init --example
           Create invoice-worker with a TypeScript function, sample input and worker.
@@ -474,7 +475,8 @@ Review the files, then check the HTTP routes offline from this directory.
   node --test postgres-worker/server/route.test.mjs
 
 For the month-end report, open postgres-worker/server/README.md. Follow the
-"From the ZIP" instructions with a new disposable local PostgreSQL 17 database.`);
+"From the ZIP" instructions with a new disposable local PostgreSQL 17 database.
+For fixed orders, try work-closed-month after confirming the saved request.`);
 }
 
 async function installStarter(spec, directory, example, separate) {
