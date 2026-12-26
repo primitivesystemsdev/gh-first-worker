@@ -33,10 +33,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Run a longer report on a closed month](#check-orders-in-postgresql) with v1.11.0 or later.
 - [Check a development project](#check-a-45-second-report) and [recover a trial ID](#recover-a-trial-id-after-a-lost-reply) with v1.12.0 or later.
 
-For a new install, use [v1.12.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.0).
+For a new install, use [v1.12.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.1).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.12.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.12.1
 gh first-worker --help
 ```
 
@@ -203,7 +203,7 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.12.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.12.1 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.1), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -211,20 +211,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.12.0 covers placement, choosing a PostgreSQL worker, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.12.1 covers placement, choosing a PostgreSQL worker, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.12.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.12.1
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.12.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.12.1 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.12.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.12.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -419,7 +419,7 @@ gh first-worker compare "$stage" --timeout-seconds 120 < sample.json
 
 Expect `"mode":"local"` and `"matchesSavedResult":true`. Already matched at 120 seconds? Continue with your original `$stage` and `$scratch`.
 
-The three extension commands work without npm. The [terminal guide](https://github.com/primitivesystemsdev/examples/blob/7f6ad0feffc52a13bfc95e8923b49d3db1d31d53/examples/bring-a-job/TERMINAL.md) links to a separate eight-file ZIP. Follow its steps with npm and the verified CLI to save the offline `validate` and `deploy --dry-run` output.
+The three extension commands work without npm. The [terminal guide](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md) links to a separate eight-file ZIP. Follow its steps with npm and the verified CLI to save the offline `validate` and `deploy --dry-run` output.
 
 ```sh
 gh first-worker check-preview "$stage" "$scratch/validate.json" "$scratch/preview.json" --timeout-seconds 120 --max-credit-micro-usd 18000
@@ -427,7 +427,7 @@ gh first-worker check-preview "$stage" "$scratch/validate.json" "$scratch/previe
 
 Expect 180 reserved seconds for one attempt. The 18,000 micro-USD limit checks saved estimates only. It can’t cap spending.
 
-For a hosted check, use the terminal guide to save a **fresh** development preview in `$records/preview.json`. With v1.12.0, check where it would go before you upload. Use the ID from development Settings.
+For a hosted check, keep the same request ID, input and stage. The default login lacks deploy permission. Follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) to confirm your development project and save a **fresh** preview in `$records/preview.json`. With v1.12.0 or later, check where it would go before you upload. Use the ID from development Settings.
 
 ```sh
 gh first-worker check-preview "$stage" "$scratch/validate.json" "$records/preview.json" --timeout-seconds 120 --max-credit-micro-usd 18000 --development-project "${JOBS_PROJECT_ID:?}"
@@ -437,15 +437,15 @@ This checks the saved plan ID format, project, URL and development environment o
 
 ### Recover a trial ID after a lost reply
 
-Use this only with the [terminal helper](https://github.com/primitivesystemsdev/examples/blob/7f6ad0feffc52a13bfc95e8923b49d3db1d31d53/examples/bring-a-job/TERMINAL.md) and its original private records on the same machine and user account. Wait for the writer to stop. Set `records` to the original absolute path outside Git, without symlinks. Never use a backup to decide whether to submit.
+Use this only with the [terminal helper](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md) and its original private records on the same machine and user account. Wait for the writer to stop. Set `records` to the original absolute path outside Git, without symlinks. Never use a backup to decide whether to submit.
 
 ```sh
 gh first-worker inspect-trial "$records"
 ```
 
-In v1.12.0 this reads the local ledger without a key, SDK or network connection. If it finds an accepted receipt, it prints the saved run ID and exits zero. Keep the ID private. The hosted result is still `unverified`.
+In v1.12.0 and later this reads the local ledger without a key, SDK or network connection. If it finds an accepted receipt, it prints the saved run ID and exits zero. Keep the ID private. The hosted result is still `unverified`.
 
-For `prepared`, `unknown` or unreadable records it exits 1. Keep the files. [Read the original run](https://github.com/primitivesystemsdev/examples/blob/7f6ad0feffc52a13bfc95e8923b49d3db1d31d53/examples/bring-a-job/TERMINAL.md#read-the-original-records) or check Runs in your project. Don't submit again to find out what happened.
+For `prepared`, `unknown` or unreadable records it exits 1. Keep the files. [Read the original run](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md#read-the-original-records) or check Runs in your project. Don't submit again to find out what happened.
 
 ## Check a TypeScript function before setup
 
