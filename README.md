@@ -1,18 +1,20 @@
 # Add a background worker with GitHub CLI
 
-Can a report finish after the app exits? [Try one invoice](#try-one-job) or [test your own TypeScript function](#try-your-function-before-setup). Both use a temporary queue and run offline after [installation](#install).
+Where should a 90-second report run if the request times out after 10? [Check before setup](#where-should-a-report-run) with [v1.9.0 or later](#install). This uses a sample and creates no queue.
 
 ```sh
-gh first-worker demo
+gh first-worker where --demo
 ```
+
+Can a report finish after the app exits? [Try one invoice](#try-one-job) or [test your own TypeScript function](#try-your-function-before-setup). Both use a temporary queue and run offline after installation.
 
 Want a worker ready when the first request arrives? [Start the worker before the request](#start-the-worker-before-the-request).
 
 [Ask a coding agent to try your report](#try-a-report-with-a-coding-agent) or [create a worker in your app](#use-your-own-function). You can also [check that an export stands alone](#check-a-typescript-function-before-setup) without running it.
 
-Already finished a report locally? [Try it as a Primitive job](#try-a-finished-report-as-a-primitive-job) on your machine without uploading it.
+Lost a reply? [Read the original receipt](#recover-a-saved-request) before starting another job. Already finished a report locally? [Try it as a Primitive job](#try-a-finished-report-as-a-primitive-job) on your machine without uploading it.
 
-Use this on **one machine with persistent local storage**. Keep quick work in the request. If you already have a worker that meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
+The SQLite examples need **one machine with persistent local storage**. Keep quick work in the request when cancellation is safe. If you already have a worker that meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
 
 ## Install
 
@@ -23,16 +25,40 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - Keep v1.5.0, v1.5.1 or v1.5.2 for a basic trial.
 - [Stage, compare and check a preview](#try-a-finished-report-as-a-primitive-job) from `first-job/` with v1.6.0 or later.
 - [Start a worker before the request](#start-the-worker-before-the-request) with v1.7.0 or later.
-- [Stage from a named worker](#use-your-own-report) such as `first-job-v2/` with v1.8.0.
+- [Stage from a named worker](#use-your-own-report) such as `first-job-v2/` with v1.8.0 or later.
+- [Check where a report can run](#where-should-a-report-run) with v1.9.0 or later.
 
-For a new install, use [v1.8.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.8.0).
+For a new install, use [v1.9.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.9.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.8.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.9.0
 gh first-worker --help
 ```
 
 The download needs GitHub. After that you can create and run the examples offline. No npm install or Primitive account required.
+
+## Where should a report run?
+
+The export must finish after the customer closes the tab. In `gh first-worker where --demo`, the app has no queue yet. The app and worker can both write to the same private directory on one machine’s persistent disk.
+
+Expect `"path":"local_worker"`. Read `reason`, `nextCheck` and `guide` in the JSON reply. The check runs offline and never starts a job. The demo ignores stdin. [Try one invoice](#try-one-job) to test pickup after the caller exits.
+
+What if the disk is temporary? Change just `sharedPrivateDisk` to `false` by piping the seven answers instead.
+
+```sh
+printf '%s' '{"existingQueueMeetsDeadline":false,"mayRunInRequest":false,"mayRunInBrowser":false,"sharedPrivateDisk":false,"calculation":"standalone_typescript","jobSize":"small","data":"non_sensitive"}' |
+  gh first-worker where
+```
+
+Expect `compare_hosted`. A worker you run can poll your database. A hosted Primitive job takes a small JSON snapshot and runs without network access. [Compare a finished calculation locally](#try-a-finished-report-as-a-primitive-job) before choosing. If the calculation needs live data, change `calculation` to `"other"` and retry. Expect `database_queue`.
+
+For your own report, pipe one UTF-8 JSON object up to 4096 bytes with no BOM. Use each key once. Leave out code and customer data. The check can’t inspect your app. Confirm missing facts before choosing.
+
+- Set `existingQueueMeetsDeadline` to `true` to keep a working queue. Use `false` if there is no queue or it misses the deadline.
+- Set `mayRunInRequest` to `true` only if the work fits the request budget and can stop with the request. Set `mayRunInBrowser` to `true` only if it can stop with the tab and the code and data are safe to share with the user.
+- Use `standalone_typescript` for JSON in and out with no network, files, native dependencies or side effects. Otherwise use `other`.
+- Use `small` for up to 256 KiB of input including the wrapper, up to 64 KiB of output and comfortably under an hour per attempt. Otherwise use `large`, or `unknown` if unmeasured.
+- Mark `data` as `sensitive` if either input or output is sensitive. Use `unknown` if unsure.
 
 ## Try one job
 
@@ -142,7 +168,7 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.8.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.8.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.9.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.9.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -150,20 +176,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The optional [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) still uses v1.7.0 and the default worker. Keep v1.8.0 if you have it. For a named worker, [stage the saved report directly](#use-your-own-report). Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.9.0 covers placement, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.7.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.9.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.7.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.9.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.7.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.9.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -253,9 +279,26 @@ node first-job/worker.mjs summary
 
 Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose the worker reply, check again with `confirm`. A timeout can happen after a successful write.
 
+## Recover a saved request
+
+After a lost reply, open a terminal in the original app directory on the same disk. For the invoice sample that's `invoice-worker/`. Use the trusted worker that accepted the request. **If you don't know which one, stop.** Two folders can hold the same ID and input with different answers.
+
+For `demo-1` and the original bytes in `sample.json`, choose one read. Use your actual ID and file for your own job.
+
+| Worker that took the request | Check the receipt without running the job |
+| --- | --- |
+| `first-job/` | `node first-job/worker.mjs confirm demo-1 < sample.json` |
+| `first-job-v2/` | `node first-job-v2/worker.mjs confirm demo-1 < sample.json` |
+
+- On `succeeded`, replace `confirm` with `result-checked` in the same command to read the answer.
+- On `pending`, another worker may be running. Check before approving any pickup.
+- On an error, unknown receipt or `conflict`, stop. A conflict exits with code 0. Don't resubmit or switch folders.
+
 ## Try a finished report as a Primitive job
 
 Will your report give the same answer as a self-contained Primitive job? With [v1.6.0 or later](#install), `stage` copies a completed local job into a new folder. `compare` runs that copy on your machine and checks the answer. Neither command uploads anything or installs npm packages.
+
+Already have a result from `first-job-v2/`? [Select the named worker](#use-your-own-report) and skip the default example below.
 
 Create the invoice sample in a new private directory. If you finished `demo-1` in [two terminals](#try-an-invoice-in-two-terminals), return to that `invoice-worker/` and skip to `stage`.
 
@@ -273,7 +316,7 @@ Save one request.
 node first-job/worker.mjs request demo-1 < sample.json
 ```
 
-If the receipt goes missing, keep the original request. Run `node first-job/worker.mjs confirm demo-1 < sample.json` from the same folder. Stop on a conflict or error. On `pending`, with no other worker active, finish the job.
+If the receipt goes missing, [check it first](#recover-a-saved-request). Only on `pending`, with no other worker active, finish that job.
 
 ```sh
 node first-job/worker.mjs work-checked demo-1 < sample.json
@@ -300,8 +343,9 @@ This means the local copy matched the saved answer for the same input and job re
 
 ### Use your own report
 
-- Stage from the worker that saved the result. The default is `first-job/`. A temporary `gh first-worker try` run doesn't count.
-- For `first-job-v2/`, check that `gh first-worker --help` shows `--name` on `stage`. If it doesn't, stop. The default worker can have a different result for the same ID and input. Use `gh first-worker stage demo-1 measure review --name v2 < sample.json` for that queue. Review the staged files, then compare as above without `--name`.
+- [Confirm the original worker](#recover-a-saved-request) before you stage. The example above selects `first-job/`. A temporary `gh first-worker try` run leaves no result to stage.
+- For an existing `first-job-v2/`, check that the `stage` usage line in `gh first-worker --help` shows `--name`. If it doesn't, stop. Use `gh first-worker stage demo-1 measure review --name v2 < sample.json` **instead of** the default command. Check that it reports `first-job-v2/`.
+- Review the files, then use `gh first-worker compare review < sample.json` for either choice. It checks the staged copy against the saved digest. A match can't tell you whether you chose the intended queue. Only `stage` accepts `--name`.
 - Keep the calculation in one self-contained `.ts` or `.mts` file. Use `.mts` in a CommonJS app. The input can be a plain JSON object, a list of numbers or a list of matching records. The saved answer can be up to 64 KiB.
 - For more than the default 30 seconds, put `--timeout-seconds N` last in both commands. Use the same whole number from 30 to 3600 each time.
 - Keep the staged folder private and out of Git.

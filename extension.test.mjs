@@ -88,14 +88,22 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
       "24.24+", "26.15.1+", "does not start work",
       "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
+      "gh first-worker where [--demo]", "gh first-worker where --demo", "existingQueueMeetsDeadline",
       "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
       "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
-      "gh first-worker try",
+      "gh first-worker try", "Only stage accepts --name", "init creates first-job/",
+      "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
+      "node first-job-v2/worker.mjs confirm demo-1 < sample.json",
+      "Do not submit again or guess the folder", "never the queue. Omit --name.",
     ]) assert.ok(output.includes(text), text);
+    assert.doesNotMatch(output, /extension omits/);
     assert.doesNotMatch(output, /CHILD STARTED/);
   }
   for (const args of [
     [""], ["-h"], ["--help", "invoice"], ["--init"], ["--json"], ["--run-free-sample"],
+    ["--where"], ["where", ""], ["where", "--demo=true"], ["where", "--demo", "--demo"],
+    ["where", "--run-free-sample"], ["where", "--demo", "--init"], ["where", "--separate-state"],
+    ["where", "--vscode"], ["where", "--wait"], ["where", "facts.json"], ["demo", "where"],
     ["invoice", "--run-free-sample"], ["invoice", "--separate-state"], ["invoice", "forecast"],
     ["forecast", "--separate-state"], ["init"], ["init", "--run-free-sample"], ["init", "--from", spec],
     ["init", "--separate-state", spec], ["init", spec, "--run-free-sample"], ["init", spec, "--name", "v2"],
@@ -424,6 +432,70 @@ test("check rejects a saved entry that changed after init", (t) => {
   succeeded(run(app, ["check"]));
 });
 
+test("where uses the supplied facts, leaves an existing worker alone and ignores stdin for --demo", (t) => {
+  const cwd = temp(t);
+  mkdirSync(join(cwd, "first-job"));
+  writeFileSync(join(cwd, "first-job/worker.mjs"), 'throw Error("unexpected worker");');
+  const before = snapshot(cwd);
+  const facts = {
+    existingQueueMeetsDeadline: false, mayRunInRequest: false, mayRunInBrowser: false,
+    sharedPrivateDisk: false, calculation: "standalone_typescript", jobSize: "small", data: "non_sensitive",
+  };
+  const demo = JSON.parse(succeeded(run(cwd, ["where", "--demo"], root, "synthetic-secret")));
+  assert.equal(demo.path, "local_worker");
+  for (const [changes, expected] of [
+    [{}, "compare_hosted"],
+    [{ calculation: "other" }, "database_queue"],
+    [{ data: "unknown" }, "database_queue"],
+    [{ jobSize: "unknown" }, "database_queue"],
+    [{ sharedPrivateDisk: true }, "local_worker"],
+    [{ mayRunInBrowser: true }, "browser"],
+    [{ mayRunInRequest: true }, "inline"],
+    [{ existingQueueMeetsDeadline: true, mayRunInRequest: true }, "existing_queue"],
+  ]) {
+    const input = JSON.stringify({ ...facts, ...changes });
+    const result = JSON.parse(succeeded(run(cwd, ["where"], root, input)));
+    assert.equal(result.path, expected);
+    assert.ok(result.reason && result.nextCheck && result.guide);
+    if (expected === "local_worker") assert.deepEqual(result, demo);
+  }
+  assert.deepEqual(snapshot(cwd), before);
+});
+
+test("where accepts the help example at 4 KiB and rejects one extra byte", (t) => {
+  const cwd = temp(t);
+  const help = succeeded(run(cwd, ["--help"]));
+  const example = help.match(/\{"existingQueueMeetsDeadline":[^}]+\}/)[0];
+  const input = example.padEnd(4096);
+  assert.equal(JSON.parse(succeeded(run(cwd, ["where"], root, input))).path, "local_worker");
+  const tooLong = run(cwd, ["where"], root, input + " ");
+  assert.equal(tooLong.status, 2);
+  assert.equal(tooLong.stdout, "");
+  assert.match(tooLong.stderr, /4 KiB/);
+});
+
+test("where refuses malformed or incomplete answers without echoing input or starting work", (t) => {
+  const cwd = temp(t);
+  for (const input of [
+    "", "synthetic-secret", '{"data":"synthetic-secret"}', '{"data":"unknown","data":"synthetic-secret"}',
+    Buffer.from([0xff]), "synthetic-secret".padEnd(4097),
+  ]) {
+    const result = run(cwd, ["where"], root, input);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.ok(result.stderr);
+    assert.doesNotMatch(result.stderr, /synthetic-secret/);
+  }
+  assert.deepEqual(readdirSync(cwd), []);
+});
+
+test("where reports an interrupted check without suggesting setup", (t) => {
+  const extension = stubExtension(t, 'process.kill(process.pid, "SIGKILL"); setInterval(() => {}, 1000);');
+  const result = run(temp(t), ["where", "--demo"], extension);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "The placement check did not finish (SIGKILL).\n");
+});
+
 test("size rejects bad arguments without starting a child or echoing them", (t) => {
   const extension = stubExtension(t, 'console.log("CHILD STARTED");');
   const cwd = temp(t);
@@ -445,7 +517,7 @@ test("size rejects bad arguments without starting a child or echoing them", (t) 
   assert.deepEqual(readdirSync(cwd), []);
 });
 
-test("size passes stdin only for custom timings and always uses an empty environment", (t) => {
+test("where and size pass stdin only for custom inputs and always use an empty environment", (t) => {
   const extension = stubEditorExtension(t, `${stubProject}
 import { readFileSync } from "node:fs";
 writeFileSync("child.json", JSON.stringify({
@@ -453,6 +525,8 @@ writeFileSync("child.json", JSON.stringify({
 }));`);
   const timings = "0,100\n10,100\n";
   for (const [args, expected, input = ""] of [
+    [["where"], ["--where"], timings],
+    [["where", "--demo"], ["--where", "--demo"]],
     [["size", "1", "1"], ["--size", "1", "1"], timings],
     [["size", "86400000", "64"], ["--size", "86400000", "64"], timings],
     [["size", "60000", "4", "--demo"], ["--size", "60000", "4", "--demo"]],

@@ -1,6 +1,6 @@
 ---
 name: typescript-background-worker
-description: Use when a developer wants to try a TypeScript background worker, move a function out of a request, check a job after a lost reply or compare a finished calculation before choosing a serverless host. Covers code review and a local trial with synthetic data.
+description: Use when a developer wants to choose where a TypeScript report runs, try a background worker, move a function out of a request, check a job after a lost reply or compare a finished calculation before choosing a serverless host. Covers code review and a local trial with synthetic data.
 license: MIT
 ---
 
@@ -8,35 +8,52 @@ license: MIT
 
 ## Pick the path
 
+- **First report, no worker chosen.** [Check where it can run](#where-can-the-report-run) before considering setup.
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
-- **Existing approved job.** Skip the trial and go to [Check an existing job](#check-an-existing-job). A trial has its own queue and can say nothing about a saved request.
-- **No change needed.** Leave fast work in the request, and leave a worker that meets its deadline in place.
+- **Existing request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
+- **No change needed.** Keep fast work in the request when it can stop with the request. Keep a worker that meets the deadline.
 
 ## Check the tools
 
 This skill installs instructions. On macOS or Linux, check `node --version` for 24.24+ on 24.x or 26.15.1+ on 26.x. With permission to check the separate extension, run `gh extension list`. GitHub CLI may need a sign-in to list extensions.
 
-Check the source and version. GitHub CLI can print a short commit ID even for an install by tag.
+For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install that supports the step. GitHub CLI may show only a short commit ID.
 
-- For `primitivesystemsdev/gh-first-worker`, keep v1.5.0 (`2cb12b46`), v1.5.1 (`012b0c20`), v1.5.2 (`73da2fdb`), v1.6.0 (`d155df1e`) or v1.7.0. All five support the trial and the worker to keep. `stage`, `compare` and `check-preview` need v1.6.0 or v1.7.0. `demo --wait` and the `--max-jobs` and `--idle-timeout-ms` options in generated workers need v1.7.0.
-- To match a short ID to v1.7.0, ask before contacting GitHub. Run `gh api repos/primitivesystemsdev/gh-first-worker/git/ref/tags/v1.7.0 --jq .object.sha` and compare the first eight characters. Treat it as v1.7.0 only on a match.
-- If the source or version is different or unclear, leave it alone and show the entry. Never remove or replace an extension unless asked.
+| Version | Commands available from this version |
+| --- | --- |
+| v1.5.0 (`2cb12b46`), v1.5.1 (`012b0c20`), v1.5.2 (`73da2fdb`) | Trial and setup |
+| v1.6.0 (`d155df1e`) | Also `stage`, `compare` and `check-preview` |
+| v1.7.0 (`c5898314`) | Also `demo --wait` and generated worker limits `--max-jobs` and `--idle-timeout-ms` |
+| v1.8.0 (`ae1c3ab5`) | Also `stage --name` for an existing worker |
+| v1.9.0 | Also `where` and `where --demo` |
 
-If the extension is absent, offer the [v1.7.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.7.0) for review and ask before downloading. Installing needs Git and access to GitHub. If `gh` asks for a sign-in, the developer handles it. After installation, the calculation runs offline with no npm install or Primitive account.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.9.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+
+If absent, offer the [v1.9.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.9.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.7.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.9.0
 ```
+
+## Where can the report run?
+
+If a report must finish after the tab closes, ask whether it needs live data and whether the app and worker share private, persistent local disk. Keep a queue that meets the deadline. Ask about missing facts before suggesting a host.
+
+[Check the extension](#check-the-tools) first. Keep older installs and skip this command there. With v1.9.0 or later, offer `gh first-worker where --demo` for a synthetic report. Expect `local_worker` for the sample. Ask before running commands.
+
+For the actual decision, review the seven answers in `gh first-worker --help` with the developer. Pipe only those answers to `gh first-worker where`. Never include code or records. Use [the field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.9.0/README.md#where-should-a-report-run) with permission to contact GitHub.
+
+Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
 ## Try a waiting worker first
 
-If there is no saved job, offer this optional demo before asking for the developer's code. It needs v1.7.0. Keep an older install as it is and skip this step. Run the demo only after the developer agrees.
+If there is no saved job, offer this optional demo before asking for the developer's code. It needs v1.7.0 or later. Keep an older install as it is and skip this step. Run the demo only after the developer agrees.
 
 ```sh
 gh first-worker demo --wait
 ```
 
-The demo starts a worker in a private temporary folder, then saves one synthetic invoice from another process. Expect `"workerReadyBeforeRequest":true`, `"after":"succeeded"` and a total of 250. It uses its own queue and cannot check an existing request. If it fails, stop and ask before another run. Creating a worker to keep and launching it are two separate decisions for the operator, who starts it themselves. The [walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.7.0/README.md#start-the-worker-before-the-request) covers a generated worker that takes the oldest request in its queue and stops after one completed job or an idle minute.
+The demo starts a worker before saving one synthetic invoice in another process. Expect `"workerReadyBeforeRequest":true`, `"after":"succeeded"` and a total of 250. Its temporary queue cannot check a saved request. Ask before any retry. The operator decides separately whether to create and start a persistent worker. The [walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/c5898314fbe5a21f2b78366edaea517e7485e34d/README.md#start-the-worker-before-the-request) uses the oldest job in the queue and stops after one job or an idle minute.
 
 ## Review the function
 
@@ -104,21 +121,23 @@ The last line should be `{"hours":2.5}`, now saved in `first-job/requests.sqlite
 
 Use this only if the developer wants to test the calculation locally before choosing a host for a serverless app. A tiny calculation can stay in the request, and infrastructure that already works can stay in place.
 
-Confirm all of these first.
+Before staging, confirm all of these.
 
-- The extension is v1.6.0 or v1.7.0. If an older version is installed, show it and stop unless the developer asks to change it.
-- The synthetic `demo-1` succeeded in `first-job/` with the expected answer. The temporary `try-1` left no saved result to compare.
-- The function is still a repeatable calculation in one `.ts` or `.mts` file. The source, `sample.json` and `first-job/` are unchanged.
-- The sample is small and synthetic. Use a flat JSON object, a list of numbers or a list of matching records. The saved answer fits in 64 KiB.
-- `review` does not exist, even as a symlink. If it does, stop and leave it alone.
+- The operator identified the original worker and disk. `first-job/` and `first-job-v2/` can both hold `demo-1` with identical input and different answers. **Stop if the folder is uncertain.**
+- [Confirm](#check-an-existing-job) shows `succeeded` for the reviewed synthetic sample in that queue. The temporary `try-1` left no saved result.
+- The source, worker and original `sample.json` are unchanged. The function is a repeatable calculation in one `.ts` or `.mts` file. Input is a flat JSON object, a list of numbers or a list of matching records. The result fits in 64 KiB.
+- `review` does not exist, even as a symlink. If it does, leave it alone and stop.
 
-Have the developer review the source, `first-job/worker.mjs` and `sample.json`, then ask to create the private `review/` folder. `stage` runs `first-job/worker.mjs confirm` with local permissions. It copies the calculation without running it.
+For a named worker, check the `stage` usage line in `gh first-worker --help`. If `--name` is missing, stop. Never drop the name. Despite an outdated setup note in v1.8.0, `stage` accepts `--name`. Neither `init` nor `compare` does.
 
-```sh
-gh first-worker stage demo-1 measure review < sample.json
-```
+Review the source, selected `worker.mjs` and input together. Ask before creating a private `review/`. Staging runs that worker's `confirm` locally and copies the calculation without running it. Choose **one** command from the app root.
 
-Stop if staging fails. Otherwise read `review/package.json`, `review/comparison.json` and all three files under `review/jobs/`. Keep the folder out of Git. Show the developer what you found and ask before the next command, which runs the staged code with local permissions and no sandbox.
+| Confirmed folder | Minimum extension | Command for this example |
+| --- | --- | --- |
+| `first-job/` | v1.6.0 | `gh first-worker stage demo-1 measure review < sample.json` |
+| `first-job-v2/` | v1.8.0 | `gh first-worker stage demo-1 measure review --name v2 < sample.json` |
+
+Stop if staging fails or reports the wrong folder. Otherwise read `review/package.json`, `review/comparison.json` and all three files under `review/jobs/`. Keep it out of Git. The same `compare` command checks the staged copy against its digest without opening either queue. Show the developer what you found and ask before the next command, which runs the staged code with local permissions and no sandbox.
 
 ```sh
 gh first-worker compare review < sample.json
@@ -130,17 +149,24 @@ Expect exactly this output.
 {"mode":"local","matchesSavedResult":true,"job":"measure"}
 ```
 
-The extension works offline and never deploys the job. The code it runs still has local permissions.
+The comparison stays local. It never deploys the job.
 
 Stop here and report the result. A match shows that the staged code returns the saved answer for this sample on this machine. It does not test a hosted run or the app's access control. If the developer wants to continue, offer the [serverless preview guide](https://github.com/primitivesystemsdev/examples/blob/ac934b0f76a28ca259d6515a854e907b6d9fcb95/docs/first-worker.md#take-the-finished-calculation-to-a-serverless-app). A preview needs separate approval.
 
 ## Check an existing job
 
-For an app request use its authenticated read path. For the local CLI, use the original worker directory, disk, ID and exact input file. Ask for permission before reading a saved request. Run only `confirm` with that ID and file, without printing the input. If that worker has no `confirm`, stop and read its own guide. Never run `init` or `request` to recover a job.
+For an app request, use its authenticated read path. For a local request, ask the operator for the original trusted folder, disk, ID and exact input file. Stop if any are unknown. Another queue can return a different job. Never run `init`, `prepare-state` or `request` to recover a receipt.
 
-- `succeeded` means the result is saved. Ask before printing it with `result-checked`.
-- `pending` may mean a worker is still running. Pickup needs approval for this specific job and proof that no other worker is active.
-- `conflict` means the input or job definition differs. Stop, even though the exit code is 0.
+Review the selected worker and ask before reading. From the original app root in a new terminal, use **only the matching command**. Substitute the saved ID and input file for `demo-1` and `sample.json`. Keep the input private.
+
+- `first-job/` → `node first-job/worker.mjs confirm demo-1 < sample.json`
+- `first-job-v2/` → `node first-job-v2/worker.mjs confirm demo-1 < sample.json`
+
+Read the status before any next step. If the worker lacks `confirm`, stop and consult its guide.
+
+- `succeeded` means the result is saved. Ask before displaying it. Replace only `confirm` with `result-checked` in the same command.
+- `pending` may mean a worker is running. Pickup needs approval for this job and proof that no other worker is active.
+- Stop on errors, unknown receipts or `conflict`. A conflict exits with code 0. Never try a different ID or queue.
 
 ## Stop and ask
 
