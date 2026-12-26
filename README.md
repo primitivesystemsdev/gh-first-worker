@@ -33,10 +33,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Run a longer report on a closed month](#check-orders-in-postgresql) with v1.11.0 or later.
 - [Check a development project](#check-a-45-second-report) and [recover a trial ID](#recover-a-trial-id-after-a-lost-reply) with v1.12.0 or later.
 
-For a new install, use [v1.12.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.1).
+For a new install, use [v1.12.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.2).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.12.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.12.2
 gh first-worker --help
 ```
 
@@ -84,6 +84,8 @@ node --test postgres-worker/server/route.test.mjs
 To try the report, open `postgres-worker/server/README.md` and follow **From the ZIP** through **Set up the local database**. Skip the download and extraction. Use `pg` and a new disposable local PostgreSQL 17 database. Stop after loading the sample orders.
 
 From `postgres-worker/server/`, run `node demo.mjs submit` once, then `node demo.mjs confirm` in a fresh process. Only start a worker if the reply says `pending`. If it says `succeeded`, read the result with `node demo.mjs status`. For any other reply or error, stop and check the request and database.
+
+**Adapting this to your own orders?** Check that each charge comes back as a number. With PostgreSQL `bigint[]`, the driver can return strings. Earlier workers could join two payments as text and report a false overpayment. The v1.12.2 template stops on those rows. An extension upgrade leaves existing copies untouched. Compare your code with [the current report](vendor/first-worker/examples/postgres-worker/report.mts) and verify any affected totals against the original orders.
 
 Use one worker mode per queue. For live orders, run `node demo.mjs work`. Its single query sees the whole month at one point in time. Keep that calculation well under five minutes.
 
@@ -203,7 +205,7 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.12.1 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.1), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.12.2 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.2), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -211,20 +213,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.12.1 covers placement, choosing a PostgreSQL worker, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.12.2 covers placement, choosing a PostgreSQL worker, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.12.1
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.12.2
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.12.1 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.12.2 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.12.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.12.2` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 

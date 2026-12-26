@@ -394,6 +394,24 @@ test("generated PostgreSQL reports agree across a page boundary for fixed orders
   assert.equal(closed.underpaidCents, 25);
 });
 
+test("generated PostgreSQL reports balance split payments and reject bigint[] strings", async (t) => {
+  const cwd = temp(t);
+  succeeded(run(cwd, ["postgres"]));
+  const report = join(cwd, "postgres-worker/server/report.mts");
+  const { buildReport, buildClosedMonth } = await import(pathToFileURL(report).href);
+  const input = { month: "2026-11" };
+  const key = { owner: "demo-alice", id: "november", signal: new AbortController().signal };
+  const order = { order_id: "split", total_cents: 6000, refunded_cents: 0 };
+  const pool = charge_cents => ({ query: async () => ({ rows: [{ ...order, charge_cents }] }) });
+  for (const build of [buildReport, buildClosedMonth]) {
+    assert.deepEqual(await build(pool([3000, 3000]), input, key), {
+      ...input, ordersChecked: 1, overpaidCents: 0, underpaidCents: 0, exceptions: [],
+    });
+    // The default pg parser returns strings for bigint[].
+    await assert.rejects(build(pool(["3000", "3000"]), input, key), /whole, non-negative cents/);
+  }
+});
+
 test("a fresh process picks up a saved invoice", (t) => {
   const cwd = temp(t);
   succeeded(run(cwd, ["invoice"]));

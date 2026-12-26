@@ -134,6 +134,8 @@ Call it again from a supervisor or scheduled job. Back off on `idle` and databas
 ## Before using real orders
 
 - Use one report definition per queue. Finish or isolate old jobs before changing its meaning. Use a unique ID within each owner and retain the request while clients may retry.
+- Return a text `order_id` for every order. Use a nonempty ID so the report can identify a discrepancy. Return `total_cents` and `refunded_cents` as nonnegative JavaScript safe integers. Each entry in the `charge_cents` array must be a positive safe integer. Use `[]` for no payments.
+- Check the values your driver returns before adapting the query. For a 100-cent order, `[20, 80]` balances. Both workers reject `["20", "80"]` and sums outside the safe integer range. If an older worker read amounts as strings, verify its saved totals against the original orders before relying on them.
 - Use a restricted database role. Use the default `pg` type parsers. The example needs schema usage, `SELECT`, `INSERT` and `UPDATE` on `primitive_reports.jobs` and read access to the source rows. Keep the tables private. The app enforces ownership. Direct database access can read other accounts.
 - Each claim is a short statement in autocommit mode. It skips locked jobs and grants a five-minute lease. Only the current, unexpired claim can save a result. A stopped worker leaves work eligible after expiry. Keep polling for recovery. Three unsuccessful attempts exhaust the job. A later pass marks a final expired claim failed.
 - Keep the default calculation well within five minutes. Only the closed-month worker renews. Retries can overlap and there is no retry delay. Use a different design for emails, payments and other effects.
