@@ -15,6 +15,7 @@ const usage = `Usage:
   gh first-worker csv
   gh first-worker postgres [--tanstack | --nextjs]
   gh first-worker init ./src/report.ts#buildReport [--name LABEL] [--separate-state]
+  gh first-worker --init --from ./src/report.mts#buildReport --name LABEL [--separate-state]
   gh first-worker check [./src/job.ts#report]
   gh first-worker check-text ID INPUT.json OUTPUT.csv [--name LABEL]
   gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]
@@ -86,6 +87,8 @@ Review the files, then follow the printed steps to start work yourself.
 Use the same --name for init and stage. Choose 1-32 lowercase letters,
 digits or hyphens, starting with a letter or digit. Put --separate-state last.
 Without --name, init creates first-job/ (first-job/state/ with --separate-state).
+The --init --from form printed by a worker requires --name and an unused label.
+It creates a separate worker. Keep the original directory for saved requests.
 Use stage and compare for --stage-job and --compare-job.
 
 Lost a CSV reply? Use the original first-export/ directory, ID, month and
@@ -646,6 +649,11 @@ function main(args) {
   if (!args.length || (args.length === 1 && args[0] === "--help")) {
     console.log(help);
     return;
+  }
+  // Accept the generated worker's revision command only with an explicit name.
+  // The normal init parser checks the entry, label and optional final state flag.
+  if (args[0] === "--init" && args[1] === "--from" && args[3] === "--name") {
+    args = ["init", ...args.slice(2)];
   }
   const childArgs = vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args.length === 2 && args[1] && !args[1].startsWith("-");

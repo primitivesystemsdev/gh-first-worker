@@ -45,13 +45,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.19.0 (`13c222c7`) | Check an existing CSV or text file against the finished request with `check-text` |
 | v1.20.0 (`53a0a09e`) | Also stage a flat record field such as a date range alongside a list of orders |
 | v1.21.0 | Also try a function with `--input-file` without shell redirection |
+| v1.22.0 | Also accept `--init --from` with an explicit unused `--name` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.21.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.22.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.21.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.21.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.22.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.22.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.21.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.22.0
 ```
 
 ## Where can the report run?
@@ -139,6 +140,8 @@ Compare `result` with the expected answer. Report what the trial showed and what
 ## Keep a worker if asked
 
 Offer this after a matching trial. It needs one machine where the app and worker share a private persistent disk. A serverless function's temporary filesystem can lose the queue. The trial ran an `.mts` copy, so a CommonJS package needs an `.mts` entry before setup. Stop before setup if `first-job/` or `sample.json` exists, including a symlink. With approval to create `first-job/`, run `gh first-worker init './src/report.ts#buildReport'` from the same directory. Setup runs no project code.
+
+If a trial worked but `check-module` failed, check the nearest `package.json`. For any prior request, keep the original worker and check that request first. Only for a separate calculation with approval, use a reviewed `.mts` copy and an unused label. On v1.22.0+, `gh first-worker --init --from './src/report.mts#buildReport' --name v2` creates `first-job-v2/`. On v1.16.0+ the equivalent is `gh first-worker init './src/report.mts#buildReport' --name v2`. Keep `--separate-state` last if requested. A new worker has no earlier receipts.
 
 Review `first-job/` together and ignore the hosted sample in the printed steps. Then ask before the next block, which creates `sample.json`, imports the module and saves one request. `check-module` runs top-level code with the shell's environment, so use a shell without secrets.
 
