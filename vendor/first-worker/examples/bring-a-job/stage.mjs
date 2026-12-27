@@ -41,7 +41,14 @@ function field(value, access) {
   if (!value.length || value.length > 1000) throw new Error();
   let items = number;
   let predicate = "inRange";
-  if (!value.every(within)) {
+  if (typeof value[0] === "string" || typeof value[0] === "boolean") {
+    const [schema, test] = scalar(value[0], "item");
+    for (const item of value.slice(1)) {
+      if (scalar(item, "item")[0].type !== schema.type) throw new Error();
+    }
+    items = schema;
+    predicate = `item => ${test}`;
+  } else if (!value.every(within)) {
     // Check each record, including its scalar limits. Field order can differ.
     const first = shape(value[0], "item", scalar);
     items = first.schema;
@@ -112,7 +119,7 @@ try {
 
   step = "Use at most 256 KiB of synthetic JSON. Check the original bytes with --check-input.";
   const { bytes: input, value } = await readSample();
-  step = "Use a JSON object or a list of numbers or flat records.";
+  step = "Use a JSON object or a list of numbers, short strings, booleans or flat records.";
   const inputEnvelope = Array.isArray(value) ? "items" : undefined;
   const sample = toStagedInput(value, inputEnvelope);
   // The SDK sends compact JSON, and its input wrapper counts toward the hosted limit.
@@ -139,7 +146,7 @@ try {
   // The staged package is ESM, so .mts source keeps its meaning as calculation.ts.
   if (!/\.m?ts$/.test(file) || sha256 !== binding.sha256 || hash("sha256", code) !== sha256) throw new Error();
 
-  step = "Use an object of numbers, short strings or booleans, or an array. Arrays need 1–1,000 numbers or flat records with matching keys and types.";
+  step = "Use an object of numbers, short strings or booleans, or an array. Arrays need 1–1,000 values of one type (numbers, short strings or booleans) or flat records with matching keys and types.";
   const { entry, manifest } = adapt(name, fn, sample, timeoutSeconds, inputEnvelope);
   const settings = JSON.stringify(manifest, null, 2) + "\n";
   step = "Reduce the number or length of field names to keep the manifest within 64 KiB.";

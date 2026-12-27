@@ -37,14 +37,15 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.12.2 (`b5b98da4`) | The PostgreSQL example checks amounts before saving a report |
 | v1.13.0 (`c12b080f`) | Also `csv` to create a local SQLite export worker |
 | v1.14.0 | Also `postgres --tanstack` and `postgres --nextjs` |
-| v1.15.0 | Also `trial-settings` to check a local match and saved estimate |
+| v1.15.0 (`4dd877d2`) | Also `trial-settings` to check a local match and saved estimate |
+| v1.16.0 | Also stage lists of short strings or booleans |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.15.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.16.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.15.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.15.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.16.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.16.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.15.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.16.0
 ```
 
 ## Where can the report run?
@@ -155,10 +156,10 @@ Before staging, confirm all of these.
 
 - The operator identified the original worker and disk. `first-job/` and `first-job-v2/` can both hold `demo-1` with identical input and different answers. **Stop if the folder is uncertain.**
 - [Confirm](#check-an-existing-job) shows `succeeded` for the reviewed synthetic sample in that queue. The temporary `try-1` left no saved result.
-- The source, worker and original `sample.json` are unchanged. The function is a repeatable calculation in one `.ts` or `.mts` file. Input is a flat JSON object, a list of numbers or a list of matching records. The result fits in 64 KiB.
+- The source, worker and original `sample.json` are unchanged. The function is a repeatable calculation in one `.ts` or `.mts` file. Use a JSON object or a list of numbers or matching flat records. For lists of strings or booleans, require v1.16.0 or later and keep the original bytes. Each list needs 1–1,000 values of one type. Strings must be 1–100 UTF-16 code units. The result fits in 64 KiB.
 - `review` does not exist, even as a symlink. If it does, leave it alone and stop.
 
-For a named worker, check the `stage` usage line in `gh first-worker --help`. If `--name` is missing, stop. Never drop the name. Despite an outdated setup note in v1.8.0, `stage` accepts `--name`. Neither `init` nor `compare` does.
+For a named worker, check the `stage` usage line in `gh first-worker --help`. If `--name` is missing, stop. Never drop the name. Despite an outdated setup note in v1.8.0, `stage` accepts `--name`. Starting in v1.16.0, `init` also accepts `--name LABEL` for a new worker. Never initialize to recover an existing request. Omit `--name` for `compare`.
 
 Review the source, selected `worker.mjs` and input together. Ask before creating a private `review/`. Staging runs that worker's `confirm` locally and copies the calculation without running it. Choose **one** command from the app root.
 

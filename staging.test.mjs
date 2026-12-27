@@ -114,6 +114,29 @@ test("stage, compare and check a completed invoice", t => {
   }
 });
 
+test("compare the saved warehouse pick list using the original JSON bytes", t => {
+  const cwd = temporary(t);
+  copyFileSync(join(root, "examples/pick-route.mts"), join(cwd, "pick-route.mts"));
+  const input = '["C05","A12","C04","D08","A12"]\n';
+  run(extension, ["init", "./pick-route.mts#pickRoute"], { cwd });
+  const worker = action => run("first-job/worker.mjs", [action, "pick-1"], { cwd, input });
+  worker("request");
+  worker("work-checked");
+  assert.deepEqual(JSON.parse(worker("result-checked").stdout), { lines: 5, asListed: 12, byAisle: 8 });
+
+  const database = join(cwd, "first-job/requests.sqlite");
+  const before = readFileSync(database);
+  const stage = ["stage", "pick-1", "picking", folder];
+  run(extension, stage, { cwd, input: input.trimEnd(), status: 1 });
+  assert(!existsSync(join(cwd, folder)));
+  run(extension, stage, { cwd, input });
+  const { inputSchema } = JSON.parse(readFileSync(join(cwd, folder, "jobs/picking.json")));
+  assert.deepEqual(inputSchema.properties.items.items, { type: "string", minLength: 1, maxLength: 100 });
+  const compared = run(extension, ["compare", folder], { cwd, input });
+  assert.deepEqual(JSON.parse(compared.stdout), { ...matched, job: "picking" });
+  assert.deepEqual(readFileSync(database), before);
+});
+
 test("use the staged timeout for comparison and preview checks", t => {
   const { app, stage, compare, check } = completedInvoice(t);
   const limit = [time, "900"];

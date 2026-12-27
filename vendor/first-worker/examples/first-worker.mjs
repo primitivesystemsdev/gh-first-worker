@@ -107,7 +107,8 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           Use --name v2 for first-job-v2. Omitting --name selects first-job.
           Stage one self-contained .ts or .mts calculation and a trial schema
           in a new private directory. In a CommonJS app, use .mts.
-          Use a plain JSON object or a list of numbers or matching records.
+          Use a plain JSON object or a list. Lists take 1–1,000 values of one
+          type (numbers, short strings or booleans) or matching flat records.
           Pass the original bytes to both local commands. A staged list
           travels in the items field.
           The saved answer must fit in 64 KiB of UTF-8 JSON.
