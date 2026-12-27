@@ -6,7 +6,7 @@ d2feb1c69bcb70730022515ef307cef65094e1d14f077c54808d3478411e0040  vendor/first-w
 bfbd1ebd1010cefee7f78a3112a3b3bf8f16775ff51c75d1c7edfee886b095d6  vendor/first-worker/examples/bring-a-job/forecast.ts
 37c9ca50faffedcba93f104cd9562d993839b7e9236528ebd88bbc8b343d7532  vendor/first-worker/examples/bring-a-job/replay.mjs
 c76c242ef960742a3cb2eeaa7261a421df62a32e3138c635c9b22ff342336e8e  vendor/first-worker/examples/bring-a-job/sample.mjs
-4e76513b375ab7b30a720b08e1442d79f5b63405f2da070b5a7dfe92df40b0a3  vendor/first-worker/examples/bring-a-job/stage.mjs
+a0072cb353dc6e375eda3d93eb47a5e6465b568999ec2cb0200b02f87a62621a  vendor/first-worker/examples/bring-a-job/stage.mjs
 c023ce765318d9c9c2699186b90c00f7050c1778442f8fca429079f33e33426d  vendor/first-worker/examples/check-job-input.mjs
 2237bb1e90238557060f7a5b66322f9ffc01d83e850c06bb48577d8d0266ce24  vendor/first-worker/examples/first-export/README.md
 f1e5ca392ca3769f6926d2e1e2376d27a0ed7e41c364afa7dd6521116e18f285  vendor/first-worker/examples/first-export/check-result-sdk.mjs
@@ -18,7 +18,7 @@ d7e19b6a8f304ed992b8e748f5b63d2e8620c7f010b39e778815663586acfbae  vendor/first-w
 0db426f13de48e52eeb1c756ecebefc0f0ec210ae48f1a32bd222fb3ab0bbd3b  vendor/first-worker/examples/first-export/worker.mjs
 c90ea7a79d0db602ce3e0677352e5ea4f7188146c9a0eb24518b2684823aeae0  vendor/first-worker/examples/first-export/worker.test.mjs
 9fad5da7c7ec2ee85d12ce587e5cfc040379cf4a0ada52627e6334ffe0ed41e3  vendor/first-worker/examples/first-job.md
-6bd7b5001712ecef7ec22a719501adfd3ff94efbb5367cd28205101be399df0c  vendor/first-worker/examples/first-worker.mjs
+4bb8ff4208e1fa754795b3aac40e31f030568f9c18d4879b254875249b409eee  vendor/first-worker/examples/first-worker.mjs
 495724dc3ff77998f8af61ef51c1792c7357f69ad6eb70401921a9eab4886ee5  vendor/first-worker/examples/function-client.d.mts
 6b62daa6d98a6d484aaa4df72886f888e8a6ccbf3e158e2664fa2a3347796912  vendor/first-worker/examples/function-client.mjs
 2ae0cbfebcf63d6ca3b21154d41228d960d5fe6e31775b7426470646e64ce624  vendor/first-worker/examples/function-route.d.mts

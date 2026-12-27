@@ -13,7 +13,7 @@ const usage = `Usage:
   gh first-worker forecast
   gh first-worker csv
   gh first-worker postgres [--tanstack | --nextjs]
-  gh first-worker init ./src/report.ts#buildReport [--separate-state]
+  gh first-worker init ./src/report.ts#buildReport [--name LABEL] [--separate-state]
   gh first-worker check [./src/job.ts#report]
   gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]
   gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
@@ -69,13 +69,16 @@ Each setup command creates one new directory in the current directory.
             For fixed orders, payments and refunds in a separate queue,
             run node demo.mjs work-closed-month from server/.
   init      first-job/        for your own .ts, .mts or .mjs function
-            --separate-state keeps the queue in first-job/state/
+            --name v2 creates first-job-v2/ for a separate calculation
+            --separate-state keeps the queue in state/ under that worker
 
 Setup is offline and only creates files. It does not start work, import your
 code or save a request. It fails if the directory already exists.
 Review the files, then follow the printed steps to start work yourself.
-Only stage accepts --name here. init creates first-job/ and cannot create a
-named worker. Use stage and compare for --stage-job and --compare-job.
+Use the same --name for init and stage. Choose 1-32 lowercase letters,
+digits or hyphens, starting with a letter or digit. Put --separate-state last.
+Without --name, init creates first-job/ (first-job/state/ with --separate-state).
+Use stage and compare for --stage-job and --compare-job.
 
 Lost a CSV reply? Use the original first-export/ directory, ID, month and
 filename. For the November sample, run
@@ -117,8 +120,9 @@ Use trusted offline code and the original synthetic sample.json, byte for byte.
            your permissions and checks the input, revision and saved answer.
            It reads the staged files, never the queue. Omit --name.
 The calculation must be one self-contained .ts or .mts file. Use .mts in a
-CommonJS app. The sample must be a plain JSON object or a list of numbers or
-matching records. The saved answer can be up to 64 KiB.
+CommonJS app. Use a plain JSON object or a list of 1–1,000 numbers, short
+strings, booleans or matching flat records. Keep one type per list and pass
+the original bytes to both commands. The saved answer can be up to 64 KiB.
 
 check-preview is for an optional, entirely separate Primitive preview. It reads
 the validate and deploy --dry-run output you already saved and checks it against
@@ -161,6 +165,7 @@ const jobCommands = new Map([
   ["trial-settings", { flag: "--trial-settings", count: 3 }],
 ]);
 
+const workerLabel = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const validLimit = text => /^(?:0|[1-9]\d{0,15})$/.test(text) && Number.isSafeInteger(Number(text));
 
 // Check syntax only. The vendored command validates IDs, names, paths and files.
@@ -175,7 +180,7 @@ function jobArgs({ flag, count }, values) {
     return valid ? [flag, ...values] : undefined;
   }
   if (flag === "--stage-job" && options[0] === "--name") {
-    if (options.length < 2 || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(options[1])) return;
+    if (options.length < 2 || !workerLabel.test(options[1])) return;
     options.splice(0, 2);
   }
   if (options[0] === "--timeout-seconds") {
@@ -233,9 +238,10 @@ function vendorArgs(args) {
     return valid ? ["--size", ...args.slice(1)] : undefined;
   }
   if (command !== "init" || !/^\.\/[^#]+\.(ts|mts|mjs)#[A-Za-z_$][\w$]*$/.test(args[1])) return;
-  if (args.length === 2) return ["--init", "--from", args[1]];
-  if (args.length === 3 && args[2] === "--separate-state") {
-    return ["--init", "--from", args[1], "--separate-state"];
+  const options = args.slice(2);
+  if (options.at(-1) === "--separate-state") options.pop();
+  if (!options.length || (options.length === 2 && options[0] === "--name" && workerLabel.test(options[1]))) {
+    return ["--init", "--from", ...args.slice(1)];
   }
 }
 

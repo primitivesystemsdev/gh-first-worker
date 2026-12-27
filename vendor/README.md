@@ -1,18 +1,18 @@
 # Where the worker comes from
 
-The 53 files in [first-worker](first-worker/) include the setup code, SQLite CSV and invoice workers, PostgreSQL example with Next.js and TanStack Start templates, checks, timing replay, job staging and comparison tools, and license from the `@primitivesystemsdev/first-worker` 0.42.1 archive. Keeping them here lets you use the extension without a package manager. Each file matches its entry in the archive byte for byte.
+The 53 files in [first-worker](first-worker/) include the setup code, SQLite CSV and invoice workers, PostgreSQL example with Next.js and TanStack Start templates, checks, timing replay, job staging and comparison tools, and license from the `@primitivesystemsdev/first-worker` 0.43.0 archive. Keeping them here lets you use the extension without a package manager. Each file matches its entry in the archive byte for byte.
 
 Use [gh-first-worker](../gh-first-worker) to check where a report can run, try a waiting worker, replay timings, check a function, create a project or compare a finished calculation with a local copy of a Primitive job. This subset omits the standalone CLI’s other modes, including its hosted demo. Some printed guides mention additional commands available through the full package.
 
 ## Check against the package
 
-Use the reviewed archive or, after publication, [download it](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.42.1.tgz) as `first-worker-0.42.1.tgz` into a new temporary directory. The SHA-256 is `7f1ffe5e90269c527c13cc3e5cf860b7472395dd0616cb0c15f6289a980de90f`. Compare it with a trusted copy before unpacking. From this repository's root, set `archive` to the absolute path to that file, then run the following commands in Bash.
+Use the reviewed archive or, after publication, [download it](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.43.0.tgz) as `first-worker-0.43.0.tgz` into a new temporary directory. The SHA-256 is `612b4e1fd6146999fac6514defcc54027eaa55e976ce744eef1312abcea4c181`. Compare it with a trusted copy before unpacking. From this repository's root, set `archive` to the absolute path to that file, then run the following commands in Bash.
 
 ```bash
 (
 set -eo pipefail
 test -n "$archive"
-printf '%s  %s\n' 7f1ffe5e90269c527c13cc3e5cf860b7472395dd0616cb0c15f6289a980de90f "$archive" | shasum -a 256 -c -
+printf '%s  %s\n' 612b4e1fd6146999fac6514defcc54027eaa55e976ce744eef1312abcea4c181 "$archive" | shasum -a 256 -c -
 shasum -a 256 -c vendor/SHA256SUMS
 while read -r digest file; do
   tar -xOf "$archive" "package/${file#vendor/first-worker/}" | cmp - "$file"
