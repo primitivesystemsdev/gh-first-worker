@@ -133,6 +133,18 @@ It writes a new private `.csv` or `.txt` file in this directory. Choose a new
 filename without a path. It needs a filesystem that supports hard links.
 An existing file stays untouched.
 
+If the terminal closed during the save, return to the same app directory.
+Workers generated with 0.47.0 or later can check the file against the
+original ID and input before you open it.
+
+```sh
+node first-job/save-text.mjs --check demo-1 sample.json slow.csv
+```
+
+`"status":"verified"` means every byte matches, including line endings.
+The check never creates or replaces a file. If it fails, keep the file and
+check the original directory, ID and input. Don't submit the job again.
+
 The output is the original UTF-8 text, with no added newline. The command
 prints the file’s byte count and SHA-256. The job receipt covers the JSON,
 so those numbers differ. Keep the file out of Git and inspect untrusted

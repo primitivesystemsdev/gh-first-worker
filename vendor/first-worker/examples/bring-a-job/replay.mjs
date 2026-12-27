@@ -19,6 +19,10 @@ if (isMainThread) {
     assert(/^[1-9][0-9]{1,3}$/.test(seconds) && timeoutSeconds >= 30 && timeoutSeconds <= 3600);
     const { bytes, value: original } = await readSample();
     const proof = JSON.parse(readFileSync(join(stage, "comparison.json"), "utf8"));
+    assert(typeof proof.inputSha256 === "string" && /^[0-9a-f]{64}$/.test(proof.inputSha256));
+    step = "Sample mismatch. No job ran. " +
+      "Compare the file's SHA-256 with inputSha256 in comparison.json. Whitespace counts. " +
+      "Find the original file before replaying.";
     assert.equal(hash("sha256", bytes), proof.inputSha256);
     step = "Restore the three staged files and comparison.json or start a fresh comparison.";
     const value = toStagedInput(original, proof.inputEnvelope);

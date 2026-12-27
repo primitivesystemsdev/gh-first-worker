@@ -105,6 +105,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
       "node first-job-v2/worker.mjs confirm demo-1 < sample.json",
       "node first-job-v2/save-text.mjs demo-1 sample.json report.csv",
+      "gh first-worker check-text ID INPUT.json OUTPUT.csv [--name LABEL]",
+      "gh first-worker check-text demo-1 sample.json report.csv --name v2",
       "Do not submit again or guess the folder", "never the queue. Omit --name.", "hostedTrialIssue",
     ]) assert.ok(output.includes(text), text);
     assert.doesNotMatch(output, /extension omits/);
@@ -112,6 +114,10 @@ test("help and bad syntax start no child and write nothing", (t) => {
   }
   for (const args of [
     [""], ["-h"], ["--help", "invoice"], ["--init"], ["--json"], ["--run-free-sample"],
+    ["check-text"], ["check-text", "demo-1", "in.json"], ["check-text", "-id", "in.json", "a.csv"],
+    ["check-text", "a", "../in.json", "a.csv"], ["check-text", "a", "in.json", "../a.csv"],
+    ["check-text", "a", "in.json", "a.csv", "--name"], ["check-text", "a", "in.json", "a.csv", "--name", "../v2"],
+    ["check-text", "a", "in.json", "a.csv", "--save"], ["check-text", "a", "in.json", "a.json"],
     ["inspect-trial"], ["inspect-trial", ""], ["inspect-trial", "--help"],
     ["inspect-trial", "records", "--use-credit"], ["inspect-trial", "records", "submit"],
     ["--where"], ["where", ""], ["where", "--demo=true"], ["where", "--demo", "--demo"],
@@ -737,6 +743,15 @@ test("save a finished string from the original worker, even when both queues sha
 
   // The default worker has a result. The selected one is still pending.
   const output = join(app, "report.csv");
+  const check = (file = "report.csv", flags = ["--name", "v2"]) => {
+    const before = snapshot(app);
+    const result = run(app, ["check-text", "demo-1", "sample.json", file, ...flags]);
+    assert.deepEqual(snapshot(app), before);
+    assert.doesNotMatch(result.stderr, /café|private-detail|\n\s+at /);
+    if (result.status !== 0) assert.equal(result.stdout, "");
+    return result;
+  };
+  assert.equal(check().status, 1); // Pending, no file.
   assert.equal(save(named, "report.csv").status, 1);
   assert.equal(existsSync(output), false);
   worker(named, "work-checked"); // Discard the reply.
@@ -754,6 +769,23 @@ test("save a finished string from the original worker, even when both queues sha
   assert.equal(readFileSync(output, "utf8"), csv);
   succeeded(save(original, "answer.txt"));
   assert.equal(readFileSync(join(app, "answer.txt"), "utf8"), "original");
+
+  // Recover the file receipt without calling either app function or saving again.
+  writeFileSync(join(app, "src/report.ts"), 'throw Error("private-detail");');
+  assert.deepEqual(JSON.parse(succeeded(check())), { ...receipt, status: "verified" });
+  assert.equal(JSON.parse(succeeded(check("answer.txt", []))).status, "verified");
+  assert.equal(check("report.csv", []).status, 1); // Same ID and input, wrong worker.
+  assert.equal(check("absent.csv").status, 1);
+  symlinkSync("report.csv", join(app, "link.csv"));
+  assert.equal(check("link.csv").status, 1);
+  writeFileSync(output, csv.replace("\r\n", "\n"));
+  assert.equal(check().status, 1);
+  writeFileSync(output, csv);
+  writeFileSync(join(app, "sample.json"), input.trim());
+  assert.equal(check().status, 1);
+  writeFileSync(join(app, "sample.json"), input);
+  writeFileSync(join(app, named, "worker.mjs"), 'console.log("private-detail");');
+  assert.match(check().stderr, /worker differs/);
 });
 
 test("check links a job without running its top-level throw", (t) => {

@@ -40,14 +40,15 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.15.0 (`4dd877d2`) | Also `trial-settings` to check a local match and saved estimate |
 | v1.16.0 (`5701a76f`) | Also stage lists of short strings or booleans |
 | v1.17.0 (`a7135b4f`) | Also keep a dashboard at `/reports` and use `/api/reports` for the worker |
-| v1.18.0 | Save a finished string from the original worker with `save-text.mjs` |
+| v1.18.0 (`4444d6a5`) | Save a finished string from the original worker with `save-text.mjs` |
+| v1.19.0 | Check an existing CSV or text file against the finished request with `check-text` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.18.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.19.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.18.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.18.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.19.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.19.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.18.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.19.0
 ```
 
 ## Where can the report run?
@@ -222,6 +223,8 @@ Read the status before any next step. If the worker lacks `confirm`, stop and co
 - Stop on errors, unknown receipts or `conflict`. A conflict exits with code 0. Never try a different ID or queue.
 
 For a successful local function that returned a string, ask before writing a copy. Confirm the exact input file and an unused `.csv` or `.txt` name in the app root. Review `save-text.mjs` in the **same** worker. For the `first-job-v2/` example only, run `node first-job-v2/save-text.mjs demo-1 sample.json report.csv`. Never switch folders, redirect `result-checked` or run setup to obtain the helper. If it's missing or saving fails, stop. On `saved`, report the file's byte count and SHA-256 without displaying the contents. Keep it out of Git.
+
+If a save lost its reply or the file already exists, leave it in place. With v1.19.0 use `gh first-worker check-text demo-1 sample.json report.csv --name v2` for that named worker. Omit `--name v2` for `first-job/`. Use the original ID, input and filename in the same trusted app directory. Only `verified` confirms a byte match. If the worker differs from the bundled copy or the check fails, keep all files and stop. Never submit a replacement request.
 
 ## Stop and ask
 
