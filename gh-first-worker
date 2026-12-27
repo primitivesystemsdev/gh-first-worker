@@ -8,8 +8,8 @@
 const usage = `Usage:
   gh first-worker where [--demo]
   gh first-worker demo [--wait]
-  gh first-worker try './src/report.ts#buildReport' < sample.json
-  gh first-worker try './src/report.ts#buildReport' --input-file sample.json
+  gh first-worker try './src/report.ts#buildReport' [--timeout-ms N] < sample.json
+  gh first-worker try './src/report.ts#buildReport' [--timeout-ms N] --input-file sample.json
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker csv
@@ -53,9 +53,13 @@ the whole file, including top-level code, dynamic import() and require().
           no symbolic links and no static imports except import type
 Use --input-file to read a regular file under the current directory without
 shell redirection. No symbolic links. This ignores stdin, even on failure.
-Source and sample can each be up to 256 KiB. The trial allows 30 seconds for
-reading the sample and running the worker. It copies both files to a new
-private folder, runs the calculation once as job try-1 and removes the folder.
+Source and sample can each be up to 256 KiB. By default the trial shares
+30 seconds across input, setup, calculation and checks. For a 90-second
+calculation, use --timeout-ms 120000 before --input-file or redirection.
+This gives the worker process its own limit of 1 to 3600000 whole ms,
+including startup. The other steps still share 30 seconds.
+The trial copies both files to a new private folder, runs the calculation
+once as job try-1 and removes the folder. For a saved result, use init.
 It leaves any existing queue alone. An interruption can leave a
 gh-first-worker-trial-* folder in the system temporary directory.
 
@@ -237,6 +241,26 @@ function inputPath(file) {
   return file && !file.startsWith("-") && !file.startsWith("/") && !file.split("/").includes("..");
 }
 
+// Keep trial options in the wrapper. The child sees only the temporary copy.
+function trialArgs([, spec, ...options]) {
+  const match = /^\.\/(?:[\w-](?:[\w. -]*[\w-])?\/)*[\w-][\w. -]*\.m?ts#([A-Za-z_$][\w$]*)$/.exec(spec);
+  if (!match || /\/node_modules\/|\.d\.m?ts#/.test(spec)) return;
+  let timeoutMs;
+  if (options[0] === "--timeout-ms") {
+    const ms = options[1];
+    if (!/^[1-9]\d{0,6}$/.test(ms) || Number(ms) > 3_600_000) return;
+    timeoutMs = Number(ms);
+    options.splice(0, 2);
+  }
+  if (options.length && (options.length !== 2 || options[0] !== "--input-file" || !inputPath(options[1]))) return;
+  return {
+    file: spec.split("#")[0],
+    checkArgs: ["--check-entry", `./calculation.mts#${match[1]}`],
+    inputFile: options[1],
+    timeoutMs,
+  };
+}
+
 // Return the only argument lists the vendored CLI can receive, or undefined.
 function vendorArgs(args) {
   const command = args[0];
@@ -254,13 +278,6 @@ function vendorArgs(args) {
   if (args.length === 1 && command === "check") return ["--check-entry"];
   if (args.length === 2 && command === "check" && /^\.\/[^#]+\.(ts|mts)#[A-Za-z_$][\w$]*$/.test(args[1])) {
     return ["--check-entry", args[1]];
-  }
-  if (command === "try") {
-    // Accept ordinary path components only. The child sees the fixed name of the temporary copy.
-    if (args.length !== 2 && !(args.length === 4 && args[2] === "--input-file" && inputPath(args[3]))) return;
-    const match = /^\.\/(?:[\w-](?:[\w. -]*[\w-])?\/)*[\w-][\w. -]*\.m?ts#([A-Za-z_$][\w$]*)$/.exec(args[1]);
-    if (!match || /\/node_modules\/|\.d\.m?ts#/.test(args[1])) return;
-    return ["--check-entry", `./calculation.mts#${match[1]}`];
   }
   if (command === "where") {
     if (args.length === 1) return ["--where"];
@@ -366,7 +383,7 @@ function checkText(vendor, [, id, input, file, , label]) {
 }
 
 // Run the caller's trusted calculation once, from a temporary copy. This is not a sandbox.
-function tryCalculation(entry, checkArgs, file, inputFile) {
+function tryCalculation(entry, { checkArgs, file, inputFile, timeoutMs }) {
   const { writeFileSync } = process.getBuiltinModule("node:fs");
   const { dirname, join } = process.getBuiltinModule("node:path");
   if (!inputFile && process.getBuiltinModule("node:tty").isatty(0)) {
@@ -381,9 +398,10 @@ function tryCalculation(entry, checkArgs, file, inputFile) {
       "with no symbolic links in its path. Nothing was run.", 1);
   }
   const spec = checkArgs[1];
-  prove({
+  return prove({
     name: "trial",
     id: "try-1",
+    timeoutMs,
     project: ".",
     prepare(run, root) {
       writeFileSync(join(root, spec.split("#")[0]), source, { flag: "wx", mode: 0o600 });
@@ -479,10 +497,37 @@ async function serveOne(cwd, submit) {
   if (problem) throw new Error(problem);
 }
 
+// Only supervise the trial's direct child. A timeout passed through to work-checked
+// would create a detached grandchild. Wait for close before removing the queue.
+function trialPickup(cwd, sample, limit) {
+  const { spawn } = process.getBuiltinModule("node:child_process");
+  return new Promise(resolve => {
+    const started = performance.now();
+    const child = spawn(process.execPath, ["first-job/worker.mjs", "work-checked", ...sample], {
+      cwd, env: {}, stdio: "ignore",
+    });
+    let failure;
+    const stop = reason => {
+      if (failure) return;
+      failure = reason;
+      if (child.pid && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    };
+    const cancel = () => stop("cancelled");
+    for (const signal of stopSignals) process.on(signal, cancel);
+    const timer = setTimeout(() => stop("ETIMEDOUT"), Math.max(1, limit - (performance.now() - started)));
+    child.on("error", error => { failure ??= error.code ?? "failed"; });
+    child.once("close", (code, signal) => {
+      clearTimeout(timer);
+      for (const name of stopSignals) process.off(name, cancel);
+      resolve(failure ?? signal ?? (code === 0 ? undefined : `exit ${code}`));
+    });
+  });
+}
+
 // Save a job in one process, lose the reply, then recover it from others.
 // Everything happens in a new temporary directory, where prepare creates the worker.
-// With wait, a running worker picks up the job. Otherwise this never awaits.
-async function prove({ name, id, project, prepare, expected, wait = false, hints = {} }) {
+// With wait, a running worker picks up the job.
+async function prove({ name, id, project, prepare, expected, wait = false, timeoutMs, hints = {} }) {
   const { mkdtempSync, realpathSync, rmSync } = process.getBuiltinModule("node:fs");
   const { tmpdir } = process.getBuiltinModule("node:os");
   const { basename, join } = process.getBuiltinModule("node:path");
@@ -490,7 +535,7 @@ async function prove({ name, id, project, prepare, expected, wait = false, hints
 
   const sample = [id, "--input-file", "sample.json"];
   const { isDeepStrictEqual } = process.getBuiltinModule("node:util");
-  const deadline = performance.now() + 30_000; // Shared by all child processes.
+  let deadline = performance.now() + 30_000; // Shared unless a trial sets its own pickup limit.
   const problems = [];
   let root;
   let line;
@@ -549,7 +594,14 @@ async function prove({ name, id, project, prepare, expected, wait = false, hints
     } else {
       request();
       start = { before: confirm("pending") };
-      worker(["work-checked", ...sample]);
+      if (name === "trial") {
+        const started = performance.now();
+        const reason = await trialPickup(root, sample, timeoutMs ?? Math.max(1, deadline - started));
+        if (timeoutMs !== undefined) deadline += performance.now() - started;
+        if (reason) throw new Error(`work-checked did not finish (${reason}).\n${hints["work-checked"]}`);
+      } else {
+        worker(["work-checked", ...sample]);
+      }
     }
     const after = confirm("succeeded");
     const result = read(["result-checked", ...sample]);
@@ -655,7 +707,8 @@ function main(args) {
   if (args[0] === "--init" && args[1] === "--from" && args[3] === "--name") {
     args = ["init", ...args.slice(2)];
   }
-  const childArgs = vendorArgs(args);
+  const trial = args[0] === "try" ? trialArgs(args) : undefined;
+  const childArgs = args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args.length === 2 && args[1] && !args[1].startsWith("-");
   const verifyText = args[0] === "check-text" &&
     (args.length === 4 || (args.length === 6 && args[4] === "--name" && workerLabel.test(args[5]))) &&
@@ -697,7 +750,7 @@ function main(args) {
       expected: { count: 3, total: 250 },
     });
   }
-  if (args[0] === "try") return tryCalculation(entry, childArgs, args[1].split("#")[0], args[3]);
+  if (trial) return tryCalculation(entry, trial);
 
   // vendorArgs accepts --vscode only after invoice. Check what we can before creating files.
   const vscode = args[1] === "--vscode";

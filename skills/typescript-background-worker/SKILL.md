@@ -46,13 +46,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.20.0 (`53a0a09e`) | Also stage a flat record field such as a date range alongside a list of orders |
 | v1.21.0 | Also try a function with `--input-file` without shell redirection |
 | v1.22.0 | Also accept `--init --from` with an explicit unused `--name` |
+| v1.23.0 | Also set a separate calculation limit with `try` and `--timeout-ms` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.22.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.23.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.22.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.22.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.23.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.23.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.22.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.23.0
 ```
 
 ## Where can the report run?
@@ -104,7 +105,7 @@ The demo starts a worker before saving one synthetic invoice in another process.
 - The developer trusts the code, and it lives in one regular `.ts` or `.mts` file under the current directory with no symlinks. Only `import type` is allowed as a static import.
 - The named export takes one plain JSON value and returns plain JSON. Source, input and result are each at most 256 KiB.
 - It is a repeatable calculation with no files, network, environment variables, subprocesses, logging or other external effects. If data fetching is mixed in, suggest moving the calculation to its own file and ask before editing.
-- The sample finishes well within 30 seconds, which includes startup.
+- The sample finishes well within the shared 30-second default, or the developer approves a separate calculation limit. Check the `try` lines in `gh first-worker --help` for `--timeout-ms` before offering a longer trial. Older versions need a persistent worker for a longer job.
 
 ## Choose a sample with a known answer
 
@@ -120,7 +121,9 @@ export function buildReport(minutes: number[]) {
 
 From the directory containing `src/`, run `gh first-worker check './src/report.ts#buildReport'`. It links the export without running it or creating files. Your review still has to establish that the code is safe and the export is a function.
 
-Use a writable system temporary directory outside the project. Show the developer the file, export, sample, expected answer and command below. For their function, substitute the reviewed file, export and synthetic input throughout. Run it once after they approve, with the file unchanged since review.
+If the developer needs a saved result for staging, skip the temporary trial and [use a persistent worker](#keep-a-worker-if-asked).
+
+Use a writable system temporary directory outside the project. Show the developer the file, export, sample, expected answer and command below. For their function, substitute the reviewed file, export and synthetic input throughout. For a reviewed 90-second calculation on v1.23.0 or later, include `--timeout-ms 120000` immediately after the quoted export, before any `--input-file`. The limit includes worker startup. Other steps still share 30 seconds. Run the selected command once after approval, with the file unchanged since review. Stop on a timeout.
 
 ```sh
 printf '%s\n' '[30,45,75]' | gh first-worker try './src/report.ts#buildReport'
@@ -139,7 +142,7 @@ Compare `result` with the expected answer. Report what the trial showed and what
 
 ## Keep a worker if asked
 
-Offer this after a matching trial. It needs one machine where the app and worker share a private persistent disk. A serverless function's temporary filesystem can lose the queue. The trial ran an `.mts` copy, so a CommonJS package needs an `.mts` entry before setup. Stop before setup if `first-job/` or `sample.json` exists, including a symlink. With approval to create `first-job/`, run `gh first-worker init './src/report.ts#buildReport'` from the same directory. Setup runs no project code.
+For new work only, offer this after a matching trial or when a persistent result is needed. It needs one machine where the app and worker share a private persistent disk. A serverless function's temporary filesystem can lose the queue. Use an `.mts` entry in a CommonJS package. Stop before setup if `first-job/` or `sample.json` exists, including a symlink. With approval to create `first-job/`, run `gh first-worker init './src/report.ts#buildReport'` from the same directory. Setup runs no project code.
 
 If a trial worked but `check-module` failed, check the nearest `package.json`. For any prior request, keep the original worker and check that request first. Only for a separate calculation with approval, use a reviewed `.mts` copy and an unused label. On v1.22.0+, `gh first-worker --init --from './src/report.mts#buildReport' --name v2` creates `first-job-v2/`. On v1.16.0+ the equivalent is `gh first-worker init './src/report.mts#buildReport' --name v2`. Keep `--separate-state` last if requested. A new worker has no earlier receipts.
 
@@ -152,14 +155,14 @@ test ! -e sample.json && test ! -L sample.json &&
   node first-job/worker.mjs request demo-1 < sample.json
 ```
 
-Stop on anything other than `pending`. To check the synthetic request in a fresh process, run `node first-job/worker.mjs confirm demo-1 < sample.json`. This reads the queue without running the job. Expect `{"id":"demo-1","status":"pending"}`. Make sure no other worker is active, then get approval to run this one job.
+Stop on anything other than `pending`. To check the synthetic request in a fresh process, run `node first-job/worker.mjs confirm demo-1 < sample.json`. This reads the queue without running the job. Expect `{"id":"demo-1","status":"pending"}`. Make sure no other worker is active, then get approval to run this one job. For a reviewed 90-second report, replace `30000` below with `120000`. A trial limit never carries over.
 
 ```sh
 node first-job/worker.mjs work-checked demo-1 --timeout-ms 30000 < sample.json &&
   node first-job/worker.mjs result-checked demo-1 < sample.json
 ```
 
-The last line should be `{"hours":2.5}`, now saved in `first-job/requests.sqlite`. Finish pending jobs before editing the function, because the worker rejects a changed entry file.
+For the timesheet, the last line should be `{"hours":2.5}`, now saved in `first-job/requests.sqlite`. Finish pending jobs before editing the function, because the worker rejects a changed entry file.
 
 ## Save a CSV from a function
 

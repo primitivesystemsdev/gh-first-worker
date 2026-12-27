@@ -1,7 +1,8 @@
 // Run from the repo root with node --test extension.test.mjs.
 // Needs vendor/first-worker, invoice-tasks.json and an executable gh-first-worker. Uses no network.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { hash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -1313,6 +1314,8 @@ function tryFailed(result, { parent }, label) {
 test("help says that try runs trusted code without a sandbox", (t) => {
   const output = succeeded(run(temp(t), ["--help"]));
   for (const text of [/trust/i, /sandbox/i, /top[-\s]level/i, /dynamic\s+import/i]) assert.match(output, text);
+  assert.match(output, /try .*\[--timeout-ms N\] --input-file/);
+  assert.match(output, /--timeout-ms 120000/);
 });
 
 test("try runs the developer's own .ts or .mts calculation once and leaves nothing behind", (t) => {
@@ -1359,6 +1362,70 @@ test("try --input-file reads one reviewed sample instead of stdin", (t) => {
   assert.equal(readFileSync(log, "utf8"), "700\n");
 });
 
+test("try limits only the calculation for both sample sources", (t) => {
+  for (const [limit, fromFile] of [["120000", false], ["3600000", true]]) {
+    const fixture = tryApp(t);
+    const { app, log, note } = fixture;
+    writeFileSync(join(app, "src/report.ts"), note +
+      "export function buildReport(value: number) { note(); return value + 1; }");
+    const args = [spec, "--timeout-ms", limit];
+    if (fromFile) {
+      writeFileSync(join(app, "orders.json"), "41");
+      args.push("--input-file", "orders.json");
+    }
+    const result = runTry(fixture, args, { pipe: true, input: fromFile ? "bad stdin" : "41" });
+    assert.deepEqual(JSON.parse(succeeded(result)), {
+      id: "try-1", before: "pending", after: "succeeded", result: 42, queue: { pending: 0, completed: 1 },
+    });
+    assert.equal(readFileSync(log, "utf8"), "700\n");
+  }
+});
+
+test("try gives work-checked its own deadline and removes the timed-out queue", (t) => {
+  const fixture = tryApp(t);
+  writeFileSync(join(fixture.app, "src/report.ts"), `export async function buildReport(value: unknown) {
+    console.error(value);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    return value;
+  }`);
+  // A 1 ms shared deadline would fail during setup instead of reaching work-checked.
+  const result = runTry(fixture, [spec, "--timeout-ms", "1", "--input-file", "sample.json"]);
+  tryFailed(result, fixture, "timeout");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /work-checked did not finish \(ETIMEDOUT\)/);
+});
+
+test("try cancels its active worker when only the wrapper is interrupted", async (t) => {
+  const { app, tmp, log, note } = tryApp(t);
+  writeFileSync(join(app, "sample.json"), '"synthetic-input"');
+  writeFileSync(join(app, "src/report.ts"), note + `
+export async function buildReport(value: string) {
+  note();
+  console.error(value);
+  await new Promise(resolve => setTimeout(resolve, 4000));
+  return value;
+}`);
+  const child = spawn(process.execPath, [join(root, "gh-first-worker"), "try", spec,
+    "--timeout-ms", "6000", "--input-file", "sample.json"], {
+    cwd: app, env: { ...env, TMPDIR: tmp }, stdio: ["ignore", "pipe", "pipe"],
+  });
+  const closed = once(child, "close");
+  let out = "", err = "";
+  child.stdout.setEncoding("utf8").on("data", data => { out += data; });
+  child.stderr.setEncoding("utf8").on("data", data => { err += data; });
+  const deadline = Date.now() + 8000;
+  while (!existsSync(log) && Date.now() < deadline && child.exitCode === null) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.ok(existsSync(log), "worker never started");
+  child.kill("SIGINT");
+  assert.deepEqual(await closed, [1, null]);
+  assert.equal(out, "");
+  assert.match(err, /work-checked did not finish \(cancelled\)/);
+  assert.doesNotMatch(err, /synthetic-/);
+  assert.deepEqual(readdirSync(tmp), []);
+});
+
 test("try --input-file refuses an unusable sample without running code or falling back to valid stdin", (t) => {
   const fixture = tryApp(t);
   const { app, log, note } = fixture;
@@ -1380,6 +1447,11 @@ test("try rejects bad arguments without starting a child", (t) => {
   const extension = stubExtension(t, `import { writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(fixture.log)}, "CHILD STARTED");`);
   for (const args of [
+    [spec, "--timeout-ms"], [spec, "--timeout-ms", "5000", "--timeout-ms", "6000"],
+    [spec, "--timeout-ms", "5000", "--input-file"], [spec, "--timeout-ms", "5000", "--input-file", "../bad"],
+    [spec, "--input-file", "sample.json", "--timeout-ms", "5000"], [spec, "--timeout-seconds", "120"],
+    ...["", "0", "-1", "+1", "01", "1.5", "1e3", "5\n", "3600001", "synthetic-secret"]
+      .map((value) => [spec, "--timeout-ms", value]),
     [spec, "--input-file"], [spec, "--input-file", ""], [spec, "--input-file", "../outside.json"],
     [spec, "--input-file", "/sample.json"], [spec, "--input-file", "--wait"],
     [spec, "--input-file", "sample.json", "--input-file", "sample.json"],
