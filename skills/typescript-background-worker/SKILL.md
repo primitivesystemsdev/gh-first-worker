@@ -39,14 +39,15 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.14.0 | Also `postgres --tanstack` and `postgres --nextjs` |
 | v1.15.0 (`4dd877d2`) | Also `trial-settings` to check a local match and saved estimate |
 | v1.16.0 (`5701a76f`) | Also stage lists of short strings or booleans |
-| v1.17.0 | Also keep a dashboard at `/reports` and use `/api/reports` for the worker |
+| v1.17.0 (`a7135b4f`) | Also keep a dashboard at `/reports` and use `/api/reports` for the worker |
+| v1.18.0 | Save a finished string from the original worker with `save-text.mjs` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.17.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.18.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.17.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.17.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.18.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.18.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.17.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.18.0
 ```
 
 ## Where can the report run?
@@ -205,7 +206,7 @@ With v1.12.0+ and separate permission, `check-preview` can check a saved develop
 
 ## Check an existing job
 
-For a CSV export, ask before reading the original `first-export/` directory. Never repeat `work-next` to recover a reply. Use the original ID, for example `node worker.mjs status november`. Stop on an error or a different ID or month. If pending, check for another worker. When none is running, ask before finishing just this request with `node worker.mjs work november`. For a lost file receipt after success, check `node save-csv.mjs --help`. If it lists `--check`, use the original details, for example `node save-csv.mjs --check november 2026-11 november.csv`. Only `verified` confirms the saved bytes. Leave the file alone.
+For the CSV sample, ask before reading the original `first-export/` directory. Never repeat `work-next` to recover a reply. Use the original ID, for example `node worker.mjs status november`. Stop on an error or a different ID or month. If pending, check for another worker. When none is running, ask before finishing just this request with `node worker.mjs work november`. For a lost file receipt after success, check `node save-csv.mjs --help`. If it lists `--check`, use the original details, for example `node save-csv.mjs --check november 2026-11 november.csv`. Only `verified` confirms the saved bytes. Leave the file alone.
 
 For an app request, use its authenticated read path. For a local request, ask the operator for the original trusted folder, disk, ID and exact input file. Stop if any are unknown. Another queue can return a different job. Never run `init`, `prepare-state` or `request` to recover a receipt.
 
@@ -219,6 +220,8 @@ Read the status before any next step. If the worker lacks `confirm`, stop and co
 - `succeeded` means the result is saved. Ask before displaying it. Replace only `confirm` with `result-checked` in the same command.
 - `pending` may mean a worker is running. Pickup needs approval for this job and proof that no other worker is active.
 - Stop on errors, unknown receipts or `conflict`. A conflict exits with code 0. Never try a different ID or queue.
+
+For a successful local function that returned a string, ask before writing a copy. Confirm the exact input file and an unused `.csv` or `.txt` name in the app root. Review `save-text.mjs` in the **same** worker. For the `first-job-v2/` example only, run `node first-job-v2/save-text.mjs demo-1 sample.json report.csv`. Never switch folders, redirect `result-checked` or run setup to obtain the helper. If it's missing or saving fails, stop. On `saved`, report the file's byte count and SHA-256 without displaying the contents. Keep it out of Git.
 
 ## Stop and ask
 

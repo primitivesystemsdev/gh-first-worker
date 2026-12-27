@@ -225,6 +225,7 @@ async function writeFunction(root, spec, directory, readme, separate) {
     ["worker.mjs", readFileSync(new URL("./function-worker.mjs", import.meta.url))],
     ["_serve.mjs", readFileSync(new URL("./own-function/serve.mjs", import.meta.url))],
     ["client.mjs", readFileSync(new URL("./function-client.mjs", import.meta.url))],
+    ["save-text.mjs", readFileSync(new URL("./function-save-text.mjs", import.meta.url))],
     ["client.d.mts", readFileSync(new URL("./function-client.d.mts", import.meta.url))],
     ["route.mjs", readFileSync(new URL("./function-route.mjs.template", import.meta.url))],
     ["route.d.mts", readFileSync(new URL("./function-route.d.mts", import.meta.url))],
