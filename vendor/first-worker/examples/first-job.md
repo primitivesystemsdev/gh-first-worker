@@ -4,6 +4,8 @@ Use a trusted local project and Node 24.24+ on 24.x or 26.15.1+ on 26.x. Check t
 
 The app and the worker must share one private disk that survives restarts. A temporary disk can lose the entire queue. If you need a hosted worker, [try a separate hosted export](https://github.com/primitivesystemsdev/examples/blob/main/docs/hosted-export.md#try-the-export-without-cloning-the-repo). It uses the network and shared capacity. Get approval first. Only a fixed synthetic example runs there.
 
+**Restoring a saved queue?** Stop both processes. If a `requests.sqlite-journal`, `requests.sqlite-wal` or `requests.sqlite-shm` file remains without `requests.sqlite`, leave the files together and locate the original queue or a consistent backup. Keep the same directory and worker. If you use `--separate-state`, check the original `state/` volume.
+
 ## Check the module before saving a request
 
 Run from the app package that owns the entry. `--init` reads the entry without importing it. Plain Node ignores `tsconfig.json` paths and bundler aliases. For example, if the source file is `rows.ts`, import `./lib/rows.ts` with the extension. A Vite build can accept `./lib/rows` or `@/lib/rows` even when Node cannot load them.

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -79,6 +79,41 @@ test("the calculation counts data records without the header", () => {
   assert.deepEqual(buildExport("2026-11", 0), { csv: header, rows: 0 });
   assert.deepEqual(buildExport("2026-11", 2), { csv, rows: 2 });
   assert.equal(buildCsv("2026-11", 2), csv);
+});
+
+for (const suffix of ["-journal", "-wal", "-shm"]) {
+  test(`a partial restore of ${database}${suffix} blocks a new queue`, async () => {
+    const source = join(dir, "original.sqlite");
+    const restored = join(dir, database + suffix);
+    const db = new DatabaseSync(source);
+    try {
+      if (suffix !== "-journal") db.exec("PRAGMA journal_mode = WAL");
+      db.exec("CREATE TABLE items (id INTEGER); BEGIN IMMEDIATE; INSERT INTO items VALUES (1)");
+      copyFileSync(source + suffix, restored);
+    } finally {
+      db.close();
+    }
+    const bytes = readFileSync(restored);
+    assert.ok(bytes.length);
+    const reply = await run("request", "november", "2026-11");
+    assertFailure(reply, 1, /without first-export\.sqlite.*original queue/);
+    assert.deepEqual(readdirSync(dir).sort(), [database + suffix, "original.sqlite"]);
+    assert.deepEqual(readFileSync(restored), bytes);
+  });
+}
+
+test("a request can join an intact queue with a live WAL reader", async () => {
+  assertReply(await run("request", "november", "2026-11"), pending);
+  const db = new DatabaseSync(join(dir, database));
+  try {
+    db.exec("PRAGMA journal_mode = WAL; BEGIN; SELECT id FROM exports");
+    const december = { id: "december", month: "2026-12", status: "pending" };
+    assertReply(await run("request", december.id, december.month), december);
+  } finally {
+    db.close();
+  }
+  assertReply(await run("status", "november"), pending);
+  assert.equal(countExports(), 2);
 });
 
 test("two requests with one ID save one export and changed input is rejected", async () => {

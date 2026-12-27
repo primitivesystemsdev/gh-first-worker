@@ -90,6 +90,14 @@ function readCsv(db, id) {
 }
 
 function run(command, id, month) {
+  // A concurrent first writer creates the database before its journal. Check the main file last.
+  if (
+    command === "request" &&
+    ["-journal", "-wal", "-shm"].some((suffix) => existsSync(file + suffix)) &&
+    !existsSync(file)
+  ) {
+    throw Error(`Found SQLite files without ${file}. Keep these files and locate the original queue. Do not resubmit to recover a reply.`);
+  }
   // Only request creates the database. Elsewhere a missing file is a mistake.
   if (command !== "request" && !existsSync(file)) {
     throw Error(`No ${file} in this directory. Check the original directory and database. Do not resubmit to recover a reply.`);

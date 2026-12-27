@@ -19,6 +19,7 @@ const usage = `Usage:
   gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
   gh first-worker compare DIRECTORY [--timeout-seconds N] < sample.json
   gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]
+  gh first-worker trial-settings SCRATCH RECORDS INPUT_FILE --max-credit-micro-usd LIMIT [--terminal]
   gh first-worker inspect-trial RECORDS_DIRECTORY`;
 
 const help = `${usage}
@@ -135,6 +136,14 @@ This checks PREVIEW_JSON for that project in development on primitivesystems.dev
 The validate result can have a blank target. Without this flag, check-preview
 doesn't check the destination.
 
+After a local match, trial-settings checks the saved files before sign-in.
+It reads SCRATCH/review, SCRATCH/validate.json, SCRATCH/preview.json, both saved
+copies of comparison.json, RECORDS/result.json and the original INPUT_FILE.
+It prints one NAME SECONDS ESTIMATE line. Supply a limit in whole micro-USD.
+The estimate must fit your limit. The Next.js example allows 30 to 120 seconds.
+Add --terminal last for a separate terminal trial of up to 3600 seconds.
+It is offline and read-only, ignores stdin and never approves a deployment or run.
+
 Lost the reply to a hosted terminal trial? After the command stops, point
 inspect-trial at the original private records folder, without links or backups.
 It reads trial.sqlite offline with no key. Only the terminal trial creates it.
@@ -149,13 +158,22 @@ const jobCommands = new Map([
   ["stage", { flag: "--stage-job", count: 3 }],
   ["compare", { flag: "--compare-job", count: 1 }],
   ["check-preview", { flag: "--check-preview", count: 3 }],
+  ["trial-settings", { flag: "--trial-settings", count: 3 }],
 ]);
+
+const validLimit = text => /^(?:0|[1-9]\d{0,15})$/.test(text) && Number.isSafeInteger(Number(text));
 
 // Check syntax only. The vendored command validates IDs, names, paths and files.
 function jobArgs({ flag, count }, values) {
   const positionals = values.slice(0, count);
   if (positionals.length < count || positionals.some((value) => !value || value.startsWith("-"))) return;
   const options = values.slice(count);
+  if (flag === "--trial-settings") {
+    const [option, limit, terminal] = options;
+    const valid = (options.length === 2 || (options.length === 3 && terminal === "--terminal")) &&
+      option === "--max-credit-micro-usd" && validLimit(limit);
+    return valid ? [flag, ...values] : undefined;
+  }
   if (flag === "--stage-job" && options[0] === "--name") {
     if (options.length < 2 || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(options[1])) return;
     options.splice(0, 2);
@@ -167,7 +185,7 @@ function jobArgs({ flag, count }, values) {
   }
   if (flag === "--check-preview" && options[0] === "--max-credit-micro-usd") {
     const limit = options[1];
-    if (!/^(?:0|[1-9]\d{0,15})$/.test(limit) || !Number.isSafeInteger(Number(limit))) return;
+    if (!validLimit(limit)) return;
     options.splice(0, 2);
     if (options[0] === "--development-project") {
       if (!/^prj_[0-9a-f]{32}$/.test(options[1])) return;
@@ -622,6 +640,7 @@ function main(args) {
     if (args[0] === "size") return fail(`The simulation did not finish (${reason}).`, 1);
     if (args[0] === "compare") return fail(`The comparison did not finish (${reason}).`, 1);
     if (args[0] === "check-preview") return fail(`The preview check did not finish (${reason}).`, 1);
+    if (args[0] === "trial-settings") return fail(`The trial settings check did not finish (${reason}).`, 1);
     if (args[0] === "stage") {
       return fail(`Staging did not finish (${reason}). The new folder may be missing or incomplete. ` +
         "Do not use it. Inspect it, then stage again with an unused folder name.", 1);

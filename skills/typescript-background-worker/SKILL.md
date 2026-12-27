@@ -13,6 +13,7 @@ license: MIT
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
 - **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
 - **Existing Next.js or TanStack Start report.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
+- **Restored files.** If `requests.sqlite` or `first-export.sqlite` is missing, stop. Keep any `-journal`, `-wal` and `-shm` files and find a consistent backup. Upgrades leave existing workers unchanged.
 - **Existing local request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
 - **No change needed.** Keep fast work in the request when it can stop with the request. Keep a worker that meets the deadline.
 
@@ -36,13 +37,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.12.2 (`b5b98da4`) | The PostgreSQL example checks amounts before saving a report |
 | v1.13.0 (`c12b080f`) | Also `csv` to create a local SQLite export worker |
 | v1.14.0 | Also `postgres --tanstack` and `postgres --nextjs` |
+| v1.15.0 | Also `trial-settings` to check a local match and saved estimate |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.14.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.15.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.14.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.14.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.15.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.15.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.14.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.15.0
 ```
 
 ## Where can the report run?
@@ -183,9 +185,17 @@ Stop here and report the result. A match shows that the staged code returns the 
 
 ## Check a development preview or find a lost reply
 
-If a developer already staged and compared a 120-second calculation, ask before opening [the terminal guide](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md). Keep the original request ID and input. The default login lacks deploy permission. With permission, v1.12.0 and later can check an existing deploy preview offline. Use the original stage, saved validation, development preview and project ID confirmed by the operator. For the guide's 18,000 micro-USD limit, run `gh first-worker check-preview "$stage" "$scratch/validate.json" "$records/preview.json" --timeout-seconds 120 --max-credit-micro-usd 18000 --development-project "${JOBS_PROJECT_ID:?}"`. Stop on a mismatch. The check can't confirm plan expiry or authorize deployment or spending.
-
 For a lost submission reply, skip setup and deployment. With v1.12.0 or later and permission to inspect the original private folder, wait for the writer to stop and run `gh first-worker inspect-trial "$records"` on the same machine and account. Never use a backup. Exit 0 only recovers a local run ID. Keep it private. Exit 1 means prepared, unknown or unreadable. Preserve the records and direct the operator to [read the original run](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md#read-the-original-records). Never request a key in chat or submit again.
+
+After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.15.0/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Check for `trial-settings` in v1.15.0+ help.
+
+```sh
+gh first-worker trial-settings "${scratch:?}" "${records:?}" "${input_file:?}" --max-credit-micro-usd "${max_credit:?}"
+```
+
+The Next.js trial allows 30 to 120 seconds. Append `--terminal` only for the separate terminal path. Never submit from both. Verify the job name, timeout and estimate, then stop.
+
+With v1.12.0+ and separate permission, `check-preview` can check a saved development destination offline. Keep `--development-project` last, using the project ID confirmed by the operator. The default login lacks deploy permission. A match cannot confirm plan expiry or authorize an upload, activation or spending.
 
 ## Check an existing job
 
