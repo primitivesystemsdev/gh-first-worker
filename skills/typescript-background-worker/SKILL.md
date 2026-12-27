@@ -12,6 +12,7 @@ license: MIT
 - **New CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
 - **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
+- **Existing Next.js or TanStack Start report.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
 - **Existing local request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
 - **No change needed.** Keep fast work in the request when it can stop with the request. Keep a worker that meets the deadline.
 
@@ -33,14 +34,15 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.12.0 (`159bc267`) | Also `check-preview --development-project` and `inspect-trial` |
 | v1.12.1 (`a06b4039`) | Same commands with updated setup and recovery instructions |
 | v1.12.2 (`b5b98da4`) | The PostgreSQL example checks amounts before saving a report |
-| v1.13.0 | Also `csv` to create a local SQLite export worker |
+| v1.13.0 (`c12b080f`) | Also `csv` to create a local SQLite export worker |
+| v1.14.0 | Also `postgres --tanstack` and `postgres --nextjs` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.13.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.14.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.13.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.13.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.14.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.14.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.13.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.14.0
 ```
 
 ## Where can the report run?
@@ -53,13 +55,23 @@ For the actual decision, review the seven answers in `gh first-worker --help` wi
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
-For `database_queue`, ask if the app and worker can reach the same PostgreSQL primary. If so, check that `gh first-worker --help` lists `postgres`. Skip it on older versions. With approval, run `gh first-worker postgres` in a fresh private folder. Review `postgres-worker/server/README.md` and the generated files. Offer `node --test postgres-worker/server/route.test.mjs` for an offline route check. Stop there. Installing `pg` and running the report against a disposable local PostgreSQL 17 database are separate decisions.
+For `database_queue`, ask if the app and worker can reach the same PostgreSQL primary. If so, check that `gh first-worker --help` lists `postgres`. Skip it on older versions. With approval, choose one setup.
+
+- For a [Next.js 16 app with a root `app/` directory](https://github.com/primitivesystemsdev/examples/blob/c1dea2ef9af7f901d3c9f58c6ffd218f0d8a417e/examples/next-postgres/README.md), use `gh first-worker postgres --nextjs`.
+- For a [TanStack Start app with `src/routes/`](https://github.com/primitivesystemsdev/examples/blob/87ce10ce4675ed6839a35be0d950fa152965374a/examples/tanstack-postgres/README.md), use `gh first-worker postgres --tanstack`.
+- For the standalone demo, run `gh first-worker postgres` in a fresh private folder.
+
+The app options require v1.14.0+ and a matching flag in help. Run only from the app root with no `postgres-worker/` entry. Leave the templates inactive until the developer reviews route conflicts, server-side authorization and trusted origin checks.
+
+Review `postgres-worker/server/README.md` and the generated files. Offer `node --test postgres-worker/server/route.test.mjs` for an offline route check. Stop there. Installing `pg` and running the report against a disposable local PostgreSQL 17 database are separate decisions.
 
 Before adapting the query, check the values returned by the driver. Each amount must be a safe integer in cents. A `bigint[]` column can return strings. The v1.12.2 template rejects these. An older copy may have counted two installments as a single number. Check existing totals against the original orders. Leave existing code and results intact unless the developer approves a change.
 
-If the developer asks to run the report, follow the generated guide. From `postgres-worker/server/`, run `node demo.mjs confirm` after submission. Only start a worker on `pending`. Use `node demo.mjs work` for live orders. It reads them in one query.
+For the app demo, load through `demo-orders.sql` only. Save and check in the app. Leave the box unchecked to read after a lost reply. Next.js uses **Check report** with `next-november`. TanStack Start uses **Check** with `november`. Both examples use `2026-11`. The terminal demo bypasses app authorization and uses `november`. Its success can hide a pending Next.js request. For the live query, run `node demo.mjs work` in `postgres-worker/server/` only when the app confirms the demo is pending and it’s the only job waiting.
 
-For a longer report, check whether the generated guide includes `node demo.mjs work-closed-month`. Each page sees its own snapshot. Offer this command only when the orders, payments and refunds are fixed and the request is confirmed as `pending` in a separate queue for that mode. With either worker, check the result with `node demo.mjs status`.
+For the disposable terminal demo only, follow the generated guide if the developer asks to run the report. From `postgres-worker/server/`, run `node demo.mjs confirm` after submission. Only start a worker on `pending`. Use `node demo.mjs work` for live orders. It reads them in one query.
+
+For a longer report, check whether the generated guide includes `node demo.mjs work-closed-month`. Each page sees its own snapshot. Offer this command only when the orders, payments and refunds are fixed and the request is confirmed as `pending` in a separate queue for that mode. Check the result in the app. Only the standalone terminal demo uses `node demo.mjs status`.
 
 ## Try a waiting worker first
 
