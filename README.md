@@ -8,6 +8,8 @@ gh first-worker where --demo
 
 Can a report finish after the app exits? [Try one invoice](#try-one-job) or [test your own TypeScript function](#try-your-function-before-setup). Both use a temporary queue and run offline after installation.
 
+For a 90-second calculation, [set a limit for one trial](#try-a-90-second-report). To keep the result or compare it with a staged job, [use a persistent worker](#use-your-own-function).
+
 Want a worker ready when the first request arrives? [Start the worker before the request](#start-the-worker-before-the-request).
 
 [Ask a coding agent to try your report](#try-a-report-with-a-coding-agent) or [create a worker in your app](#use-your-own-function). You can also [check that an export stands alone](#check-a-typescript-function-before-setup) without running it.
@@ -46,11 +48,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Compare two order periods](#compare-two-order-periods) with v1.20.0 or later.
 - [Try a function with `--input-file`](#try-a-csv-from-a-file) in v1.21.0 or later.
 - [Set up a new entry after a module error](#use-your-own-function) with the named command printed by the worker in v1.22.0 or later.
+- [Try a 90-second report](#try-a-90-second-report) with `--timeout-ms` in v1.23.0 or later.
 
-For a new install, use [v1.22.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.22.0).
+For a new install, use [v1.23.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.23.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.22.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.23.0
 gh first-worker --help
 ```
 
@@ -268,10 +271,22 @@ printf '%s\n' '[30,45,75]' | gh first-worker try './src/report.ts#buildReport'
 The command copies the file as an ES module into a private temporary directory. One process saves the input and exits. A second finds `try-1` pending. A worker runs the calculation once, then a reader checks the saved result. Compare it with the answer you expected.
 
 - Use a regular `.ts` or `.mts` file under the current directory, with no symlinks. Start with `./` and quote the path and export together. Static runtime imports fail the check. Type-only imports work.
-- Use one JSON value on standard input. The source, input and JSON result can each be up to 256 KiB. Reading the input and running the worker share a 30-second limit.
+- Use one JSON value on standard input. The source, input and JSON result can each be up to 256 KiB. By default, input, setup, calculation and verification share a 30-second limit.
 - Use a writable system temporary directory outside the project. The command removes its queue and copy of the file before printing the result. An interruption can leave a `gh-first-worker-trial-*` folder there. The command never resumes your app's existing requests.
 
-If the answer matches, [create a worker you can keep](#use-your-own-function). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For a longer job or a module with runtime dependencies, use that editable worker directly.
+If the answer matches, [create a worker you can keep](#use-your-own-function). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For a module with runtime dependencies, use that editable worker directly.
+
+### Try a 90-second report
+
+On v1.23.0 or later, check the `try` lines in `gh first-worker --help`. If they list `--timeout-ms`, give a reviewed 90-second calculation two minutes, including worker startup. Follow the [code and sample checks](#try-your-function-before-setup) first. Use one synthetic JSON value in `sample.json`.
+
+```sh
+gh first-worker try './src/report.ts#buildReport' --timeout-ms 120000 --input-file sample.json
+```
+
+Put the timeout before `--input-file`, or replace `--input-file sample.json` with `< sample.json`. Choose 1 to 3,600,000 whole milliseconds. The other steps still share 30 seconds. Check the printed result against the expected answer. A timeout or cancellation during the calculation stops the direct worker. The trial waits for it to exit before removing the temporary queue. It never retries. A forced exit can leave the folder behind.
+
+For older versions, or to keep a result for staging, [use `init`](#use-your-own-function) for a new job. After [confirming the saved request](#recover-a-saved-request) is pending and no worker is active, use `node first-job/worker.mjs work-checked report-1 --timeout-ms 120000 < sample.json` with the original ID, worker and sample. After a lost reply, confirm again before deciding what to do.
 
 ### Try a CSV from a file
 
@@ -287,7 +302,7 @@ Expect `"result":"request,ms\n2,225\n4,335\n"` and one completion. The 200 ms re
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.22.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.22.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.23.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.23.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -295,20 +310,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.22.0 covers CSV files, placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.23.0 covers CSV files, placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.22.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.23.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.22.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.23.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.22.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.23.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -432,7 +447,7 @@ Use an unused `.csv` or `.txt` name in the current directory on a disk that supp
 gh first-worker check-text demo-1 sample.json report.csv --name v2
 ```
 
-Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0 through v1.22.0 and npm first-worker 0.46.0 through 0.51.0. It never runs the calculation or writes a file.
+Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0 through v1.23.0 and npm first-worker 0.46.0 through 0.51.0. It never runs the calculation or writes a file.
 
 `"status":"verified"` means every byte matches, including line endings. It includes the file size and SHA-256. On failure, keep the original files and [check the request](#recover-a-saved-request). Do not rerun setup or submit again.
 
@@ -590,7 +605,7 @@ A passing check never authorizes an upload, deployment, run or spend.
 
 ### Check a 45-second report
 
-`gh first-worker try` has a 30-second limit and removes its temporary queue. Use a [worker you keep](#use-your-own-function). From the original app directory, [confirm](#recover-a-saved-request) that `report-1` succeeded in `first-job/` with the unchanged synthetic `sample.json`.
+`gh first-worker try` removes its temporary queue, even with a longer timeout. Use a [worker you keep](#use-your-own-function). From the original app directory, [confirm](#recover-a-saved-request) that `report-1` succeeded in `first-job/` with the unchanged synthetic `sample.json`.
 
 The local worker’s `--timeout-ms` doesn’t carry over. Allow 120 seconds for the staged job. Stay in one Bash or Zsh session and stop on any error.
 
