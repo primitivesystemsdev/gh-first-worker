@@ -142,6 +142,13 @@ The calculation must be one self-contained .ts or .mts file. Use .mts in a
 CommonJS app. Use a plain JSON object or a list of 1–1,000 numbers, short
 strings, booleans or matching flat records. Keep one type per list and pass
 the original bytes to both commands. The saved answer can be up to 64 KiB.
+An object field can also hold a flat record, such as a date range.
+For the README's November report, check the existing receipt first.
+  node first-job/worker.mjs confirm november < november.json
+After a succeeded status, stage it in an unused directory.
+  gh first-worker stage november measure review --timeout-seconds 120 < november.json
+Review the copy, then run it locally.
+  gh first-worker compare review --timeout-seconds 120 < november.json
 
 check-preview is for an optional, entirely separate Primitive preview. It reads
 the validate and deploy --dry-run output you already saved and checks it against

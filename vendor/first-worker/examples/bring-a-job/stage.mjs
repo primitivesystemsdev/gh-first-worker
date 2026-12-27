@@ -36,7 +36,19 @@ function shape(sample, row, describe) {
   return { schema: { type: "object", properties, required: keys, additionalProperties: false }, checks };
 }
 
+// Use the same flat record for a single field (e.g. a date range) or a list item.
+function recordCheck({ schema, checks }) {
+  return `item !== null && typeof item === "object" && !Array.isArray(item) &&
+            Object.keys(item).length === ${schema.required.length} &&
+            ${checks.join(" &&\n            ")}`;
+}
+
 function field(value, access) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const record = shape(value, "item", scalar);
+    return [record.schema,
+      `((item: Record<string, unknown>) => ${recordCheck(record)})(${access} as Record<string, unknown>)`];
+  }
   if (!Array.isArray(value)) return scalar(value, access);
   if (!value.length || value.length > 1000) throw new Error();
   let items = number;
@@ -57,9 +69,7 @@ function field(value, access) {
       if (schema.required.length !== items.required.length || items.required.some(key =>
         !Object.hasOwn(schema.properties, key) || schema.properties[key].type !== items.properties[key].type)) throw new Error();
     }
-    predicate = `item => item !== null && typeof item === "object" && !Array.isArray(item) &&
-            Object.keys(item).length === ${items.required.length} &&
-            ${first.checks.join(" &&\n            ")}`;
+    predicate = `item => ${recordCheck(first)}`;
   }
   return [{ type: "array", items, minItems: 1, maxItems: 1000 },
     `Array.isArray(${access}) && ${access}.length > 0 && ${access}.length <= 1000 && [...${access}].every(${predicate})`];
@@ -146,7 +156,7 @@ try {
   // The staged package is ESM, so .mts source keeps its meaning as calculation.ts.
   if (!/\.m?ts$/.test(file) || sha256 !== binding.sha256 || hash("sha256", code) !== sha256) throw new Error();
 
-  step = "Use an object of numbers, short strings or booleans, or an array. Arrays need 1–1,000 values of one type (numbers, short strings or booleans) or flat records with matching keys and types.";
+  step = "Use numbers, short strings or booleans. A field can also hold a flat record of 1–16 such values or a list of 1–1,000 matching values or records.";
   const { entry, manifest } = adapt(name, fn, sample, timeoutSeconds, inputEnvelope);
   const settings = JSON.stringify(manifest, null, 2) + "\n";
   step = "Reduce the number or length of field names to keep the manifest within 64 KiB.";
