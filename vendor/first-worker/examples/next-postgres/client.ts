@@ -1,4 +1,7 @@
-// Browser only. The server identifies the owner and keeps the saved report.
+// If /reports is a page, use "/api/reports" here and pass reportPath to handleReportRequest.
+export const reportPath: "/reports" | "/api/reports" = "/reports";
+
+// The server identifies the owner and keeps the saved report.
 type Exception = {
   orderId: string;
   problem: "underpaid" | "overcharged" | "possible_duplicate";
@@ -59,7 +62,7 @@ export function orderReport(id: string, month: string) {
     if (save && readOnly) throw new Error("Use confirm() to check this report.");
     readOnly = true; // Before awaiting. Even a lost reply can follow a committed save.
     try {
-      const response = await fetch(save ? "/reports" : "/reports/requests/confirm", {
+      const response = await fetch(save ? reportPath : reportPath + "/requests/confirm", {
         method: "POST", headers: { "content-type": "application/json" }, body,
         mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error", signal: signal ?? null,
       });
@@ -69,7 +72,7 @@ export function orderReport(id: string, month: string) {
       signal?.throwIfAborted();
       if (!record(reply)) return unknown;
       const { status, headers } = response;
-      if (response.ok && headers.get("location") !== "/reports/" + id) return unknown;
+      if (response.ok && headers.get("location") !== reportPath + "/" + id) return unknown;
       if (status === 202 && reply.status === "pending") return { status: "pending", retryAfter: headers.get("retry-after") };
       if (status === 200 && reply.status === "succeeded") return finished(reply.result, month);
       if (status === 200 && reply.status === "failed") return { status: "failed" };

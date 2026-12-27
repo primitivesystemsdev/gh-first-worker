@@ -5,4 +5,5 @@ export function handleReportRequest(
   request: Request,
   owner: string | null | undefined,
   pool: Pool,
+  reports?: "/reports" | "/api/reports",
 ): Promise<Response>;

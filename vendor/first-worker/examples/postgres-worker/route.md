@@ -32,6 +32,36 @@ unauthenticated caller. Keep the app’s CSRF checks and rate limits.
 | `POST /reports/requests/confirm` | Compare the original ID and input without saving anything. |
 | `GET /reports/:id` | Read a confirmed request as the same owner. |
 
+### Keep an existing reports page
+
+For a new installation, reserve `/api/reports` and its children if your app
+already uses `/reports`. Stop on a conflict. Use matching npm templates that
+export `reportPath` and assume no base path, rewrites or trailing slash.
+Keep the original route and database for any report already sent.
+
+1. In the app copy of `client.ts.template`, change the value of `reportPath`
+   to `"/api/reports"`. Keep this public constant separate from server secrets.
+2. Use **one** route below instead of the default. Keep the session,
+   permission and origin checks. Add the indicated import to the route.
+
+| App | Route file and changes | Import |
+| --- | --- | --- |
+| Next.js | `app/api/reports/[[...path]]/route.ts`. Add one more `../` to both existing imports. | `import { reportPath } from "../../../../lib/order-report";` |
+| TanStack Start | `src/routes/api.reports.$.ts`. Use `createFileRoute("/api/reports/$")`. | `import { reportPath } from "../lib/order-report";` |
+
+In either route, pass the same path to the handler.
+
+```ts
+return handleReportRequest(request, owner, pool, reportPath);
+```
+
+In TanStack's optional `November.tsx`, import `reportPath` alongside
+`orderReport` and set the JSON link to `href={reportPath + "/november"}`.
+
+Use `/api/reports` throughout the walkthrough below. After a lost reply,
+send the same ID and month to `POST /api/reports/requests/confirm`.
+A GET checks only the owner and ID. Never retry a save on another path.
+
 ## Try an interrupted request
 
 Use the local demo database with no other workers or pending jobs. In your
