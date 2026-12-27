@@ -8,6 +8,15 @@ bfbd1ebd1010cefee7f78a3112a3b3bf8f16775ff51c75d1c7edfee886b095d6  vendor/first-w
 c76c242ef960742a3cb2eeaa7261a421df62a32e3138c635c9b22ff342336e8e  vendor/first-worker/examples/bring-a-job/sample.mjs
 4e76513b375ab7b30a720b08e1442d79f5b63405f2da070b5a7dfe92df40b0a3  vendor/first-worker/examples/bring-a-job/stage.mjs
 c023ce765318d9c9c2699186b90c00f7050c1778442f8fca429079f33e33426d  vendor/first-worker/examples/check-job-input.mjs
+f7e1a222402ab89d1cac0b8f1d96c56cc161c02916a23e08e70271ccab79d473  vendor/first-worker/examples/first-export/README.md
+f1e5ca392ca3769f6926d2e1e2376d27a0ed7e41c364afa7dd6521116e18f285  vendor/first-worker/examples/first-export/check-result-sdk.mjs
+6e1188ade5833f3097a03a518f42a8fd9a9136df79c1288ac2646e5656c16f1e  vendor/first-worker/examples/first-export/check-result.mjs
+73a8eef60e86462eb4748d3c1457b70578e558b690aeb87fbb8aeab0e86e6cac  vendor/first-worker/examples/first-export/jobs/csv-export.json
+17671ec6e1f9067842e178e1d58c8abd58c8734433c236790ee8cad8ade48706  vendor/first-worker/examples/first-export/jobs/csv-export.ts
+260d48395c54dad18bdb9af0a5cb3aaa03ecf5861a7fcfdabea6cd1bee27128c  vendor/first-worker/examples/first-export/save-csv.mjs
+d7e19b6a8f304ed992b8e748f5b63d2e8620c7f010b39e778815663586acfbae  vendor/first-worker/examples/first-export/verify-job.mjs
+786d3ae5d90880eef20fbe24c2d5fb77e78d16f8cd347e803404dd7fb230ace8  vendor/first-worker/examples/first-export/worker.mjs
+b22e710526c6e575555fb6bd2020071b413b67f3b0c9d5ac4f12d36e2e381fce  vendor/first-worker/examples/first-export/worker.test.mjs
 7f4e7c478614c6f45cd44ccf0fab5dab693e4b06b21e21213679c668b90fa05e  vendor/first-worker/examples/first-job.md
 00778ebcdee90b0b6590f6a3b681f49e356e7f43c38964b66f7595fb469909f0  vendor/first-worker/examples/first-worker.mjs
 495724dc3ff77998f8af61ef51c1792c7357f69ad6eb70401921a9eab4886ee5  vendor/first-worker/examples/function-client.d.mts

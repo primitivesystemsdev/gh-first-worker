@@ -9,6 +9,7 @@ license: MIT
 ## Pick the path
 
 - **First report, no worker chosen.** [Check where it can run](#where-can-the-report-run) before considering setup.
+- **New CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
 - **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
 - **Existing local request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
@@ -31,14 +32,15 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.11.0 (`4ad8d59f`) | The generated PostgreSQL worker also supports `work-closed-month` |
 | v1.12.0 (`159bc267`) | Also `check-preview --development-project` and `inspect-trial` |
 | v1.12.1 (`a06b4039`) | Same commands with updated setup and recovery instructions |
-| v1.12.2 | The PostgreSQL example checks amounts before saving a report |
+| v1.12.2 (`b5b98da4`) | The PostgreSQL example checks amounts before saving a report |
+| v1.13.0 | Also `csv` to create a local SQLite export worker |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.12.2 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.13.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.12.2 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.2) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.13.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.13.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.12.2
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.13.0
 ```
 
 ## Where can the report run?
@@ -47,7 +49,7 @@ If a report must finish after the tab closes, ask whether it needs live data and
 
 [Check the extension](#check-the-tools) first. Keep older installs and skip this command there. With v1.9.0 or later, offer `gh first-worker where --demo` for a synthetic report. Expect `local_worker` for the sample. Ask before running commands.
 
-For the actual decision, review the seven answers in `gh first-worker --help` with the developer. Pipe only those answers to `gh first-worker where`. Never include code or records. Use [the field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.12.2/README.md#where-should-a-report-run) with permission to contact GitHub.
+For the actual decision, review the seven answers in `gh first-worker --help` with the developer. Pipe only those answers to `gh first-worker where`. Never include code or records. Use [the field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#where-should-a-report-run) with permission to contact GitHub.
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
@@ -174,6 +176,8 @@ If a developer already staged and compared a 120-second calculation, ask before 
 For a lost submission reply, skip setup and deployment. With v1.12.0 or later and permission to inspect the original private folder, wait for the writer to stop and run `gh first-worker inspect-trial "$records"` on the same machine and account. Never use a backup. Exit 0 only recovers a local run ID. Keep it private. Exit 1 means prepared, unknown or unreadable. Preserve the records and direct the operator to [read the original run](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md#read-the-original-records). Never request a key in chat or submit again.
 
 ## Check an existing job
+
+For a CSV export, ask before reading the original `first-export/` directory. Never repeat `work-next` to recover a reply. Use the original ID, for example `node worker.mjs status november`. Stop on an error or a different ID or month. If pending, check for another worker. When none is running, ask before finishing just this request with `node worker.mjs work november`. For a lost file receipt after success, check `node save-csv.mjs --help`. If it lists `--check`, use the original details, for example `node save-csv.mjs --check november 2026-11 november.csv`. Only `verified` confirms the saved bytes. Leave the file alone.
 
 For an app request, use its authenticated read path. For a local request, ask the operator for the original trusted folder, disk, ID and exact input file. Stop if any are unknown. Another queue can return a different job. Never run `init`, `prepare-state` or `request` to recover a receipt.
 

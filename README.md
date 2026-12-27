@@ -14,6 +14,8 @@ Want a worker ready when the first request arrives? [Start the worker before the
 
 Lost a reply? [Read the original receipt](#recover-a-saved-request) before starting another job. Already finished a report locally? [Try it as a Primitive job](#try-a-finished-report-as-a-primitive-job) on your machine without uploading it.
 
+Need a file after the terminal closes? [Save a CSV and check the original copy](#save-a-csv).
+
 The SQLite examples need **one machine with persistent local storage**. On separate machines, [try a PostgreSQL report](#check-orders-in-postgresql).
 
 Keep quick work in the request when cancellation is safe. If your worker meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
@@ -32,11 +34,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Create a PostgreSQL report](#check-orders-in-postgresql) with v1.10.0 or later.
 - [Run a longer report on a closed month](#check-orders-in-postgresql) with v1.11.0 or later.
 - [Check a development project](#check-a-45-second-report) and [recover a trial ID](#recover-a-trial-id-after-a-lost-reply) with v1.12.0 or later.
+- [Create a CSV worker](#save-a-csv) with v1.13.0 or later.
 
-For a new install, use [v1.12.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.2).
+For a new install, use [v1.13.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.13.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.12.2
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.13.0
 gh first-worker --help
 ```
 
@@ -96,6 +99,42 @@ node demo.mjs work-closed-month
 ```
 
 The worker renews its lease for up to 30 minutes per attempt, including the final save. The sample fits on one page. With either worker, run `node demo.mjs status` and expect two exceptions among Alice’s five November orders.
+
+## Save a CSV
+
+For a new export with sample data, start in a private directory on a local disk that supports hard links. With v1.13.0 or later, create the worker, then review [the files](vendor/first-worker/examples/first-export/) before running them.
+
+```sh
+gh first-worker csv
+```
+
+From the same directory, run the sample once. Stop on any error.
+
+```sh
+cd first-export &&
+node --test worker.test.mjs &&
+node worker.mjs request november 2026-11 &&
+node worker.mjs work november &&
+node save-csv.mjs november 2026-11 november.csv
+```
+
+Expect `saved` and 100,000 rows. SQLite keeps the finished result. The file is a separate copy.
+
+### Check a saved CSV
+
+Lost a reply? Return to the directory containing the original `first-export.sqlite`. Use your saved ID, month and filename. Never repeat `work-next` to recover a reply. It could start another export.
+
+```sh
+node worker.mjs status november
+```
+
+Stop on error or a different ID or month. If `pending`, check whether another worker is running. If none is, `node worker.mjs work november` finishes just this request. Check its status again. If `november` for `2026-11` succeeded and you lost the **save** reply, compare the existing file. For an older worker, first check that `node save-csv.mjs --help` lists `--check`.
+
+```sh
+node save-csv.mjs --check november 2026-11 november.csv
+```
+
+Only `verified` confirms an exact copy of the stored bytes. The check never writes a file or runs a job. If the check fails, leave the file alone.
 
 ## Try one job
 
@@ -205,7 +244,7 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.12.2 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.12.2), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.13.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.13.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -213,20 +252,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.12.2 covers placement, choosing a PostgreSQL worker, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.13.0 covers placement, choosing a PostgreSQL worker, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.12.2
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.13.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.12.2 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.13.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.12.2` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.13.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -317,6 +356,8 @@ node first-job/worker.mjs summary
 Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose the worker reply, check again with `confirm`. A timeout can happen after a successful write.
 
 ## Recover a saved request
+
+For `first-export/`, [check the saved CSV](#check-a-saved-csv) instead.
 
 After a lost reply, open a terminal in the original app directory on the same disk. For the invoice sample that's `invoice-worker/`. Use the trusted worker that accepted the request. **If you don't know which one, stop.** Two folders can hold the same ID and input with different answers.
 
