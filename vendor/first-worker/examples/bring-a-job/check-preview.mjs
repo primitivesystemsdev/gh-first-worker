@@ -2,6 +2,7 @@
 import { hash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseJobInput, toStagedInput } from "../check-job-input.mjs";
 
 class CheckError extends Error {}
 const problems = [];
@@ -67,7 +68,7 @@ function checkTarget({ target, planId }, projectId) {
 }
 
 // A deployment can cost nothing while each run still reserves credit.
-function checkCredit(validate, preview, limit, timeout) {
+function checkCredit(validate, preview, limit, timeout, requireRate) {
   const reserved = timeout + 60;
   const valid = [["VALIDATE_JSON", validate], ["PREVIEW_JSON", preview]].map(([label, estimate]) => {
     const ok = typeof estimate?.priceRevision === "string" && estimate.priceRevision.trim() !== "" &&
@@ -81,8 +82,8 @@ function checkCredit(validate, preview, limit, timeout) {
     expect(false, "The priceRevision or maxCreditMicroUsd differs between previews. Repeat both with CLI 0.2.0.");
     return "";
   }
-  // Longer runs must match the public CLI 0.2.0 schedule, 100 micro-USD per reserved second.
-  if (timeout > 30 && (priceRevision !== "usage-usd-1" || maxCreditMicroUsd !== reserved * 100)) {
+  // Trial settings require the CLI 0.2.0 schedule even at the 30-second default.
+  if (requireRate && (priceRevision !== "usage-usd-1" || maxCreditMicroUsd !== reserved * 100)) {
     expect(false, `A ${timeout}-second limit needs priceRevision usage-usd-1 and maxCreditMicroUsd of ${reserved * 100} in both previews. Repeat both with CLI 0.2.0. Stop if they still differ.`);
     return "";
   }
@@ -95,7 +96,7 @@ function checkCredit(validate, preview, limit, timeout) {
   return `${extended}\nThe saved estimates show no added deployment cost, but one run reserves ${reserved} seconds and up to ${maxCreditMicroUsd} micro-USD of credit.\nThat is within your limit of ${limit} micro-USD. This offline check did not contact an account, check a balance or approve a run.`;
 }
 
-function compare([stage, validatePath, previewPath, ...extra]) {
+function previewOptions([stage, validatePath, previewPath, ...extra]) {
   const timeoutText = extra[0] === "--timeout-seconds" ? extra.splice(0, 2)[1] : "30";
   const targeted = extra.length === 4 && extra[2] === "--development-project";
   const capped = (extra.length === 2 || targeted) && extra[0] === "--max-credit-micro-usd";
@@ -109,7 +110,56 @@ function compare([stage, validatePath, previewPath, ...extra]) {
   }
   const limit = capped ? parseLimit(extra[1]) : null;
   const projectId = targeted ? parseProject(extra[3]) : null;
-  const comparison = parse(readStaged(stage, "comparison.json"), "comparison.json");
+  return { stage, validatePath, previewPath, timeout, limit, projectId };
+}
+
+function trialOptions([scratch, records, input, flag, amount, mode, ...extra]) {
+  if (!scratch || !records || !input || flag !== "--max-credit-micro-usd" || amount === undefined ||
+    (mode !== undefined && mode !== "--terminal") || extra.length) {
+    failureCode = 2;
+    stop("Use --trial-settings SCRATCH RECORDS INPUT_FILE --max-credit-micro-usd LIMIT [--terminal].");
+  }
+  const limit = parseLimit(amount);
+  const stage = join(scratch, "review");
+  for (const dir of [scratch, stage, records]) {
+    if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) stop("Check the scratch, review and records directories. Avoid links.");
+  }
+  for (const file of ["deployed.json", "trial.sqlite"]) {
+    if (lstatSync(join(records, file), { throwIfNoEntry: false })) {
+      stop("Check the existing deployment or trial. Do not repeat an upload or submission.");
+    }
+  }
+  return {
+    stage, validatePath: join(scratch, "validate.json"), previewPath: join(scratch, "preview.json"),
+    limit, trial: { records, input, terminal: mode === "--terminal" },
+  };
+}
+
+function trialFile(path, label, maxBytes) {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat?.isFile() || stat.size > maxBytes) stop(`${label} must be a regular file no larger than ${maxBytes} bytes.`);
+  return read(path, label);
+}
+
+function checkAnswer({ records, input }, bytes, comparison) {
+  if (!readStaged(records, "comparison.json").equals(bytes)) stop("The saved comparison.json differs from the stage.");
+  const original = trialFile(input, "INPUT_FILE", 262144);
+  if (hash("sha256", original) !== comparison.inputSha256) stop("Use the exact original input bytes.");
+  let value;
+  try { value = toStagedInput(parseJobInput(original), comparison.inputEnvelope); }
+  catch { stop("Check the original JSON and the staged input envelope."); }
+  if (Buffer.byteLength(JSON.stringify({ input: value })) > 262144) stop("The wrapped request exceeds 256 KiB.");
+  // result-checked writes up to 64 KiB of inline JSON followed by a newline.
+  const answer = parse(trialFile(join(records, "result.json"), "result.json", 65536 + 1), "result.json");
+  const json = JSON.stringify(answer);
+  if (answer == null || answer.artifactId || Buffer.byteLength(json) > 65536 || hash("sha256", json) !== comparison.resultSha256) {
+    stop("Check result.json. Use the matching inline answer, up to 64 KiB.");
+  }
+}
+
+function compare({ stage, validatePath, previewPath, timeout, limit, projectId, trial }) {
+  const bytes = readStaged(stage, "comparison.json");
+  const comparison = parse(bytes, "comparison.json");
   const name = comparison?.name;
   if (typeof name !== "string" || !/^[a-z][a-z0-9-]{0,30}$/.test(name) || name === "calculation") {
     stop("comparison.json needs a valid job name starting with a lowercase letter followed by up to 30 lowercase letters, digits or hyphens. It cannot be calculation.");
@@ -127,6 +177,11 @@ function compare([stage, validatePath, previewPath, ...extra]) {
   // Parse the same bytes that were hashed. Invalid JSON fails the check below.
   let settings;
   try { settings = JSON.parse(files[1].data); } catch {}
+  if (trial) {
+    timeout = settings?.timeoutSeconds;
+    if (!Number.isInteger(timeout) || timeout < 30 || timeout > 3600) stop("Check the staged timeout. Use 30 to 3600 whole seconds.");
+    if (!trial.terminal && timeout > 120) stop("The Next.js example accepts at most 120 seconds.");
+  }
   expect(settings?.name === name && settings.timeoutSeconds === timeout && settings.maxAttempts === 1,
     `jobs/${name}.json must set name ${name}, timeoutSeconds ${timeout} and maxAttempts 1. Use the same --timeout-seconds as when staging, or stage the job again.`);
 
@@ -141,7 +196,7 @@ function compare([stage, validatePath, previewPath, ...extra]) {
 
   const [local, plan] = [["VALIDATE_JSON", validatePath, "validate", "validate"],
     ["PREVIEW_JSON", previewPath, "deploy", "deploy --dry-run"]].map(([label, path, operation, command]) => {
-    const record = parse(read(path, label), label);
+    const record = parse(trial ? trialFile(path, label, 1024 * 1024) : read(path, label), label);
     if (record?.schemaVersion !== 1 || record.operation !== operation || record.status !== "preview" ||
       record.mode !== "offline" || record.backend !== "local-process") {
       stop(`${label} is not offline ${command} output. Check the argument order or save it again.`);
@@ -159,8 +214,13 @@ function compare([stage, validatePath, previewPath, ...extra]) {
   for (const [key, label, valid] of [["bytes", "Bundle size", isSize], ["digest", "Bundle hash", isHash], ["bodyHash", "Upload body hash", isHash]]) {
     expect(valid(local[key]) && local[key] === plan[key], `${label} is invalid or differs between previews. Repeat both with the same stage, CLI 0.2.0 and esbuild 0.28.2.`);
   }
-  const credit = capped ? checkCredit(local, plan, limit, timeout) : "";
-  if (targeted) checkTarget(plan, projectId);
+  const credit = limit !== null ? checkCredit(local, plan, limit, timeout, timeout > 30 || !!trial) : "";
+  if (projectId) checkTarget(plan, projectId);
+  if (trial) {
+    if (problems.length) return;
+    checkAnswer(trial, bytes, comparison);
+    return `${name} ${timeout} ${local.maxCreditMicroUsd}`;
+  }
   const envelope = comparison.inputEnvelope === "items"
     ? "\nThe staged job takes an items array. Keep the original array for local comparison."
     : "";
@@ -168,7 +228,10 @@ function compare([stage, validatePath, previewPath, ...extra]) {
 }
 
 let result;
-try { result = compare(process.argv.slice(2)); } catch (error) {
+try {
+  const args = process.argv.slice(2);
+  result = compare(args[0] === "--trial-settings" ? trialOptions(args.slice(1)) : previewOptions(args));
+} catch (error) {
   problems.push(error instanceof CheckError ? error.message : "Could not finish the comparison. Check the saved files.");
 }
 if (problems.length) {

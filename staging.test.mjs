@@ -1,9 +1,9 @@
-// Offline tests for stage, compare and check-preview. Preview records are synthetic.
+// Offline tests for stage, compare, check-preview and trial-settings routing. Preview records are synthetic.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { hash } from "node:crypto";
 import {
-  appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
+  appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -129,6 +129,31 @@ test("use the staged timeout for comparison and preview checks", t => {
   check(limit, { status: 2 }); // Above 30 seconds, the package also requires a credit limit.
 });
 
+test("trial-settings checks the saved invoice with the packaged worker", t => {
+  const { app, sample, stage, compare } = completedInvoice(t);
+  const timeout = [time, "300"];
+  stage(timeout);
+  assert.deepEqual(JSON.parse(compare(timeout).stdout), matched);
+  savePreviews(app, 300);
+  renameSync(join(app, folder), join(app, "review"));
+  const records = join(app, "private records");
+  mkdirSync(records, { mode: 0o700 });
+  copyFileSync(join(app, "review/comparison.json"), join(records, "comparison.json"));
+  const result = run("first-job/worker.mjs", ["result-checked", "demo-1"], { cwd: app, input: sample });
+  writeFileSync(join(records, "result.json"), result.stdout);
+
+  const args = ["trial-settings", ".", records, "sample.json", cap, "36001"];
+  const rejected = values => run(extension, values, { cwd: app, status: 1 });
+  assert.match(rejected(args).stderr, /120 seconds/);
+  args.push("--terminal");
+  assert.match(rejected(args.with(5, "0")).stderr, /exceeds/);
+  const checked = run(extension, args, { cwd: app, input: "ignored" });
+  assert.deepEqual([checked.stdout, checked.stderr], [`${job} 300 36000\n`, ""]);
+  appendFileSync(join(app, "sample.json"), " ");
+  assert.equal(rejected(args).stdout, "");
+  assert(!existsSync(join(records, "trial.sqlite")));
+});
+
 test("check-preview can check just the deploy destination without printing IDs", t => {
   const { app, stage, check } = completedInvoice(t);
   const options = [time, "120", cap, "18000"];
@@ -204,6 +229,7 @@ const stageArgs = ["stage", "demo-1", job, "new review"];
 const compareArgs = ["compare", folder];
 const checkArgs = ["check-preview", folder, "validate.json", "preview.json"];
 const commands = [stageArgs, compareArgs, checkArgs];
+const trialArgs = ["trial-settings", "private scratch", "private records", "sample.json"];
 
 // Copy only the extension. The stub replaces the package, so no real mode can start.
 function stubbed(t) {
@@ -215,13 +241,13 @@ function stubbed(t) {
   writeFileSync(join(examples, "first-worker.mjs"), `
     import { readFileSync, writeFileSync } from "node:fs";
     writeFileSync(new URL("./launched", import.meta.url), "");
-    const report = { args: process.argv.slice(2), stdin: readFileSync(0, "utf8"), leaked: "LEAK_CHECK" in process.env };
+    const report = { args: process.argv.slice(2), stdin: readFileSync(0, "utf8"), leaked: ["LEAK_CHECK", "GH_TOKEN", "JOBS_API_KEY"].some(key => key in process.env) };
     console.log(JSON.stringify(report));
     console.error("package stderr");
     process.exitCode = 7;
   `);
   // Set a variable inside the extension process to show that its child does not inherit it.
-  const nodeFlags = ["--import", 'data:text/javascript,process.env.LEAK_CHECK="1"'];
+  const nodeFlags = ["--import", 'data:text/javascript,process.env.LEAK_CHECK=process.env.GH_TOKEN=process.env.JOBS_API_KEY="synthetic"'];
   return {
     launched: () => existsSync(join(examples, "launched")),
     call: (args, status) => run(script, args, { cwd: directory, input: "original bytes\n", status, nodeFlags }),
@@ -238,6 +264,9 @@ test("map each command to one package flag with its streams and exit code", t =>
       [], [time, "30"], [cap, "0"], [time, "3600", cap, "9007199254740991"],
       [cap, "9000", projectFlag, projectId], [time, "120", cap, "18000", projectFlag, projectId],
     ]],
+    [trialArgs, "--trial-settings", "", [
+      [cap, "0"], [cap, "1"], [cap, "9007199254740991"], [cap, "18000", "--terminal"],
+    ]],
   ]) {
     for (const extra of options) {
       const child = call([...command, ...extra], 7);
@@ -246,6 +275,27 @@ test("map each command to one package flag with its streams and exit code", t =>
     }
   }
   assert(launched());
+});
+
+test("trial-settings rejects malformed or repeated arguments before starting the package", t => {
+  const { call, launched } = stubbed(t);
+  const valid = [...trialArgs, cap, "1"];
+  const badLimits = ["", "-1", "+1", "01", "1.5", "1e3", "1\n", "9007199254740992"];
+  for (const args of [
+    ...[1, 2, 3].flatMap(index => [valid.toSpliced(index, 1), valid.with(index, ""), valid.with(index, "-x")]),
+    ...[[], [cap], [`${cap}=1`], ["--terminal"], ["--terminal", cap, "1"], [time, "60", cap, "1"],
+      ...badLimits.map(value => [cap, value])].map(ending => [...trialArgs, ...ending]),
+    ...[["extra"], [""], [cap, "1"], ["--terminal=true"], ["--terminal", "--terminal"], ["--terminal", "extra"],
+      ["--terminal", cap, "1"], [time, "60"], ["--name", "v2"], [projectFlag, projectId],
+    ].map(ending => [...valid, ...ending]),
+    ["trial-settings", cap, "1", ...trialArgs.slice(1)], ["--trial-settings", ...valid.slice(1)],
+    [...checkArgs, cap, "1", "--terminal"],
+  ]) {
+    const result = call(args, 2);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /^Unsupported arguments\./);
+    assert(!launched(), `Started the package for ${JSON.stringify(args)}`);
+  }
 });
 
 test("reject other arguments before starting the package", t => {

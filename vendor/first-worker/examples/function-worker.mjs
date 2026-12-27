@@ -92,7 +92,7 @@ function queuePath(separate) {
       throw new Problem("Found state beside worker.mjs, but job.json does not select it. No queue was opened. " +
         "Restore the job.json generated with --separate-state, or remove the unexpected mount.");
     }
-    return join(root, "requests.sqlite");
+    return databasePath(root);
   }
   // lstat reports a symbolic link as a link, even when it points to a directory.
   if (!folder?.isDirectory()) {
@@ -103,16 +103,22 @@ function queuePath(separate) {
     throw new Problem("Found SQLite files beside worker.mjs, but this worker uses only state/. No queue was opened. " +
       "Keep the older queue with its original worker.");
   }
+  return databasePath(state);
+}
+
+// Even work-next opens SQLite for writing. Opening a new database over a
+// partial restore can discard the original journal and report an empty queue.
+function databasePath(directory) {
   const found = queueFiles.filter((name) => {
-    const file = inspect(join(state, name));
-    if (file && !file.isFile()) throw new Problem("Use only regular SQLite files in state/. No queue was opened.");
+    const file = inspect(join(directory, name));
+    if (file && !file.isFile()) throw new Problem("Use only regular SQLite files in the queue directory. No queue was opened.");
     return file;
   });
   if (found.length && !found.includes("requests.sqlite")) {
-    throw new Problem("state/ has a SQLite sidecar but no requests.sqlite. No queue was opened. " +
+    throw new Problem("Found a SQLite sidecar but no requests.sqlite. No queue was opened. " +
       "Restore all the files together.");
   }
-  return join(state, "requests.sqlite");
+  return join(directory, "requests.sqlite");
 }
 
 const otherJob = "The queue in state/ is unrecognized or belongs to another job definition. " +

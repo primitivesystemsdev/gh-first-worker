@@ -17,7 +17,7 @@ import { checkStdinSample, workerRuntimeError } from "./check-job-input.mjs";
 const hostedGuide = "https://github.com/primitivesystemsdev/examples/blob/main/docs/hosted-export.md#try-the-export-without-cloning-the-repo";
 const tanstackGuide = "https://github.com/primitivesystemsdev/examples/blob/87ce10ce4675ed6839a35be0d950fa152965374a/examples/tanstack-postgres/README.md";
 const nextjsGuide = "https://github.com/primitivesystemsdev/examples/blob/c1dea2ef9af7f901d3c9f58c6ffd218f0d8a417e/examples/next-postgres/README.md";
-const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres [--tanstack | --nextjs] | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --inspect-trial RECORDS_DIRECTORY | --run-free-sample [--save-csv NEW_FILE] | --help]
+const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres [--tanstack | --nextjs] | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --trial-settings ... | --inspect-trial RECORDS_DIRECTORY | --run-free-sample [--save-csv NEW_FILE] | --help]
 
 The SQLite examples need a private disk that survives restarts. Both the app
 and worker must share it. A serverless app's disk is disposable and can lose the queue.
@@ -127,6 +127,13 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           PREVIEW_JSON targets that project in development on primitivesystems.dev.
           The ID is prj_ followed by 32 lowercase hex characters.
           This stays offline. It never checks an account or approves a run.
+  --trial-settings SCRATCH RECORDS INPUT_FILE --max-credit-micro-usd LIMIT [--terminal]
+          After a local match, check SCRATCH/review, SCRATCH/validate.json and
+          SCRATCH/preview.json against the input and saved answer in RECORDS.
+          Print the job name, timeout in seconds and estimate in micro-USD on
+          one line separated by spaces. Use --terminal for the terminal helper
+          (up to 3600 seconds). The Next.js example stops at 120 seconds.
+          Offline and read-only. This does not check a destination or approve a run.
   --inspect-trial RECORDS_DIRECTORY
           Lost a reply from the hosted terminal trial? Wait for the writer to stop.
           Read trial.sqlite offline without a key on macOS or Linux. Use the original
@@ -778,6 +785,7 @@ const trials = new Map([
   ["--stage-job", { file: "stage.mjs", count: 3 }],
   ["--compare-job", { file: "replay.mjs", count: 1 }],
   ["--check-preview", { file: "check-preview.mjs", count: 3 }],
+  ["--trial-settings", { file: "check-preview.mjs", count: 3, keepCommand: true }],
 ]);
 const args = process.argv.slice(2);
 // Accept this flag only at the end. Anywhere else, it fails the checks below.
@@ -806,6 +814,10 @@ function trialArguments({ count }) {
   if (command === "--check-entry" && !values.length) return true;
   if (values.length < count || values.slice(0, count).some(value => !value || value.startsWith("-"))) return false;
   const extra = values.slice(count);
+  if (command === "--trial-settings") {
+    return extra[0] === "--max-credit-micro-usd" &&
+      (extra.length === 2 || (extra.length === 3 && extra[2] === "--terminal"));
+  }
   if (command === "--stage-job" && extra[0] === "--name" && extra.length >= 2 && label.test(extra[1])) {
     extra.splice(0, 2);
   }
@@ -832,7 +844,8 @@ if (!custom && !example && !forecast && !postgres && (separate || (!simple && !v
   }
 } else if (trial) {
   const file = fileURLToPath(new URL("./bring-a-job/" + trial.file, import.meta.url));
-  const child = spawnSync(process.execPath, [...(trial.flags ?? []), file, ...args.slice(1)], { stdio: "inherit", env: {} });
+  const values = trial.keepCommand ? args : args.slice(1);
+  const child = spawnSync(process.execPath, [...(trial.flags ?? []), file, ...values], { stdio: "inherit", env: {} });
   if (child.status === null) console.error("Could not complete the local job command.");
   process.exitCode = child.status ?? 1;
 } else if (placing || sizing) {

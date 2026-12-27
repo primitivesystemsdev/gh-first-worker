@@ -6,6 +6,8 @@ Use Node 24.24+ on 24.x or 26.15.1+ on 26.x in a private local directory. The wo
 
 ## Lost a reply?
 
+If you restored a backup, check for `first-export.sqlite` before starting the app or worker. If only `first-export.sqlite-journal`, `first-export.sqlite-wal` or `first-export.sqlite-shm` remains, keep those files together. Locate the original directory or a consistent backup. Don't start a new export to look for a missing one.
+
 You can check a saved export with the files you already have. If you generated this worker with `@primitivesystemsdev/first-worker@0.38.0` or the TanStack add-on, you may see a message saying it’s safe to repeat the command. **Don’t repeat `work-next` to recover a reply.** It can start a different export.
 
 Return to the directory containing the original `first-export.sqlite`. Use your saved ID in place of `november`.
