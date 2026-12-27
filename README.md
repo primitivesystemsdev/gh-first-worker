@@ -45,11 +45,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - Check a saved file after a lost reply with `check-text` in v1.19.0 or later.
 - [Compare two order periods](#compare-two-order-periods) with v1.20.0 or later.
 - [Try a function with `--input-file`](#try-a-csv-from-a-file) in v1.21.0 or later.
+- [Set up a new entry after a module error](#use-your-own-function) with the named command printed by the worker in v1.22.0 or later.
 
-For a new install, use [v1.21.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.21.0).
+For a new install, use [v1.22.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.22.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.21.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.22.0
 gh first-worker --help
 ```
 
@@ -286,7 +287,7 @@ Expect `"result":"request,ms\n2,225\n4,335\n"` and one completion. The 200 ms re
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.21.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.21.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.22.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.22.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -294,20 +295,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.21.0 covers CSV files, placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.22.0 covers CSV files, placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.21.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.22.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.21.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.22.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.21.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.22.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -431,7 +432,7 @@ Use an unused `.csv` or `.txt` name in the current directory on a disk that supp
 gh first-worker check-text demo-1 sample.json report.csv --name v2
 ```
 
-Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0 through v1.21.0 and npm first-worker 0.46.0 through 0.50.0. It never runs the calculation or writes a file.
+Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0 through v1.22.0 and npm first-worker 0.46.0 through 0.51.0. It never runs the calculation or writes a file.
 
 `"status":"verified"` means every byte matches, including line endings. It includes the file size and SHA-256. On failure, keep the original files and [check the request](#recover-a-saved-request). Do not rerun setup or submit again.
 
@@ -673,7 +674,11 @@ After a default `init`, run `gh first-worker check` without a path to compare th
 
 ## Use your own function
 
-From the package that owns the function, choose **one** setup command. The entry file must be a regular `.ts`, `.mts` or `.mjs` file in the project with a named export. Quote the argument and include `./`.
+**The trial worked but `check-module` failed?** The trial runs an `.mts` copy. Your own `.ts` entry may sit under a nearer CommonJS `package.json`. If you already sent a request, [check the original worker](#recover-a-saved-request) and keep that directory. A new worker cannot recover it.
+
+For a new calculation, review a separate `.mts` copy and choose an unused name. In v1.22.0 the named form printed by the worker also works in GitHub CLI. For example, `gh first-worker --init --from './src/tray plan.mts#buildReport' --name bakery` creates `first-job-bakery/`. Append `--separate-state` only if you want that layout. After reviewing the code, check it with `node first-job-bakery/worker.mjs check-module` before saving anything. Older versions with named workers use `gh first-worker init './src/tray plan.mts#buildReport' --name bakery`.
+
+For a fresh setup, choose **one** command in the package that owns the function. The entry file must be a regular `.ts`, `.mts` or `.mjs` file in the project with a named export. Quote the argument and include `./`.
 
 | If you want to | Run |
 | --- | --- |

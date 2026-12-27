@@ -100,6 +100,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker where [--demo]", "gh first-worker where --demo", "existingQueueMeetsDeadline",
       "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
       "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
+      "gh first-worker --init --from ./src/report.mts#buildReport --name LABEL [--separate-state]",
       "gh first-worker try", "[--name LABEL] [--separate-state]", "Use the same --name for init and stage", "init creates first-job/",
       "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
@@ -132,6 +133,12 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["postgres", "work"], ["postgres", "work-closed-month"], ["work-closed-month"],
     ["postgres", "--vscode"], ["postgres", "--separate-state"], ["postgres", "other-directory"],
     ["postgres", "--run-free-sample"], ["postgres", "--save-csv", "orders.csv"],
+    ["--init", "--from", spec], ["--init", "--from", spec, "--separate-state"],
+    ["--init", "--from", spec, "--name"], ["--init", "--from", spec, "--name", "../v2"],
+    ["--init", "--from", spec, "--name", "v2", "--name", "v3"],
+    ["--init", "--from", spec, "--separate-state", "--name", "v2"],
+    ["--init", "--from", spec, "--name", "v2", "--separate-state", "--separate-state"],
+    ["--init", "--from", spec, "--name", "v2", "--run-free-sample"],
     ["forecast", "--separate-state"], ["init"], ["init", "--run-free-sample"], ["init", "--from", spec],
     ["init", "--separate-state", spec], ["init", spec, "--run-free-sample"], ["init", spec, "--name"],
     ...["", "-v2", "../v2", "V2", "a".repeat(33)].map(label => ["init", spec, "--name", label]),
@@ -291,6 +298,8 @@ test("passes only the allowed arguments, with cwd and an empty environment", (t)
     [["init", spec, "--name", "v2"], ["--init", "--from", spec, "--name", "v2"]],
     [["init", spec, "--name", "v2", "--separate-state"], ["--init", "--from", spec, "--name", "v2", "--separate-state"]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
+    [["--init", "--from", spec, "--name", "v2"], ["--init", "--from", spec, "--name", "v2"]],
+    [["--init", "--from", spec, "--name", "v2", "--separate-state"], ["--init", "--from", spec, "--name", "v2", "--separate-state"]],
     [["check"], ["--check-entry"]],
     [["check", spec], ["--check-entry", spec]],
     [["check", "./src/job.mts#report"], ["--check-entry", "./src/job.mts#report"]],
@@ -350,6 +359,8 @@ test("never overwrites an existing directory", (t) => {
     [["csv"], "first-export"],
     [["init", spec], "first-job"], [["init", spec, "--separate-state"], "first-job"],
     [["init", spec, "--name", "v2"], "first-job-v2"],
+    [["--init", "--from", spec, "--name", "v2"], "first-job-v2"],
+    [["--init", "--from", spec, "--name", "v2", "--separate-state"], "first-job-v2"],
     [["init", spec, "--name", "v2", "--separate-state"], "first-job-v2"],
   ]) {
     const target = join(app, directory);
@@ -695,6 +706,27 @@ test("invoice --vscode reports failures and leaves what setup created", (t) => {
   }
 });
 
+test("the generated revision command can use a new .mts file in a nested CommonJS package", (t) => {
+  const app = temp(t);
+  addReport(app, "export function buildReport(count: number) { return Math.ceil(count / 12); }\n");
+  writeFileSync(join(app, "src/package.json"), '{"type":"commonjs"}\n');
+  succeeded(run(app, ["init", spec, "--separate-state"]));
+  const original = join(app, "first-job");
+  const before = snapshot(original);
+  const failed = exec(process.execPath, ["first-job/worker.mjs", "check-module"], app);
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /--init --from FILE#EXPORT --name LABEL --separate-state/);
+
+  cpSync(join(app, "src/report.ts"), join(app, "src/tray plan.mts"));
+  const entry = "./src/tray plan.mts#buildReport";
+  const args = ["--init", "--from", entry, "--name", "bakery", "--separate-state"];
+  succeeded(run(app, args));
+  const worker = "first-job-bakery/worker.mjs";
+  assert.equal(JSON.parse(succeeded(exec(process.execPath, [worker, "check-module"], app))).status, "loaded");
+  assert.equal(existsSync(join(app, "first-job-bakery/state/requests.sqlite")), false);
+  assert.deepEqual(snapshot(original), before);
+});
+
 test("init creates files without importing the module", (t) => {
   const source = `import { writeFileSync } from "node:fs";
 writeFileSync(new URL("../imported", import.meta.url), "yes");
@@ -954,6 +986,8 @@ writeFileSync("child.json", JSON.stringify({
     [["init", spec, "--name", "v2"], ["--init", "--from", spec, "--name", "v2"]],
     [["init", spec, "--name", "v2", "--separate-state"], ["--init", "--from", spec, "--name", "v2", "--separate-state"]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
+    [["--init", "--from", spec, "--name", "v2"], ["--init", "--from", spec, "--name", "v2"]],
+    [["--init", "--from", spec, "--name", "v2", "--separate-state"], ["--init", "--from", spec, "--name", "v2", "--separate-state"]],
     [["check"], ["--check-entry"]],
     [["check", spec], ["--check-entry", spec]],
   ]) {
