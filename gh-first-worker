@@ -11,6 +11,7 @@ const usage = `Usage:
   gh first-worker try './src/report.ts#buildReport' < sample.json
   gh first-worker invoice [--vscode]
   gh first-worker forecast
+  gh first-worker csv
   gh first-worker postgres
   gh first-worker init ./src/report.ts#buildReport [--separate-state]
   gh first-worker check [./src/job.ts#report]
@@ -56,6 +57,7 @@ Each setup command creates one new directory in the current directory.
   invoice   invoice-worker/   worker in invoice-worker/first-job/
             --vscode adds manual tasks in invoice-worker/.vscode/tasks.json
   forecast  forecast-worker/  worker in forecast-worker/first-job/
+  csv       first-export/     SQLite export with sample data
   postgres  postgres-worker/  month-end report and HTTP routes in server/
             Setup never installs pg or connects to a database.
             Follow server/README.md and confirm the request is pending.
@@ -70,6 +72,15 @@ code or save a request. It fails if the directory already exists.
 Review the files, then follow the printed steps to start work yourself.
 Only stage accepts --name here. init creates first-job/ and cannot create a
 named worker. Use stage and compare for --stage-job and --compare-job.
+
+Lost a CSV reply? Use the original first-export/ directory, ID, month and
+filename. For the November sample, run
+  node worker.mjs status november
+Never repeat work-next to recover a reply. Stop on an error or a different
+ID or month. If pending, check for another worker. To finish only the
+November sample when no worker is running, use node worker.mjs work november.
+After success, compare an existing copy with the saved bytes.
+  node save-csv.mjs --check november 2026-11 november.csv
 
 Lost a reply? Check the original worker, disk, ID and input. For example,
 from the app root, if first-job-v2/ saved demo-1, read its receipt with
@@ -173,6 +184,7 @@ function vendorArgs(args) {
   if (args.length === 1 && command === "invoice") return ["--init", "--example"];
   if (args.length === 2 && command === "invoice" && args[1] === "--vscode") return ["--init", "--example"];
   if (args.length === 1 && command === "forecast") return ["--init", "--forecast"];
+  if (args.length === 1 && command === "csv") return ["--init"];
   if (args.length === 1 && command === "postgres") return ["--init", "--postgres"];
   if (args.length === 1 && command === "check") return ["--check-entry"];
   if (args.length === 2 && command === "check" && /^\.\/[^#]+\.(ts|mts)#[A-Za-z_$][\w$]*$/.test(args[1])) {

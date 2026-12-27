@@ -88,6 +88,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
     const output = succeeded(run(cwd, args, extension));
     for (const text of [
       "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init ${spec}`,
+      "gh first-worker csv", "first-export/", "node worker.mjs status november",
+      "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
       "gh first-worker postgres", "postgres-worker/", "never installs pg or connects to a database",
       "confirm the request is pending", "node demo.mjs work reads them in one query",
       "fixed orders, payments and refunds in a separate queue", "node demo.mjs work-closed-month",
@@ -114,6 +116,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["where", "--run-free-sample"], ["where", "--demo", "--init"], ["where", "--separate-state"],
     ["where", "--vscode"], ["where", "--wait"], ["where", "facts.json"], ["demo", "where"],
     ["invoice", "--run-free-sample"], ["invoice", "--separate-state"], ["invoice", "forecast"],
+    ["--csv"], ["csv", "--check"], ["csv", "work-next"], ["csv", "--run-free-sample"], ["csv", "other-directory"],
     ["--postgres"], ["init", "--postgres"], ["where", "postgres"], ["postgres", "--demo"],
     ["postgres", "work"], ["postgres", "work-closed-month"], ["work-closed-month"],
     ["postgres", "--vscode"], ["postgres", "--separate-state"], ["postgres", "other-directory"],
@@ -266,6 +269,7 @@ test("passes only the allowed arguments, with cwd and an empty environment", (t)
   for (const [args, expected] of [
     [["invoice"], ["--init", "--example"]],
     [["forecast"], ["--init", "--forecast"]],
+    [["csv"], ["--init"]],
     [["postgres"], ["--init", "--postgres"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
@@ -324,6 +328,7 @@ test("never overwrites an existing directory", (t) => {
   addReport(app, "export function buildReport() { return 1; }\n");
   for (const [args, directory] of [
     [["invoice"], "invoice-worker"], [["forecast"], "forecast-worker"], [["postgres"], "postgres-worker"],
+    [["csv"], "first-export"],
     [["init", spec], "first-job"], [["init", spec, "--separate-state"], "first-job"],
   ]) {
     const target = join(app, directory);
@@ -335,6 +340,39 @@ test("never overwrites an existing directory", (t) => {
     assert.deepEqual(readdirSync(target), ["keep.txt"]);
     assert.equal(readFileSync(join(target, "keep.txt"), "utf8"), "original\n");
   }
+});
+
+test("csv recovers the original export without picking up another job or replacing a file", (t) => {
+  const cwd = temp(t);
+  const output = succeeded(run(cwd, ["csv"]));
+  const project = join(cwd, "first-export");
+  assert.deepEqual(readdirSync(cwd), ["first-export"]);
+  assert.equal(lstatSync(project).mode & 0o777, 0o700);
+  assert.equal(existsSync(join(project, "first-export.sqlite")), false);
+  assert.ok(output.includes("node save-csv.mjs november 2026-11 november.csv"));
+
+  const node = (...args) => exec(process.execPath, args, project);
+  const worker = (...args) => JSON.parse(succeeded(node("worker.mjs", ...args)));
+  const save = (...flags) => node("save-csv.mjs", ...flags, "november", "2026-11", "november.csv");
+  worker("request", "november", "2026-11");
+  const pending = worker("request", "december", "2026-12");
+  assert.equal(pending.status, "pending");
+  // Discard both replies. A second work-next would pick up December.
+  succeeded(node("worker.mjs", "work-next"));
+  succeeded(save());
+
+  const receipt = worker("status", "november");
+  assert.equal(receipt.status, "succeeded");
+  const file = join(project, "november.csv");
+  const bytes = readFileSync(file);
+  assert.equal(hash("sha256", bytes), receipt.sha256);
+  assert.deepEqual(JSON.parse(succeeded(save("--check"))), { ...receipt, status: "verified", file: "november.csv" });
+  bytes[0] ^= 1;
+  writeFileSync(file, bytes);
+  assert.equal(save("--check").status, 1);
+  assert.equal(save().status, 1);
+  assert.deepEqual(readFileSync(file), bytes);
+  assert.deepEqual(worker("status", "december"), pending);
 });
 
 test("postgres writes private files and the printed route check needs no install", (t) => {
@@ -739,6 +777,7 @@ writeFileSync("child.json", JSON.stringify({
     [["invoice"], ["--init", "--example"]],
     [["invoice", "--vscode"], ["--init", "--example"]],
     [["forecast"], ["--init", "--forecast"]],
+    [["csv"], ["--init"]],
     [["postgres"], ["--init", "--postgres"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
