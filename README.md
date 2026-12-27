@@ -14,7 +14,7 @@ Want a worker ready when the first request arrives? [Start the worker before the
 
 Lost a reply? [Read the original receipt](#recover-a-saved-request) before starting another job. Already finished a report locally? [Try it as a Primitive job](#try-a-finished-report-as-a-primitive-job) on your machine without uploading it.
 
-Need a file after the terminal closes? [Save the text your function returned](#save-the-text-your-function-returned) or [try the CSV sample](#save-a-csv).
+Need a file after the terminal closes? [Try a CSV from your function](#try-a-csv-from-a-file), [save a finished result](#save-the-text-your-function-returned) or [try the monthly sample](#save-a-csv).
 
 The SQLite examples need **one machine with persistent local storage**. On separate machines, [try a PostgreSQL report](#check-orders-in-postgresql).
 
@@ -44,11 +44,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Save a CSV or text file](#save-the-text-your-function-returned) from your own function with v1.18.0 or later.
 - Check a saved file after a lost reply with `check-text` in v1.19.0 or later.
 - [Compare two order periods](#compare-two-order-periods) with v1.20.0 or later.
+- [Try a function with `--input-file`](#try-a-csv-from-a-file) in v1.21.0 or later.
 
-For a new install, use [v1.20.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.20.0).
+For a new install, use [v1.21.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.21.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.20.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.21.0
 gh first-worker --help
 ```
 
@@ -271,9 +272,21 @@ The command copies the file as an ES module into a private temporary directory. 
 
 If the answer matches, [create a worker you can keep](#use-your-own-function). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For a longer job or a module with runtime dependencies, use that editable worker directly.
 
+### Try a CSV from a file
+
+If your coding tool can't pipe input, use v1.21.0 or later. Look for `try` with `--input-file` in `gh first-worker --help`. Choose a reviewed, regular file under the current directory with no symbolic links. This option ignores stdin even if reading the file fails. On v1.20.0, use stdin as above or skip the temporary trial.
+
+For a fresh trial, review the [slow requests example and both sample files](skills/typescript-background-worker/SKILL.md#save-a-csv-from-a-function). In the directory containing `report.mts` and `sample.json`, use the following command. It executes your code with your permissions.
+
+```sh
+gh first-worker try './report.mts#slowRequests' --input-file sample.json
+```
+
+Expect `"result":"request,ms\n2,225\n4,335\n"` and one completion. The 200 ms request is excluded. The trial removes its temporary queue. If you want a permanent copy, continue at **Keep the file** in the example. For an existing request, [check the original worker](#recover-a-saved-request) instead.
+
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.20.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.20.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.21.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.21.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -281,20 +294,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.20.0 covers placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.21.0 covers CSV files, placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.20.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.21.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.20.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.21.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.20.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.21.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -418,7 +431,7 @@ Use an unused `.csv` or `.txt` name in the current directory on a disk that supp
 gh first-worker check-text demo-1 sample.json report.csv --name v2
 ```
 
-Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0 through v1.20.0 and npm first-worker 0.46.0 through 0.49.0. It never runs the calculation or writes a file.
+Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0 through v1.21.0 and npm first-worker 0.46.0 through 0.50.0. It never runs the calculation or writes a file.
 
 `"status":"verified"` means every byte matches, including line endings. It includes the file size and SHA-256. On failure, keep the original files and [check the request](#recover-a-saved-request). Do not rerun setup or submit again.
 

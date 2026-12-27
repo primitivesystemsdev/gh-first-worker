@@ -9,7 +9,8 @@ license: MIT
 ## Pick the path
 
 - **First report, no worker chosen.** [Check where it can run](#where-can-the-report-run) before considering setup.
-- **New CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
+- **CSV from a TypeScript function.** [Try a sample file and verify the saved CSV](#save-a-csv-from-a-function) without shell redirection.
+- **New monthly CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
 - **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
 - **Existing Next.js or TanStack Start report.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
@@ -42,14 +43,15 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.17.0 (`a7135b4f`) | Also keep a dashboard at `/reports` and use `/api/reports` for the worker |
 | v1.18.0 (`4444d6a5`) | Save a finished string from the original worker with `save-text.mjs` |
 | v1.19.0 (`13c222c7`) | Check an existing CSV or text file against the finished request with `check-text` |
-| v1.20.0 | Also stage a flat record field such as a date range alongside a list of orders |
+| v1.20.0 (`53a0a09e`) | Also stage a flat record field such as a date range alongside a list of orders |
+| v1.21.0 | Also try a function with `--input-file` without shell redirection |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.20.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.21.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.20.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.20.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.21.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.21.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.20.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.21.0
 ```
 
 ## Where can the report run?
@@ -155,6 +157,71 @@ node first-job/worker.mjs work-checked demo-1 --timeout-ms 30000 < sample.json &
 ```
 
 The last line should be `{"hours":2.5}`, now saved in `first-job/requests.sqlite`. Finish pending jobs before editing the function, because the worker rejects a changed entry file.
+
+## Save a CSV from a function
+
+Already saved or unsure? Skip setup. For this example's named worker, jump to **Check the request** below. For any other worker, [check the original](#check-an-existing-job).
+
+For a fresh trial, use the two files from [Agent Skill Exchange](https://github.com/agentskillexchange/skills/blob/f014a89b68acc0982a5ca2374252f3cd0b06124d/skills/recover-a-node-csv-export-after-a-lost-reply/SKILL.md#prepare-a-small-export) before its npm step, or ask to create them in a new private directory on persistent local disk. Stay there. Skip npm and the separate monthly export.
+
+`sample.json` contains `[90,225,200,335]` followed by LF. If starting from scratch, save this equivalent function as `report.mts`.
+
+```ts
+export function slowRequests(times: number[]) {
+  const slow = times.flatMap((ms, i) => ms > 200 ? [`${i + 1},${ms}`] : [])
+  return ["request,ms", ...slow, ""].join("\n")
+}
+```
+
+[Review the function](#review-the-function) and sample. Ask before running code or writing files. Run commands separately and stop on errors. Use v1.20.0 or later for this example. Run `check` first. Offer the temporary trial only on v1.21.0 or later when `gh first-worker --help` lists `try` with `--input-file`. Otherwise skip to **Keep the file** only if the developer wants a persistent worker.
+
+```sh
+gh first-worker check './report.mts#slowRequests'
+```
+
+For the optional trial with file input, run
+
+```sh
+gh first-worker try './report.mts#slowRequests' --input-file sample.json
+```
+
+Expect `request,ms`, `2,225` and `4,335`, each followed by LF. Stop on a mismatch. The temporary trial ignores stdin and removes its queue.
+
+**Keep the file.** For a new request only, confirm the disk supports hard links and there is no `first-job-latency/` or `slow.csv` entry. Get approval for setup.
+
+```sh
+gh first-worker init './report.mts#slowRequests' --name latency
+```
+
+Review the new worker and ask before saving once. Skip the printed `demo-1` exercise.
+
+```sh
+node first-job-latency/worker.mjs request report-1 --input-file sample.json
+```
+
+**Check the request.** In a new terminal or after a lost reply, check from the same directory. Never repeat the request.
+
+```sh
+node first-job-latency/worker.mjs confirm report-1 --input-file sample.json
+```
+
+Only on `pending`, with no active worker and approval to run, finish this request. Skip to saving on `succeeded`. Stop on any other status, including `conflict` with exit code zero.
+
+```sh
+node first-job-latency/worker.mjs work-checked report-1 --input-file sample.json
+```
+
+On success, ask before saving a new file. Skip this step if the file exists or the save reply was lost.
+
+```sh
+node first-job-latency/save-text.mjs report-1 sample.json slow.csv
+```
+
+Check the original file without writing. For this sample, expect `verified`, 23 bytes and SHA-256 `6363a0812c20478c56475b511436393d194ec13c6f9947d77f973919b247ef8c`. On failure, leave the files unchanged.
+
+```sh
+gh first-worker check-text report-1 sample.json slow.csv --name latency
+```
 
 ## Try a finished report as a Primitive job
 

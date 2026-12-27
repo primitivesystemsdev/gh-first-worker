@@ -9,6 +9,7 @@ const usage = `Usage:
   gh first-worker where [--demo]
   gh first-worker demo [--wait]
   gh first-worker try './src/report.ts#buildReport' < sample.json
+  gh first-worker try './src/report.ts#buildReport' --input-file sample.json
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker csv
@@ -49,6 +50,8 @@ the whole file, including top-level code, dynamic import() and require().
   Data    a small synthetic sample, plain JSON in and plain JSON out
   File    one .ts or .mts file inside the current directory, run as .mts, with
           no symbolic links and no static imports except import type
+Use --input-file to read a regular file under the current directory without
+shell redirection. No symbolic links. This ignores stdin, even on failure.
 Source and sample can each be up to 256 KiB. The trial allows 30 seconds for
 reading the sample and running the worker. It copies both files to a new
 private folder, runs the calculation once as job try-1 and removes the folder.
@@ -227,6 +230,10 @@ function jobArgs({ flag, count }, values) {
   return options.length ? undefined : [flag, ...values];
 }
 
+function inputPath(file) {
+  return file && !file.startsWith("-") && !file.startsWith("/") && !file.split("/").includes("..");
+}
+
 // Return the only argument lists the vendored CLI can receive, or undefined.
 function vendorArgs(args) {
   const command = args[0];
@@ -247,7 +254,7 @@ function vendorArgs(args) {
   }
   if (command === "try") {
     // Accept ordinary path components only. The child sees the fixed name of the temporary copy.
-    if (args.length !== 2) return;
+    if (args.length !== 2 && !(args.length === 4 && args[2] === "--input-file" && inputPath(args[3]))) return;
     const match = /^\.\/(?:[\w-](?:[\w. -]*[\w-])?\/)*[\w-][\w. -]*\.m?ts#([A-Za-z_$][\w$]*)$/.exec(args[1]);
     if (!match || /\/node_modules\/|\.d\.m?ts#/.test(args[1])) return;
     return ["--check-entry", `./calculation.mts#${match[1]}`];
@@ -356,11 +363,11 @@ function checkText(vendor, [, id, input, file, , label]) {
 }
 
 // Run the caller's trusted calculation once, from a temporary copy. This is not a sandbox.
-function tryCalculation(entry, checkArgs, file) {
+function tryCalculation(entry, checkArgs, file, inputFile) {
   const { writeFileSync } = process.getBuiltinModule("node:fs");
   const { dirname, join } = process.getBuiltinModule("node:path");
-  if (process.getBuiltinModule("node:tty").isatty(0)) {
-    return fail("Pipe one small synthetic JSON sample into try. Nothing was run.", 1);
+  if (!inputFile && process.getBuiltinModule("node:tty").isatty(0)) {
+    return fail("Pipe one small synthetic JSON sample into try or use --input-file. Nothing was run.", 1);
   }
   let source;
   try {
@@ -378,15 +385,21 @@ function tryCalculation(entry, checkArgs, file) {
     prepare(run, root) {
       writeFileSync(join(root, spec.split("#")[0]), source, { flag: "wx", mode: 0o600 });
       run("Source check", root, [entry, ...checkArgs]);
-      // The child bounds, validates and saves stdin, so a stalled pipe also meets the deadline.
+      // Validate the same bytes we save. Never fall back to stdin for a file.
+      let sample = "inherit";
+      if (inputFile) {
+        try { sample = readSource(inputFile); } catch {
+          throw new Error("Choose a readable sample file up to 256 KiB without symbolic links. Your code was not run.");
+        }
+      }
       run("Sample check", root, [join(dirname(entry), "check-job-input.mjs"), "--save", "sample.json"],
-        "ignore", "inherit");
+        "ignore", sample);
       run("Setup", root, [entry, "--init", "--from", spec]);
     },
     hints: {
       "Source check": "Export this name from one self-contained TypeScript file. " +
         "Static imports are not supported, except import type. Your code was not run.",
-      "Sample check": "Pipe one valid JSON value up to 256 KiB. Your code was not run.",
+      "Sample check": "Provide one valid JSON value up to 256 KiB. Your code was not run.",
       "work-checked": "Check that the export is a function that accepts this sample, " +
         "returns plain JSON up to 256 KiB and leaves nothing running.",
     },
@@ -488,7 +501,8 @@ async function prove({ name, id, project, prepare, expected, wait = false, hints
     const child = spawnSync(process.execPath, args, {
       cwd,
       env: {},
-      stdio: [stdin, stdout, "ignore"],
+      stdio: [Buffer.isBuffer(stdin) ? "pipe" : stdin, stdout, "ignore"],
+      input: Buffer.isBuffer(stdin) ? stdin : undefined,
       encoding: "utf8",
       timeout: Math.max(1, Math.ceil(deadline - performance.now())),
       killSignal: "SIGKILL",
@@ -638,7 +652,7 @@ function main(args) {
   const verifyText = args[0] === "check-text" &&
     (args.length === 4 || (args.length === 6 && args[4] === "--name" && workerLabel.test(args[5]))) &&
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(args[1]) &&
-    args[2] && !args[2].startsWith("-") && !args[2].startsWith("/") && !args[2].split("/").includes("..") &&
+    inputPath(args[2]) &&
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,123}\.(csv|txt)$/.test(args[3]);
   if (!childArgs && !inspect && !verifyText) return fail(`Unsupported arguments.\n\n${usage}`, 2);
   if (!supportedNode(process.versions.node)) {
@@ -675,7 +689,7 @@ function main(args) {
       expected: { count: 3, total: 250 },
     });
   }
-  if (args[0] === "try") return tryCalculation(entry, childArgs, args[1].split("#")[0]);
+  if (args[0] === "try") return tryCalculation(entry, childArgs, args[1].split("#")[0], args[3]);
 
   // vendorArgs accepts --vscode only after invoice. Check what we can before creating files.
   const vscode = args[1] === "--vscode";

@@ -1311,12 +1311,44 @@ export async function buildReport(sample: Sample) {
   }
 });
 
+test("try --input-file reads one reviewed sample instead of stdin", (t) => {
+  const fixture = tryApp(t);
+  const { app, log, note } = fixture;
+  writeFileSync(join(app, "src/report.ts"), note + "note(); export function buildReport(value: string) { return value; }");
+  const path = "src/orders today.json";
+  const value = "Café,35\n";
+  writeFileSync(join(app, path), JSON.stringify(value));
+  const result = runTry(fixture, [spec, "--input-file", path], { input: "invalid stdin", pipe: true });
+  assert.deepEqual(JSON.parse(succeeded(result)), {
+    id: "try-1", before: "pending", after: "succeeded", result: value, queue: { pending: 0, completed: 1 },
+  });
+  assert.equal(readFileSync(log, "utf8"), "700\n");
+});
+
+test("try --input-file refuses an unusable sample without running code or falling back to valid stdin", (t) => {
+  const fixture = tryApp(t);
+  const { app, log, note } = fixture;
+  writeFileSync(join(app, "src/report.ts"), note + "note(); export function buildReport() { return 1; }");
+  writeFileSync(join(app, "bad.json"), "synthetic-invalid");
+  writeFileSync(join(app, "empty.json"), "");
+  writeFileSync(join(app, "big.json"), JSON.stringify("x".repeat(262_143)));
+  symlinkSync("sample.json", join(app, "link.json"));
+  for (const file of ["missing.json", "src", "link.json", "bad.json", "empty.json", "big.json"]) {
+    const result = runTry(fixture, [spec, "--input-file", file]);
+    tryFailed(result, fixture, file);
+    assert.equal(existsSync(log), false, file);
+  }
+});
+
 test("try rejects bad arguments without starting a child", (t) => {
   const fixture = tryApp(t);
   writeFileSync(join(fixture.app, "src/report.ts"), "export function buildReport() { return 1; }\n");
   const extension = stubExtension(t, `import { writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(fixture.log)}, "CHILD STARTED");`);
   for (const args of [
+    [spec, "--input-file"], [spec, "--input-file", ""], [spec, "--input-file", "../outside.json"],
+    [spec, "--input-file", "/sample.json"], [spec, "--input-file", "--wait"],
+    [spec, "--input-file", "sample.json", "--input-file", "sample.json"],
     [], [""], [spec, spec], [spec, "--json"], [spec + "\n"], ["src/report.ts#buildReport"],
     [join(fixture.app, "src/report.ts#buildReport")], ["./src/report.ts"], ["./src/report.ts#"],
     ["./src/report.ts#build-report"], ["./src/report.mjs#buildReport"], ["./src/synthetic-secret.js#buildReport"],

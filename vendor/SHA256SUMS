@@ -15,8 +15,8 @@ f1e5ca392ca3769f6926d2e1e2376d27a0ed7e41c364afa7dd6521116e18f285  vendor/first-w
 17671ec6e1f9067842e178e1d58c8abd58c8734433c236790ee8cad8ade48706  vendor/first-worker/examples/first-export/jobs/csv-export.ts
 260d48395c54dad18bdb9af0a5cb3aaa03ecf5861a7fcfdabea6cd1bee27128c  vendor/first-worker/examples/first-export/save-csv.mjs
 d7e19b6a8f304ed992b8e748f5b63d2e8620c7f010b39e778815663586acfbae  vendor/first-worker/examples/first-export/verify-job.mjs
-0db426f13de48e52eeb1c756ecebefc0f0ec210ae48f1a32bd222fb3ab0bbd3b  vendor/first-worker/examples/first-export/worker.mjs
-c90ea7a79d0db602ce3e0677352e5ea4f7188146c9a0eb24518b2684823aeae0  vendor/first-worker/examples/first-export/worker.test.mjs
+a7f4c4adaf042345fc81b2d3cec2c348c578a8a33ee5b985f16e658286976c0c  vendor/first-worker/examples/first-export/worker.mjs
+c2a27f9d18b535dd2b1f69cc4eae1fe6ad7f9f26282924fd9f172f097e2fb17c  vendor/first-worker/examples/first-export/worker.test.mjs
 7e7520d47b728efbc4ca13b63b38c2e01870576f09949bcca924668e0cae16dd  vendor/first-worker/examples/first-job.md
 6cdc3bed426cb90c919a79e9f1c87d2e62ec44f3d610baff3fef313815b8057b  vendor/first-worker/examples/first-worker.mjs
 495724dc3ff77998f8af61ef51c1792c7357f69ad6eb70401921a9eab4886ee5  vendor/first-worker/examples/function-client.d.mts
