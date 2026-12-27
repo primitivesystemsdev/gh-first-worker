@@ -35,11 +35,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Run a longer report on a closed month](#check-orders-in-postgresql) with v1.11.0 or later.
 - [Check a development project](#check-a-45-second-report) and [recover a trial ID](#recover-a-trial-id-after-a-lost-reply) with v1.12.0 or later.
 - [Create a CSV worker](#save-a-csv) with v1.13.0 or later.
+- [Add a Next.js or TanStack Start route](#nextjs-or-tanstack-start) with v1.14.0 or later.
 
-For a new install, use [v1.13.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.13.0).
+For a new install, use [v1.14.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.14.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.13.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.14.0
 gh first-worker --help
 ```
 
@@ -72,7 +73,7 @@ For your own report, pipe one UTF-8 JSON object up to 4096 bytes with no BOM. Us
 
 Got `database_queue`? If your app and worker can reach the same PostgreSQL primary, try a month-end check for duplicate charges and underpayments. They can run on separate machines.
 
-Check that `gh first-worker --help` lists `postgres`. In a fresh private directory, run
+Using [Next.js or TanStack Start](#nextjs-or-tanstack-start)? Skip to your app’s setup. Otherwise, check that `gh first-worker --help` lists `postgres`. In a fresh private directory, run
 
 ```sh
 gh first-worker postgres
@@ -99,6 +100,21 @@ node demo.mjs work-closed-month
 ```
 
 The worker renews its lease for up to 30 minutes per attempt, including the final save. The sample fits on one page. With either worker, run `node demo.mjs status` and expect two exceptions among Alice’s five November orders.
+
+#### Next.js or TanStack Start
+
+With v1.14.0 or later, choose one command from your app root. Stop if `postgres-worker/` already exists. If you already sent a report, skip setup and check the original request.
+
+| App | Command | Inactive templates |
+| --- | --- | --- |
+| [Next.js 16 with a root `app/` directory](https://github.com/primitivesystemsdev/examples/blob/c1dea2ef9af7f901d3c9f58c6ffd218f0d8a417e/examples/next-postgres/README.md) | `gh first-worker postgres --nextjs` | Route, client and button in `postgres-worker/nextjs/` |
+| [TanStack Start with `src/routes/`](https://github.com/primitivesystemsdev/examples/blob/87ce10ce4675ed6839a35be0d950fa152965374a/examples/tanstack-postgres/README.md) | `gh first-worker postgres --tanstack` | Route and client in `postgres-worker/tanstack/` |
+
+Both commands create the same worker and leave your app files alone. Review the files, then run `node --test postgres-worker/server/route.test.mjs` offline. Follow the linked guide for your app. Skip its worker download or setup command. Check for conflicting `/reports` routes before copying anything. Keep the pool on the server, verify the session and report permission on every request and check the trusted origin on both POSTs.
+
+For the app demo, stop after loading `demo-orders.sql`. Skip the standalone `submit`, `confirm` and `status` commands. They use the ID `november` and bypass app authentication. Start and check the report in the app. When that request is the only one waiting, run `node demo.mjs work` from `postgres-worker/server/` for the live query.
+
+**Closed the tab after starting November?** Return to the same account and database. Leave the approval box unchecked. In Next.js choose **Check report** for `next-november`. In TanStack Start choose **Check** for `november`. Both demos use `2026-11`. The client calls `orderReport(id, month).confirm()` to read the saved request. For your own report, restore its original ID and month. Never submit again to check.
 
 ## Save a CSV
 
@@ -252,20 +268,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.13.0 covers placement, choosing a PostgreSQL worker, lost replies and named workers. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.14.0 covers placement, PostgreSQL, Next.js, TanStack Start and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.13.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.14.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.13.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.14.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.13.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.14.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 

@@ -90,7 +90,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init ${spec}`,
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
-      "gh first-worker postgres", "postgres-worker/", "never installs pg or connects to a database",
+      "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
+      "postgres-worker/", "never installs pg or connects to a database",
       "confirm the request is pending", "node demo.mjs work reads them in one query",
       "fixed orders, payments and refunds in a separate queue", "node demo.mjs work-closed-month",
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
@@ -118,6 +119,9 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["invoice", "--run-free-sample"], ["invoice", "--separate-state"], ["invoice", "forecast"],
     ["--csv"], ["csv", "--check"], ["csv", "work-next"], ["csv", "--run-free-sample"], ["csv", "other-directory"],
     ["--postgres"], ["init", "--postgres"], ["where", "postgres"], ["postgres", "--demo"],
+    ["--tanstack"], ["--nextjs", "postgres"], ["init", "--tanstack"], ["postgres", "--nextjs=true"],
+    ["postgres", "--tanstack", "--tanstack"], ["postgres", "--nextjs", "--separate-state"],
+    ["postgres", "--tanstack", "--nextjs"], ["postgres", "--nextjs", "--tanstack"],
     ["postgres", "work"], ["postgres", "work-closed-month"], ["work-closed-month"],
     ["postgres", "--vscode"], ["postgres", "--separate-state"], ["postgres", "other-directory"],
     ["postgres", "--run-free-sample"], ["postgres", "--save-csv", "orders.csv"],
@@ -271,6 +275,8 @@ test("passes only the allowed arguments, with cwd and an empty environment", (t)
     [["forecast"], ["--init", "--forecast"]],
     [["csv"], ["--init"]],
     [["postgres"], ["--init", "--postgres"]],
+    [["postgres", "--tanstack"], ["--init", "--postgres", "--tanstack"]],
+    [["postgres", "--nextjs"], ["--init", "--postgres", "--nextjs"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
     [["check"], ["--check-entry"]],
@@ -328,6 +334,7 @@ test("never overwrites an existing directory", (t) => {
   addReport(app, "export function buildReport() { return 1; }\n");
   for (const [args, directory] of [
     [["invoice"], "invoice-worker"], [["forecast"], "forecast-worker"], [["postgres"], "postgres-worker"],
+    [["postgres", "--tanstack"], "postgres-worker"], [["postgres", "--nextjs"], "postgres-worker"],
     [["csv"], "first-export"],
     [["init", spec], "first-job"], [["init", spec, "--separate-state"], "first-job"],
   ]) {
@@ -396,6 +403,35 @@ test("postgres writes private files and the printed route check needs no install
   assert.ok(output.includes("postgres-worker/server/README.md"));
   assert.ok(output.includes("For fixed orders, try work-closed-month after confirming the saved request."));
   succeeded(exec(process.execPath, ["--test", check], cwd));
+});
+
+test("postgres adds only the selected framework templates and leaves the app alone", (t) => {
+  for (const [framework, route, access] of [
+    ["tanstack", "tanstack-postgres/reports.$.ts", "src/lib/report-access.server.ts"],
+    ["nextjs", "next-postgres/route.ts", "lib/report-access.ts"],
+  ]) {
+    const app = temp(t);
+    mkdirSync(join(app, dirname(access)), { recursive: true });
+    writeFileSync(join(app, access), "existing access checks");
+    const before = snapshot(app);
+    const output = succeeded(run(app, ["postgres", "--" + framework]));
+    const project = join(app, "postgres-worker");
+    const folder = join(project, framework);
+    assert.deepEqual(readdirSync(project).sort(), ["LICENSE", "check-job-input.mjs", framework, "package.json", "server"].sort());
+    assert.equal(lstatSync(folder).mode & 0o777, 0o700);
+    const files = { "route.ts": route, "client.ts": "next-postgres/client.ts" };
+    if (framework === "nextjs") files["NovemberReport.tsx"] = "next-postgres/NovemberReport.tsx";
+    assert.deepEqual(readdirSync(folder).sort(), Object.keys(files).sort().map(name => name + ".template"));
+    for (const [name, source] of Object.entries(files)) {
+      const file = join(folder, name + ".template");
+      assert.equal(lstatSync(file).mode & 0o777, 0o600);
+      assert.deepEqual(readFileSync(file), readFileSync(join(root, "vendor/first-worker/examples", source)));
+      assert.ok(output.includes("postgres-worker/" + framework + "/" + name + ".template"));
+    }
+    assert.ok(output.includes(access));
+    rmSync(project, { recursive: true });
+    assert.deepEqual(snapshot(app), before);
+  }
 });
 
 test("generated PostgreSQL reports agree across a page boundary for fixed orders", async (t) => {
@@ -779,6 +815,8 @@ writeFileSync("child.json", JSON.stringify({
     [["forecast"], ["--init", "--forecast"]],
     [["csv"], ["--init"]],
     [["postgres"], ["--init", "--postgres"]],
+    [["postgres", "--tanstack"], ["--init", "--postgres", "--tanstack"]],
+    [["postgres", "--nextjs"], ["--init", "--postgres", "--nextjs"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--separate-state"], ["--init", "--from", spec, "--separate-state"]],
     [["check"], ["--check-entry"]],

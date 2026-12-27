@@ -15,7 +15,9 @@ import { fileURLToPath } from "node:url";
 import { checkStdinSample, workerRuntimeError } from "./check-job-input.mjs";
 
 const hostedGuide = "https://github.com/primitivesystemsdev/examples/blob/main/docs/hosted-export.md#try-the-export-without-cloning-the-repo";
-const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --inspect-trial RECORDS_DIRECTORY | --run-free-sample [--save-csv NEW_FILE] | --help]
+const tanstackGuide = "https://github.com/primitivesystemsdev/examples/blob/87ce10ce4675ed6839a35be0d950fa152965374a/examples/tanstack-postgres/README.md";
+const nextjsGuide = "https://github.com/primitivesystemsdev/examples/blob/c1dea2ef9af7f901d3c9f58c6ffd218f0d8a417e/examples/next-postgres/README.md";
+const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres [--tanstack | --nextjs] | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --inspect-trial RECORDS_DIRECTORY | --run-free-sample [--save-csv NEW_FILE] | --help]
 
 The SQLite examples need a private disk that survives restarts. Both the app
 and worker must share it. A serverless app's disk is disposable and can lose the queue.
@@ -43,6 +45,17 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           Includes a TypeScript report, HTTP routes and an optional worker
           for closed months that take longer than five minutes.
           Setup only copies files. It never installs pg or connects to a database.
+  --init --postgres --tanstack
+          Create the same postgres-worker with two inactive TanStack Start templates
+          in postgres-worker/tanstack. Setup never changes your app. You review
+          and place the route and browser client, then write the access checks.
+  --init --postgres --nextjs
+          Create the same postgres-worker with three inactive templates in
+          postgres-worker/nextjs. Use Next.js 16 with TypeScript and a root
+          app/ directory. Setup writes only postgres-worker/. It leaves the
+          app routes, dependencies, access controls and database alone.
+          You review and place the route, browser client and report button,
+          then write the access checks. The output lists each destination.
   --init --example
           Create invoice-worker with a TypeScript function, sample input and worker.
           Includes route.mjs, a POST and GET handler to call from your own server.
@@ -458,7 +471,19 @@ and edits. Commands in that guide run inside forecast-worker.
 To try POST and GET with a separate request, review forecast-worker/route-demo.mjs.`);
 }
 
-function installPostgres() {
+const postgresTemplates = {
+  tanstack: [
+    ["route.ts", "tanstack-postgres/reports.$.ts"],
+    ["client.ts", "next-postgres/client.ts"],
+  ],
+  nextjs: [
+    ["route.ts", "next-postgres/route.ts"],
+    ["client.ts", "next-postgres/client.ts"],
+    ["NovemberReport.tsx", "next-postgres/NovemberReport.tsx"],
+  ],
+};
+
+function installPostgres(framework) {
   // Match postgres-worker/bundle.py. Read the complete sample before creating anything.
   const root = "postgres-worker";
   const server = [
@@ -477,17 +502,90 @@ function installPostgres() {
     ...server.map(name => ["server/" + name, readFileSync(new URL("./postgres-worker/" + name, import.meta.url))]),
     ["package.json", JSON.stringify(manifest, null, 2) + "\n"],
   ];
+  // The .template suffix keeps the app from compiling these before they are connected.
+  if (framework) {
+    files.push(...postgresTemplates[framework].map(([name, source]) =>
+      [`${framework}/${name}.template`, readFileSync(new URL("./" + source, import.meta.url))]));
+  }
   mkdirSync(root, { mode: 0o700 });
   mkdirSync(join(root, "server"), { mode: 0o700 });
+  if (framework) mkdirSync(join(root, framework), { mode: 0o700 });
   for (const [name, data] of files) writeFileSync(join(root, name), data, { flag: "wx", mode: 0o600 });
   console.log(`Created postgres-worker. Setup did not install pg or open a database connection.
 Review the files, then check the HTTP routes offline from this directory.
 
   node --test postgres-worker/server/route.test.mjs
+`);
+  if (framework === "nextjs") {
+    console.log(`For the demo, use a new disposable local PostgreSQL 17 database. Follow the
+Next.js guide below and submit only from the app.
 
-For the month-end report, open postgres-worker/server/README.md. Follow the
+Setup did not change your Next.js app. The three templates stay inactive until
+you add them. These paths assume Next.js 16 with TypeScript, a root app/
+directory and postgres-worker/ next to app/.
+
+Check the paths below for conflicts. Keep existing files. Reserve /reports and
+its children for this route. Check rewrites and middleware. The example
+assumes no base path or trailing slash. Review the access rules before use.
+
+  lib/report-access.ts
+    Write this server-only file yourself. Export these three names.
+      authorizedReportOwner  Check the session and report permission on every request.
+                             Return a stable key for that account and user, or null.
+                             Never take the owner from the browser.
+      reportOrigin           The exact public origin from trusted server settings,
+                             without a trailing slash. Never use the Host header.
+      pool                   A server-side pg.Pool on the same primary as the worker
+  app/reports/[[...path]]/route.ts
+    Use postgres-worker/nextjs/route.ts.template
+    Quote this path in a shell.
+  lib/order-report.ts
+    Use postgres-worker/nextjs/client.ts.template
+  app/NovemberReport.tsx
+    Use postgres-worker/nextjs/NovemberReport.tsx.template
+
+Use pg at runtime and @types/pg for development. Check existing versions.
+Next.js does not start the worker. Run it separately.
+
+Lost the reply after starting the demo report? Do not start it again. Signed in
+to the original account, check the original ID and month from browser code.
+
+  await orderReport("next-november", "2026-11").confirm()
+
+These are the demo values. For any other report, use its own original ID and month.
+confirm() only reads. In the demo, leave the box unchecked and choose Check report.
+
+Use the guide for access, database setup and your first report. Skip its worker
+download and use the templates above in place of its files.
+${nextjsGuide}`);
+    return;
+  }
+  console.log(`For the month-end report, open postgres-worker/server/README.md. Follow the
 "From the ZIP" instructions with a new disposable local PostgreSQL 17 database.
 For fixed orders, try work-closed-month after confirming the saved request.`);
+  if (framework !== "tanstack") return;
+  console.log(`
+Setup did not change your TanStack Start app. The two templates stay inactive
+until you add them. The guide expects postgres-worker/ in the app root.
+
+Review these locations for conflicts first. Keep existing files. Only use
+the templates once you have checked your access rules and paths.
+
+  src/routes/reports.$.ts
+    Use postgres-worker/tanstack/route.ts.template
+    Check src/routes for anything else that serves /reports or its children.
+  src/lib/order-report.ts
+    Use postgres-worker/tanstack/client.ts.template
+  src/lib/report-access.server.ts
+    Write this server-only file yourself. Export these three names.
+      authorizedReportOwner  Check the session and report permission on every call.
+                             Never take the owner from the caller.
+      reportOrigin           The exact trusted origin of your app
+      pool                   A server-side pg.Pool on the primary
+
+Use the guide for access, database setup and your first report. Skip its
+setup command and use the templates above in place of downloads.
+${tanstackGuide}`);
 }
 
 async function installStarter(spec, directory, example, separate) {
@@ -688,7 +786,8 @@ if (separate) args.pop();
 const runtimeError = workerRuntimeError();
 const example = args.length === 2 && args[0] === "--init" && args[1] === "--example";
 const forecast = args.length === 2 && args[0] === "--init" && args[1] === "--forecast";
-const postgres = !separate && args.length === 2 && args[0] === "--init" && args[1] === "--postgres";
+const framework = args.length === 3 && ["--tanstack", "--nextjs"].includes(args[2]) && args[2].slice(2);
+const postgres = !separate && (args.length === 2 || framework) && args[0] === "--init" && args[1] === "--postgres";
 const label = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const named = args.length === 5 && args[3] === "--name" && label.test(args[4]);
 const custom = args[0] === "--init" && args[1] === "--from" &&
@@ -758,7 +857,7 @@ if (!custom && !example && !forecast && !postgres && (separate || (!simple && !v
 } else if (args[0] === "--init") {
   const directory = named ? `first-job-${args[4]}` : "first-job";
   try {
-    if (postgres) installPostgres();
+    if (postgres) installPostgres(framework);
     else if (forecast) await installForecast(separate);
     else await installStarter(args[2], directory, example, separate);
   } catch (error) {
