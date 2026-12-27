@@ -15,6 +15,7 @@ const usage = `Usage:
   gh first-worker postgres [--tanstack | --nextjs]
   gh first-worker init ./src/report.ts#buildReport [--name LABEL] [--separate-state]
   gh first-worker check [./src/job.ts#report]
+  gh first-worker check-text ID INPUT.json OUTPUT.csv [--name LABEL]
   gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]
   gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
   gh first-worker compare DIRECTORY [--timeout-seconds N] < sample.json
@@ -104,6 +105,12 @@ when present. From the app root, choose a new filename and run
   node first-job-v2/save-text.mjs demo-1 sample.json report.csv
 Pass the exact input file. Redirecting result-checked saves quoted JSON.
 Keep the file out of Git.
+
+Lost the final save reply? From the same trusted app, check the existing file:
+  gh first-worker check-text demo-1 sample.json report.csv --name v2
+Omit --name for first-job/. Use the exact input and the original .csv or .txt
+filename. This reads the finished result and compares every byte. It never
+runs the calculation or writes a file. Stop on failure. Do not submit again.
 
 check links a single .ts or .mts file as ESM. It does not evaluate the file,
 resolve its static imports or create files. It can reject an import and report
@@ -310,6 +317,35 @@ function readSource(file) {
   } finally {
     closeSync(fd);
   }
+}
+
+// Use the original queue's checked reader even if its save-text predates --check.
+function checkText(vendor, [, id, input, file, , label]) {
+  const { spawnSync } = process.getBuiltinModule("node:child_process");
+  const { hash } = process.getBuiltinModule("node:crypto");
+  const { readFileSync } = process.getBuiltinModule("node:fs");
+  const { join } = process.getBuiltinModule("node:path");
+  const dir = label ? "first-job-" + label : "first-job";
+  const worker = join(dir, "worker.mjs");
+  // Require the two executable files used by result-checked to match the release.
+  if (!readSource(worker).equals(readFileSync(join(vendor, "function-worker.mjs"))) ||
+      !readSource(join(dir, "check-job-input.mjs")).equals(readFileSync(join(vendor, "check-job-input.mjs")))) {
+    return fail("The worker differs from this extension. Keep the original files. Do not rerun setup.", 1);
+  }
+  readSource(join(dir, "job.json")); // Require a bounded, regular file without symbolic links.
+  const result = spawnSync(process.execPath, [worker, "result-checked", id], {
+    input: readSource(input), env: {}, timeout: 10_000, maxBuffer: 262_145,
+  });
+  if (result.error || result.status !== 0) {
+    return fail("Cannot confirm a finished result. Check the original worker, ID and input. Do not submit again.", 1);
+  }
+  const text = JSON.parse(result.stdout.toString("utf8"));
+  if (typeof text !== "string" || !text.isWellFormed()) {
+    return fail("The saved result is not valid text. No file was changed.", 1);
+  }
+  const data = readSource(file);
+  if (!data.equals(Buffer.from(text))) return fail("The file differs from the saved text. Keep both unchanged.", 1);
+  console.log(JSON.stringify({ status: "verified", file, bytes: data.length, sha256: hash("sha256", data) }));
 }
 
 // Run the caller's trusted calculation once, from a temporary copy. This is not a sandbox.
@@ -592,7 +628,12 @@ function main(args) {
   }
   const childArgs = vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args.length === 2 && args[1] && !args[1].startsWith("-");
-  if (!childArgs && !inspect) return fail(`Unsupported arguments.\n\n${usage}`, 2);
+  const verifyText = args[0] === "check-text" &&
+    (args.length === 4 || (args.length === 6 && args[4] === "--name" && workerLabel.test(args[5]))) &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(args[1]) &&
+    args[2] && !args[2].startsWith("-") && !args[2].startsWith("/") && !args[2].split("/").includes("..") &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,123}\.(csv|txt)$/.test(args[3]);
+  if (!childArgs && !inspect && !verifyText) return fail(`Unsupported arguments.\n\n${usage}`, 2);
   if (!supportedNode(process.versions.node)) {
     return fail(`Use Node 24.24+ on 24.x or 26.15.1+ on 26.x. You are running ${process.version}.`, 1);
   }
@@ -611,6 +652,11 @@ function main(args) {
   const extension = dirname(realpathSync(process.argv[1]));
   const entry = join(extension, "vendor", "first-worker", "examples", "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
+  if (verifyText) {
+    try { return checkText(dirname(entry), args); } catch {
+      return fail("Could not verify the file. Check the original directory and use regular files. Do not resubmit.", 1);
+    }
+  }
   if (args[0] === "demo") {
     const wait = args[1] === "--wait";
     return prove({
