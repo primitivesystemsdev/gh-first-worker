@@ -162,6 +162,30 @@ test("compare the saved warehouse pick list using the original JSON bytes", t =>
   assert.deepEqual(readFileSync(database), before);
 });
 
+test("compare orders only for the original date range, even if the total is unchanged", t => {
+  const cwd = temporary(t);
+  writeFileSync(join(cwd, "orders.mts"), `
+    export function total({ period, orders }) {
+      return orders.filter(o => o.day >= period.from && o.day < period.to).reduce((n, o) => n + o.cents, 0);
+    }
+  `);
+  const input = '{"period":{"from":"2026-11-01","to":"2026-12-01"},"orders":[{"day":"2026-11-07","cents":1250}]}\n';
+  run(extension, ["init", "./orders.mts#total"], { cwd });
+  for (const action of ["request", "work-checked"]) {
+    run("first-job/worker.mjs", [action, "november"], { cwd, input });
+  }
+  const stage = ["stage", "november", "measure", folder, time, "120"];
+  const changed = { cwd, input: input.replace("11-01", "11-02"), status: 1 };
+  const receipt = run("first-job/worker.mjs", ["confirm", "november"], { cwd, input: changed.input });
+  assert.deepEqual(JSON.parse(receipt.stdout), { id: "november", status: "conflict" });
+  run(extension, stage, changed);
+  assert(!existsSync(join(cwd, folder)));
+  run(extension, stage, { cwd, input });
+  const compare = ["compare", folder, time, "120"];
+  run(extension, compare, changed);
+  assert.deepEqual(JSON.parse(run(extension, compare, { cwd, input }).stdout), { ...matched, job: "measure" });
+});
+
 test("use the staged timeout for comparison and preview checks", t => {
   const { app, stage, compare, check } = completedInvoice(t);
   const limit = [time, "900"];

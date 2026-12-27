@@ -6,7 +6,7 @@ import { ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { hash, randomUUID } from "node:crypto";
 import {
-  accessSync, closeSync, constants, fsyncSync, linkSync, lstatSync, mkdirSync,
+  closeSync, fsyncSync, linkSync, lstatSync, mkdirSync,
   openSync, readFileSync, realpathSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -108,6 +108,7 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           in a new private directory. In a CommonJS app, use .mts.
           Use a plain JSON object or a list. Lists take 1–1,000 values of one
           type (numbers, short strings or booleans) or matching flat records.
+          An object field can also hold a single flat record, like a date range.
           Pass the original bytes to both local commands. A staged list
           travels in the items field.
           The saved answer must fit in 64 KiB of UTF-8 JSON.
@@ -156,7 +157,8 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           With permission, add --save-csv report.csv to keep the verified
           download after deletion is requested and revocation confirmed.
           Use a new .csv filename in this private directory on macOS or Linux
-          with local hard links. Start with a letter or digit. Use only ASCII
+          with local hard links. The CLI tests linking with an empty private
+          file before opening a trial. Start with a letter or digit. Use only ASCII
           letters, digits, dots, underscores and hyphens, up to 128 characters.
           The JSON receipt confirms hosted verification only. Wait for exit
           code 0 and the save confirmation before using the CSV.
@@ -654,9 +656,21 @@ function csvDestinationError(file) {
   }
   try {
     if (lstatSync(file, { throwIfNoEntry: false })) return "The CSV name is already in use.";
-    accessSync(".", constants.W_OK | constants.X_OK);
+    // A writable mount may reject hard links. Find out before the trial
+    // consumes a slot and revokes access to the only copy of the report.
+    const probe = `.save-csv-${randomUUID()}.tmp`;
+    const link = `.save-csv-${randomUUID()}.tmp`;
+    const fd = openSync(probe, "wx", 0o600);
+    try {
+      closeSync(fd);
+      linkSync(probe, link);
+      unlinkSync(link); // Only after our exclusive link succeeded.
+    } finally {
+      unlinkSync(probe);
+    }
+    if (lstatSync(file, { throwIfNoEntry: false })) return "The CSV name is already in use.";
   } catch {
-    return "Cannot check the CSV name or write to this directory.";
+    return "Cannot verify CSV saving here. Check for .save-csv-*.tmp files and use a private directory with local hard links.";
   }
 }
 

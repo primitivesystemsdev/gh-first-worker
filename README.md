@@ -43,11 +43,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Keep a dashboard at `/reports`](#nextjs-or-tanstack-start) with v1.17.0 or later.
 - [Save a CSV or text file](#save-the-text-your-function-returned) from your own function with v1.18.0 or later.
 - Check a saved file after a lost reply with `check-text` in v1.19.0 or later.
+- [Compare two order periods](#compare-two-order-periods) with v1.20.0 or later.
 
-For a new install, use [v1.19.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.19.0).
+For a new install, use [v1.20.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.20.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.19.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.20.0
 gh first-worker --help
 ```
 
@@ -272,7 +273,7 @@ If the answer matches, [create a worker you can keep](#use-your-own-function). F
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.19.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.19.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.20.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.20.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -280,20 +281,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.19.0 covers placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.20.0 covers placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.19.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.20.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.19.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.20.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.19.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.20.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -417,7 +418,7 @@ Use an unused `.csv` or `.txt` name in the current directory on a disk that supp
 gh first-worker check-text demo-1 sample.json report.csv --name v2
 ```
 
-Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0, v1.19.0 and npm first-worker 0.46.0 or 0.47.0. It never runs the calculation or writes a file.
+Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0 through v1.20.0 and npm first-worker 0.46.0 through 0.49.0. It never runs the calculation or writes a file.
 
 `"status":"verified"` means every byte matches, including line endings. It includes the file size and SHA-256. On failure, keep the original files and [check the request](#recover-a-saved-request). Do not rerun setup or submit again.
 
@@ -485,6 +486,42 @@ Keep the original worker and result. Try a changed answer in a separate worker w
 - Keep the calculation in one self-contained `.ts` or `.mts` file. Use `.mts` in a CommonJS app. Use a plain JSON object or a list of numbers or matching flat records. With v1.16.0 or later you can also use short strings or booleans in lists. Keep one type per list, with 1–1,000 entries and 1–100 UTF-16 code units per string. The saved answer can be up to 64 KiB.
 - For more than the default 30 seconds, put `--timeout-seconds N` last in both commands. Use the same whole number from 30 to 3600 each time.
 - Keep the staged folder private and out of Git.
+
+### Compare two order periods
+
+**Already saved November?** Keep the original worker, disk and unchanged input. Skip setup and check the request with `confirm` below. To stage a date range, use v1.20.0 or later. Look for `november.json` in `gh first-worker --help`.
+
+The `period` field holds three dates. The report adds approved orders from October 1 up to November 1, then from November 1 up to December 1. Each range excludes its end date.
+
+For a new report, save [orders.mts](https://github.com/primitivesystemsdev/examples/blob/661df5fcddd27bc9e89c51c9efddc5bcf7a5db11/examples/bring-a-job/orders.mts) and [november.json](https://github.com/primitivesystemsdev/examples/blob/661df5fcddd27bc9e89c51c9efddc5bcf7a5db11/examples/bring-a-job/november.json) in an empty private folder. Review both. Run in that folder and stop on errors. Skip the generic `demo-1` example.
+
+```sh
+gh first-worker init './orders.mts#compareOrders' &&
+node first-job/worker.mjs check-module &&
+node first-job/worker.mjs request november < november.json
+```
+
+In the same folder, even after a lost reply, check the exact input without saving again.
+
+```sh
+node first-job/worker.mjs confirm november < november.json
+```
+
+Stop on an error or `conflict`, even with exit code 0. Only if `pending` with no active worker, run `node first-job/worker.mjs work-checked november < november.json`. If interrupted, wait for the process to stop and confirm again. After `succeeded`, choose an unused review directory.
+
+```sh
+node first-job/worker.mjs result-checked november < november.json &&
+gh first-worker stage november measure review --timeout-seconds 120 < november.json &&
+cat review/package.json review/comparison.json review/jobs/*
+```
+
+Expect `{"cents":1250,"previousCents":1000,"changeCents":250}` for November against October. Review the files before running the copy locally.
+
+```sh
+gh first-worker compare review --timeout-seconds 120 < november.json
+```
+
+Expect `{"mode":"local","matchesSavedResult":true,"job":"measure"}`. This report returns JSON. The separate online demo uses `--save-csv`. To save a CSV offline with the extension, [try the CSV sample](#save-a-csv).
 
 ### Compare a warehouse pick list
 
