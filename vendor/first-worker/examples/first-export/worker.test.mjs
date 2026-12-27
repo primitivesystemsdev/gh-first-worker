@@ -154,6 +154,30 @@ test("work saves the CSV and a replay returns the same result", async () => {
   assert.equal(countExports(), 1);
 });
 
+test("a partial result cannot be reported, replaced or skipped for another job", async () => {
+  assertReply(await run("request", "november", "2026-11"), pending);
+  const csv = buildCsv(pending.month, 2);
+  const db = new DatabaseSync(join(dir, database));
+  try {
+    // Restore only the receipt for one export and omit the digest for another.
+    db.prepare("UPDATE exports SET rows = 2, bytes = ?, sha256 = ? WHERE id = 'november'")
+      .run(Buffer.byteLength(csv), createHash("sha256").update(csv).digest("hex"));
+    db.prepare("INSERT INTO exports (id, month) VALUES ('later', ?)").run(pending.month);
+    db.prepare("INSERT INTO exports (id, month, rows, bytes, csv) VALUES ('second', ?, 2, ?, ?)")
+      .run(pending.month, Buffer.byteLength(csv), csv);
+  } finally {
+    db.close();
+  }
+  const before = readFileSync(join(dir, database));
+  for (const args of [
+    ["status", "november"], ["status", "second"], ["csv", "november"],
+    ["request", "november", pending.month], ["work", "second"], ["work-next"],
+  ]) {
+    assertFailure(await run(...args), 1, /incomplete.*original queue/);
+  }
+  assert.deepEqual(readFileSync(join(dir, database)), before);
+});
+
 test("two concurrent workers agree on one saved result", async () => {
   assertReply(await run("request", "november", "2026-11"), pending);
   // Hold the write lock so neither worker can commit while the other starts.
