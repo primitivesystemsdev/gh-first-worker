@@ -3,6 +3,7 @@ import { hash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseJobInput, toStagedInput } from "../check-job-input.mjs";
+import { trialAdvice, trialIssue } from "./sample.mjs";
 
 class CheckError extends Error {}
 const problems = [];
@@ -152,9 +153,12 @@ function checkAnswer({ records, input }, bytes, comparison) {
   // result-checked writes up to 64 KiB of inline JSON followed by a newline.
   const answer = parse(trialFile(join(records, "result.json"), "result.json", 65536 + 1), "result.json");
   const json = JSON.stringify(answer);
-  if (answer == null || answer.artifactId || Buffer.byteLength(json) > 65536 || hash("sha256", json) !== comparison.resultSha256) {
-    stop("Check result.json. Use the matching inline answer, up to 64 KiB.");
+  if (Buffer.byteLength(json) > 65536) stop("The inline answer in result.json exceeds 64 KiB.");
+  if (hash("sha256", json) !== comparison.resultSha256) {
+    stop("The inline answer in result.json differs from the saved result. Check the original worker, ID and input.");
   }
+  const advice = trialAdvice(trialIssue(answer));
+  if (advice) stop(advice);
 }
 
 function compare({ stage, validatePath, previewPath, timeout, limit, projectId, trial }) {

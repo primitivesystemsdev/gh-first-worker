@@ -15,8 +15,7 @@ import { fileURLToPath } from "node:url";
 import { checkStdinSample, workerRuntimeError } from "./check-job-input.mjs";
 
 const hostedGuide = "https://github.com/primitivesystemsdev/examples/blob/main/docs/hosted-export.md#try-the-export-without-cloning-the-repo";
-const tanstackGuide = "https://github.com/primitivesystemsdev/examples/blob/87ce10ce4675ed6839a35be0d950fa152965374a/examples/tanstack-postgres/README.md";
-const nextjsGuide = "https://github.com/primitivesystemsdev/examples/blob/c1dea2ef9af7f901d3c9f58c6ffd218f0d8a417e/examples/next-postgres/README.md";
+const postgresGuides = "https://github.com/primitivesystemsdev/examples/blob/434d7bb7edd0ef25741d537d9eb3cb97ff7ca2af/examples";
 const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres [--tanstack | --nextjs] | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --trial-settings ... | --inspect-trial RECORDS_DIRECTORY | --run-free-sample [--save-csv NEW_FILE] | --help]
 
 The SQLite examples need a private disk that survives restarts. Both the app
@@ -118,6 +117,7 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           Review all staged files first. This executes your calculation locally
           with your permissions. Use only trusted offline code with no side effects.
           Compare the result with the saved answer for the same input bytes.
+          If hostedTrialIssue appears, the local match stands. Stop before building or uploading.
   --check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]
           Check saved offline validate and deploy --dry-run output against
           the staged files. Never runs the staged code or deploys anything.
@@ -524,17 +524,32 @@ Review the files, then check the HTTP routes offline from this directory.
 
   node --test postgres-worker/server/route.test.mjs
 `);
-  if (framework === "nextjs") {
-    console.log(`For the demo, use a new disposable local PostgreSQL 17 database. Follow the
-Next.js guide below and submit only from the app.
+  if (!framework) {
+    console.log(`For the month-end report, open postgres-worker/server/README.md. Follow the
+"From the ZIP" instructions with a new disposable local PostgreSQL 17 database.
+For fixed orders, try work-closed-month after confirming the saved request.`);
+    return;
+  }
+  console.log(`Reserve /reports and its children by default. Keep the original path for
+saved requests.
 
-Setup did not change your Next.js app. The three templates stay inactive until
+If /reports is a page, use /api/reports instead for the new worker. Follow
+"Keep an existing reports page" in postgres-worker/server/route.md before
+copying. Set reportPath in the client and pass it to handleReportRequest
+in the route.
+
+For the app demo, open postgres-worker/server/README.md. From the app root,
+use only the shell block under "From the ZIP" to install the driver. Set up
+a disposable local PostgreSQL 17 database through demo-orders.sql. Stop there.
+Submit only from the app.
+`);
+  if (framework === "nextjs") {
+    console.log(`Setup did not change your Next.js app. The three templates stay inactive until
 you add them. These paths assume Next.js 16 with TypeScript, a root app/
 directory and postgres-worker/ next to app/.
 
-Check the paths below for conflicts. Keep existing files. Reserve /reports and
-its children for this route. Check rewrites and middleware. The example
-assumes no base path or trailing slash. Review the access rules before use.
+Check paths, access rules and middleware first. Keep existing files.
+Assume no base path, rewrites or trailing slash.
 
   lib/report-access.ts
     Write this server-only file yourself. Export these three names.
@@ -544,7 +559,7 @@ assumes no base path or trailing slash. Review the access rules before use.
       reportOrigin           The exact public origin from trusted server settings,
                              without a trailing slash. Never use the Host header.
       pool                   A server-side pg.Pool on the same primary as the worker
-  app/reports/[[...path]]/route.ts
+  app/reports/[[...path]]/route.ts or app/api/reports/[[...path]]/route.ts
     Use postgres-worker/nextjs/route.ts.template
     Quote this path in a shell.
   lib/order-report.ts
@@ -563,25 +578,19 @@ to the original account, check the original ID and month from browser code.
 These are the demo values. For any other report, use its own original ID and month.
 confirm() only reads. In the demo, leave the box unchecked and choose Check report.
 
-Use the guide for access, database setup and your first report. Skip its worker
-download and use the templates above in place of its files.
-${nextjsGuide}`);
+Use the templates above. Skip the setup command in the Next.js guide.
+${postgresGuides}/next-postgres/README.md#add-one-app-router-route`);
     return;
   }
-  console.log(`For the month-end report, open postgres-worker/server/README.md. Follow the
-"From the ZIP" instructions with a new disposable local PostgreSQL 17 database.
-For fixed orders, try work-closed-month after confirming the saved request.`);
-  if (framework !== "tanstack") return;
-  console.log(`
-Setup did not change your TanStack Start app. The two templates stay inactive
+  console.log(`Setup did not change your TanStack Start app. The two templates stay inactive
 until you add them. The guide expects postgres-worker/ in the app root.
 
 Review these locations for conflicts first. Keep existing files. Only use
 the templates once you have checked your access rules and paths.
 
-  src/routes/reports.$.ts
+  src/routes/reports.$.ts or src/routes/api.reports.$.ts
     Use postgres-worker/tanstack/route.ts.template
-    Check src/routes for anything else that serves /reports or its children.
+    Check src/routes for anything else that serves this path or its children.
   src/lib/order-report.ts
     Use postgres-worker/tanstack/client.ts.template
   src/lib/report-access.server.ts
@@ -591,9 +600,11 @@ the templates once you have checked your access rules and paths.
       reportOrigin           The exact trusted origin of your app
       pool                   A server-side pg.Pool on the primary
 
-Use the guide for access, database setup and your first report. Skip its
-setup command and use the templates above in place of downloads.
-${tanstackGuide}`);
+Lost the demo reply? As the same user, leave the box unchecked and choose
+Check to confirm the original ID and month. Do not start the report again.
+
+Use the templates above. Skip the setup command in the TanStack Start guide.
+${postgresGuides}/tanstack-postgres/README.md#add-one-server-route`);
 }
 
 async function installStarter(spec, directory, example, separate) {

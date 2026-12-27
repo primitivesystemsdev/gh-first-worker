@@ -114,6 +114,31 @@ test("stage, compare and check a completed invoice", t => {
   }
 });
 
+test("compare keeps a local match but flags answers unsuitable for the hosted trial", t => {
+  for (const [answer, issue] of [
+    [null, "null-result"],
+    [{ artifactId: "private-label" }, "artifact-reference"],
+    [false, undefined],
+  ]) {
+    const cwd = temporary(t);
+    const input = '{"month":"2026-11"}\n';
+    writeFileSync(join(cwd, "report.mts"), `export function report() { return ${JSON.stringify(answer)}; }\n`);
+    run(extension, ["init", "./report.mts#report"], { cwd });
+    const worker = "first-job/worker.mjs";
+    run(worker, ["request", "report-1"], { cwd, input });
+    run(worker, ["work-checked", "report-1"], { cwd, input });
+    const database = join(cwd, "first-job/requests.sqlite");
+    const before = readFileSync(database);
+    run(extension, ["stage", "report-1", job, folder], { cwd, input });
+    const { stdout, stderr } = run(extension, ["compare", folder], { cwd, input });
+    assert.deepEqual(JSON.parse(stdout), issue ? { ...matched, hostedTrialIssue: issue } : matched);
+    if (issue) assert.match(stderr, /Stop before building or uploading/);
+    else assert.doesNotMatch(stderr, /Local match only/);
+    assert.doesNotMatch(stdout + stderr, /private-label/);
+    assert.deepEqual(readFileSync(database), before);
+  }
+});
+
 test("compare the saved warehouse pick list using the original JSON bytes", t => {
   const cwd = temporary(t);
   copyFileSync(join(root, "examples/pick-route.mts"), join(cwd, "pick-route.mts"));

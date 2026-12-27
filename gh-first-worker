@@ -63,8 +63,12 @@ Each setup command creates one new directory in the current directory.
             --tanstack adds a TanStack Start route and client in tanstack/.
             --nextjs adds a Next.js route, client and button in nextjs/.
             These templates stay inactive. Setup leaves app files alone.
+            Already have a /reports page? See /api/reports in server/route.md.
+            Check a lost reply on the original route. Skip setup.
             Setup never installs pg or connects to a database.
-            Follow server/README.md and confirm the request is pending.
+            For app demos, submit and check only in the app.
+            For the standalone demo, follow server/README.md.
+            Before starting a worker, confirm the request is pending.
             For live orders, node demo.mjs work reads them in one query.
             For fixed orders, payments and refunds in a separate queue,
             run node demo.mjs work-closed-month from server/.
@@ -119,6 +123,8 @@ Use trusted offline code and the original synthetic sample.json, byte for byte.
   compare  Review every staged file first. It runs the staged TypeScript with
            your permissions and checks the input, revision and saved answer.
            It reads the staged files, never the queue. Omit --name.
+           If hostedTrialIssue appears, stop before building or uploading.
+           A local match still exits successfully.
 The calculation must be one self-contained .ts or .mts file. Use .mts in a
 CommonJS app. Use a plain JSON object or a list of 1–1,000 numbers, short
 strings, booleans or matching flat records. Keep one type per list and pass

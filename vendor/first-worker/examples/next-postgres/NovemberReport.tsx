@@ -5,6 +5,21 @@ import { orderReport, type ReportState } from "../lib/order-report";
 
 type Props = { viewKey: string | null; demoStartFor?: string };
 
+/**
+ * Lost the reply? Return as the same user and choose Check report.
+ * <NovemberReport viewKey={viewKey} /> only checks next-november for 2026-11.
+ * Use a non-secret key that changes with the session or account, or null
+ * without access. The server must authorize every request.
+ *
+ * Fresh local demo only. In postgres-worker/server/README.md stop after
+ * demo-orders.sql. The CLI submit, confirm and status use a different ID
+ * (november). With an empty queue and the test account mapped to demo-alice,
+ * render <NovemberReport viewKey={viewKey} demoStartFor="demo-alice-view" />.
+ * Set that literal to the test user's exact view key. Never pass the current
+ * viewer dynamically to demoStartFor. Tick the box and click Start report once.
+ * Return without demoStartFor to check. If this is the only pending job, run
+ * node demo.mjs work once in postgres-worker/server, then check again after 2s.
+ */
 export function NovemberReport({ viewKey, demoStartFor }: Props) {
   const [used, setUsed] = useState(false);
   if (!viewKey?.trim()) return null;

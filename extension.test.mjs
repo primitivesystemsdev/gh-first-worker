@@ -91,7 +91,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
       "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
-      "postgres-worker/", "never installs pg or connects to a database",
+      "postgres-worker/", "never installs pg or connects to a database", "/api/reports in server/route.md",
       "confirm the request is pending", "node demo.mjs work reads them in one query",
       "fixed orders, payments and refunds in a separate queue", "node demo.mjs work-closed-month",
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
@@ -104,7 +104,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
       "node first-job-v2/worker.mjs confirm demo-1 < sample.json",
-      "Do not submit again or guess the folder", "never the queue. Omit --name.",
+      "Do not submit again or guess the folder", "never the queue. Omit --name.", "hostedTrialIssue",
     ]) assert.ok(output.includes(text), text);
     assert.doesNotMatch(output, /extension omits/);
     assert.doesNotMatch(output, /CHILD STARTED/);
@@ -436,8 +436,52 @@ test("postgres adds only the selected framework templates and leaves the app alo
       assert.ok(output.includes("postgres-worker/" + framework + "/" + name + ".template"));
     }
     assert.ok(output.includes(access));
+    assert.match(output, /demo-orders\.sql\. Stop there\.\s+Submit only from the app\./);
+    assert.doesNotMatch(output, /demo\.mjs (submit|confirm|status)|work-closed-month/);
+    if (framework === "nextjs") {
+      assert.ok(output.includes("app/api/reports/[[...path]]/route.ts"));
+      assert.ok(output.includes('orderReport("next-november", "2026-11").confirm()'));
+      assert.ok(output.includes("next-postgres/README.md#add-one-app-router-route"));
+    } else {
+      assert.ok(output.includes("src/routes/api.reports.$.ts"));
+      assert.ok(output.includes("Check to confirm the original ID and month"));
+      assert.ok(output.includes("tanstack-postgres/README.md#add-one-server-route"));
+    }
     rmSync(project, { recursive: true });
     assert.deepEqual(snapshot(app), before);
+  }
+});
+
+test("both clients confirm a lost save on /api/reports without a second insert", async (t) => {
+  for (const framework of ["nextjs", "tanstack"]) {
+    const app = temp(t);
+    const output = succeeded(run(app, ["postgres", "--" + framework]));
+    assert.ok(output.includes("/api/reports") && output.includes("postgres-worker/server/route.md"));
+    const worker = join(app, "postgres-worker");
+    const template = readFileSync(join(worker, framework, "client.ts.template"), "utf8");
+    const client = join(app, "order-report.ts");
+    writeFileSync(client, template.replace(' = "/reports";', ' = "/api/reports";'));
+    const { orderReport, reportPath } = await import(pathToFileURL(client).href);
+    const { handleReportRequest } = await import(pathToFileURL(join(worker, "server/route.mjs")).href);
+    assert.equal(reportPath, "/api/reports");
+
+    const calls = [];
+    const pool = { async query(sql) {
+      calls.push(sql.split(" ")[0]);
+      return { rows: [{ input: '{"month":"2026-11"}', status: "pending" }] };
+    } };
+    const fetch = t.mock.method(globalThis, "fetch", async (path, init) => {
+      const request = new Request("https://app.example" + path, init);
+      const reply = await handleReportRequest(request, "demo-alice", pool, reportPath);
+      if (path === reportPath) throw new Error("lost reply");
+      return reply;
+    });
+    const report = orderReport("november", "2026-11");
+    assert.equal((await report.saveOnce()).status, "unknown");
+    assert.equal((await orderReport("november", "2026-11").confirm()).status, "pending");
+    assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), ["/api/reports", "/api/reports/requests/confirm"]);
+    assert.deepEqual(calls, ["INSERT", "SELECT"]);
+    fetch.mock.restore();
   }
 });
 

@@ -3,7 +3,6 @@ import { parseJobInput } from "../check-job-input.mjs";
 import { isReportInput } from "./input.mjs";
 import { confirm, status, submit } from "./queue.mjs";
 
-const reports = "/reports";
 const validId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const maxBytes = 64 * 1024;
 
@@ -29,9 +28,11 @@ async function readJob(request) {
   return parseJobInput(bytes.subarray(0, size));
 }
 
-export async function handleReportRequest(request, owner, pool) {
+export async function handleReportRequest(request, owner, pool, reports = "/reports") {
   if (typeof owner !== "string" || !owner.trim()) return reply(401, { error: "unauthenticated" });
 
+  // Use one app-configured mount for both reads and writes. Never infer it from the URL.
+  if (reports !== "/reports" && reports !== "/api/reports") return unknown();
   const { pathname } = new URL(request.url);
   const check = pathname === reports + "/requests/confirm";
   const post = check || pathname === reports;
