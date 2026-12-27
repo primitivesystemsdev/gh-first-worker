@@ -117,6 +117,28 @@ When something looks wrong, pick the command that answers your question.
 
 If your function calls `process.exit(0)` instead of returning JSON, the pickup fails and leaves the job pending. Check its status. For an empty input, return a value such as `[]` if that represents the correct answer. Finish or reconcile outstanding work before changing the function.
 
+## Save a text result as a file
+
+If your function returns a CSV or another string, redirecting `result-checked`
+saves the quoted JSON, including escapes. Workers generated with
+`--init --from` in 0.46.0 or later include a text reader. From the original
+app directory on macOS or Linux, use the completed ID and the exact input file.
+
+```sh
+node first-job/save-text.mjs demo-1 sample.json slow.csv
+```
+
+This checks the request and the saved result without running the function.
+It writes a new private `.csv` or `.txt` file in this directory. Choose a new
+filename without a path. It needs a filesystem that supports hard links.
+An existing file stays untouched.
+
+The output is the original UTF-8 text, with no added newline. The command
+prints the file’s byte count and SHA-256. The job receipt covers the JSON,
+so those numbers differ. Keep the file out of Git and inspect untrusted
+values as text before opening a spreadsheet. The reader preserves the
+content and does no CSV validation.
+
 ## Queue work from Node
 
 For a web app, [accept an approved job over HTTP](#let-a-web-request-start-work).

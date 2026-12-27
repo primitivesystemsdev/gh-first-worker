@@ -99,6 +99,12 @@ from the app root, if first-job-v2/ saved demo-1, read its receipt with
 Do not submit again or guess the folder. Stop on error or conflict even
 with exit code 0. The same ID and input can exist in both queues.
 
+If that v2 job succeeded and returned CSV text, use its own save-text.mjs
+when present. From the app root, choose a new filename and run
+  node first-job-v2/save-text.mjs demo-1 sample.json report.csv
+Pass the exact input file. Redirecting result-checked saves quoted JSON.
+Keep the file out of Git.
+
 check links a single .ts or .mts file as ESM. It does not evaluate the file,
 resolve its static imports or create files. It can reject an import and report
 which kind it is. Passing does not prove the export is callable or the job works.

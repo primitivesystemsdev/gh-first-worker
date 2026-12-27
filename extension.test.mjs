@@ -104,6 +104,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
       "node first-job-v2/worker.mjs confirm demo-1 < sample.json",
+      "node first-job-v2/save-text.mjs demo-1 sample.json report.csv",
       "Do not submit again or guess the folder", "never the queue. Omit --name.", "hostedTrialIssue",
     ]) assert.ok(output.includes(text), text);
     assert.doesNotMatch(output, /extension omits/);
@@ -551,6 +552,9 @@ test("a fresh process picks up a saved invoice", (t) => {
   assert.match(worker("confirm"), /"pending"/);
   worker("work-checked");
   assert.match(worker("confirm"), /"succeeded"/);
+  const output = exec(process.execPath, ["first-job/save-text.mjs", "demo-1", "sample.json", "invoice.csv"], app);
+  assert.equal(output.status, 1);
+  assert.equal(existsSync(join(app, "invoice.csv")), false);
   const answer = worker("result-checked");
   assert.match(answer, /"count":\s*3\b/);
   assert.match(answer, /"total":\s*250\b/);
@@ -696,7 +700,7 @@ export function buildReport() { return 1; }
     addReport(app, source);
     succeeded(run(app, ["init", spec, ...flags]));
     assert.deepEqual(readdirSync(app).sort(), ["first-job", "package.json", "src"]);
-    for (const file of ["job.json", "worker.mjs"]) assert.ok(existsSync(join(app, "first-job", file)), file);
+    for (const file of ["job.json", "worker.mjs", "save-text.mjs"]) assert.ok(existsSync(join(app, "first-job", file)), file);
     assert.equal(readFileSync(join(app, "src/report.ts"), "utf8"), source);
     if (flags.length) assert.deepEqual(readdirSync(join(app, "first-job/state")), [".gitignore"]);
     else assert.equal(existsSync(join(app, "first-job/state")), false);
@@ -704,6 +708,52 @@ export function buildReport() { return 1; }
     assert.notEqual(exec(process.execPath, ["src/report.ts"], app).status, 0);
     assert.ok(existsSync(join(app, "imported")));
   }
+});
+
+test("save a finished string from the original worker, even when both queues share an ID", (t) => {
+  const app = temp(t);
+  const input = '[5]\n';
+  const csv = 'name,count\r\n"café, tea",5';
+  addReport(app, [
+    'export function buildReport() { return "original"; }',
+    'export function asCsv([n]: number[]) { return \'name,count\\r\\n"café, tea",\' + n; }',
+  ].join("\n"));
+  writeFileSync(join(app, "sample.json"), input);
+  succeeded(run(app, ["init", spec]));
+  succeeded(run(app, ["init", "./src/report.ts#asCsv", "--name", "v2", "--separate-state"]));
+  const original = "first-job";
+  const named = "first-job-v2";
+  const worker = (dir, action) =>
+    succeeded(exec(process.execPath, [dir + "/worker.mjs", action, "demo-1"], app, input));
+  const save = (dir, file) =>
+    exec(process.execPath, [dir + "/save-text.mjs", "demo-1", "sample.json", file], app);
+  const usage = exec(process.execPath, [named + "/save-text.mjs"], app);
+  assert.equal(usage.status, 2);
+  assert.match(usage.stderr, /node first-job-v2\/save-text\.mjs /);
+  worker(original, "request");
+  worker(original, "work-checked");
+  succeeded(exec(process.execPath, [named + "/worker.mjs", "prepare-state"], app));
+  worker(named, "request");
+
+  // The default worker has a result. The selected one is still pending.
+  const output = join(app, "report.csv");
+  assert.equal(save(named, "report.csv").status, 1);
+  assert.equal(existsSync(output), false);
+  worker(named, "work-checked"); // Discard the reply.
+  writeFileSync(join(app, "sample.json"), input.trim());
+  assert.equal(save(named, "report.csv").status, 1);
+  assert.equal(existsSync(output), false);
+  writeFileSync(join(app, "sample.json"), input);
+  const receipt = JSON.parse(succeeded(save(named, "report.csv")));
+  assert.deepEqual(receipt, {
+    status: "saved", file: "report.csv", bytes: Buffer.byteLength(csv), sha256: hash("sha256", csv),
+  });
+  assert.equal(lstatSync(output).mode & 0o777, 0o600);
+  assert.equal(readFileSync(output, "utf8"), csv);
+  assert.equal(save(original, "report.csv").status, 1);
+  assert.equal(readFileSync(output, "utf8"), csv);
+  succeeded(save(original, "answer.txt"));
+  assert.equal(readFileSync(join(app, "answer.txt"), "utf8"), "original");
 });
 
 test("check links a job without running its top-level throw", (t) => {
