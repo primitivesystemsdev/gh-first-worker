@@ -374,6 +374,12 @@ function fail(message, code) {
   process.exitCode = code;
 }
 
+// The extension accepts "compare" in place of the package's --compare-job flag.
+function stageGuide(text) {
+  return text.replace("Keep the original array for --compare-job.",
+    "Give gh first-worker compare the original array, byte for byte.");
+}
+
 // The package's forecast walkthrough names its own CLI. Keep the checks and
 // translate just the setup instructions, leaving the generated files intact.
 function forecastGuide(text) {
@@ -903,7 +909,8 @@ function main(args) {
     }
   }
 
-  const guide = args[0] === "forecast" ? forecastGuide :
+  const guide = args[0] === "stage" ? stageGuide :
+    args[0] === "forecast" ? forecastGuide :
     args[0] === "postgres" && args[1] === "--nextjs" ? nextGuide : undefined;
   // The where and size demos ignore stdin. Only custom inputs need it.
   const readsStdin = args[0] === "stage" || args[0] === "compare" ||

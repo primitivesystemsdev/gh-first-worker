@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { hash } from "node:crypto";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { readSample, trialAdvice, trialIssue } from "./sample.mjs";
@@ -18,6 +18,16 @@ if (isMainThread) {
     assert(stage && (args.length === 1 || (args.length === 3 && flag === "--timeout-seconds")));
     assert(/^[1-9][0-9]{1,3}$/.test(seconds) && timeoutSeconds >= 30 && timeoutSeconds <= 3600);
     const { bytes, value: original } = await readSample();
+    // join() drops "segment/.." even if that segment is missing or a directory link.
+    // Compare the directory the caller reviewed with the one the job paths will use.
+    const inspect = path => statSync(path, { bigint: true, throwIfNoEntry: false });
+    const requested = inspect(stage);
+    const directory = inspect(resolve(stage));
+    if (!requested?.isDirectory() || !directory?.isDirectory() ||
+        requested.dev !== directory.dev || requested.ino !== directory.ino) {
+      step = "Missing or ambiguous review directory. No job ran. Use a direct path to the original review.";
+      throw new Error();
+    }
     const proof = JSON.parse(readFileSync(join(stage, "comparison.json"), "utf8"));
     assert(typeof proof.inputSha256 === "string" && /^[0-9a-f]{64}$/.test(proof.inputSha256));
     step = "Sample mismatch. No job ran. " +

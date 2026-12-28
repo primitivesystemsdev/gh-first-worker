@@ -87,7 +87,10 @@ test("stage, compare and check a completed invoice", t => {
 
   stage([], { input: changed, status: 1 });
   assert(!existsSync(staged));
-  assert.match(stage().stdout, /Staged jobs\/invoice-total\.ts locally/);
+  const guidance = stage().stdout;
+  assert.match(guidance, /Staged jobs\/invoice-total\.ts locally/);
+  assert.match(guidance, /gh first-worker compare.*original array/);
+  assert.doesNotMatch(guidance, /--compare-job/);
   assert.deepEqual(readFileSync(join(staged, "jobs/calculation.ts")), readFileSync(join(app, "report.mts")));
 
   const contents = () => ["comparison.json", "package.json", ...jobFiles].map(file => readFileSync(join(staged, file), "utf8"));
@@ -112,6 +115,35 @@ test("stage, compare and check a completed invoice", t => {
   for (const label of ["VALIDATE_JSON", "PREVIEW_JSON"]) {
     assert.match(stale.stderr, new RegExp(`calculation\\.ts does not match ${label}`));
   }
+});
+
+test("compare rejects an absent directory even when the shortened path matches", t => {
+  const { app, sample, stage, compare } = completedInvoice(t);
+  stage();
+  const missing = run(extension, ["compare", "missing/../" + folder], {
+    cwd: app, input: sample, status: 1,
+  });
+  assert.equal(missing.stdout, "");
+  assert.match(missing.stderr, /Missing or ambiguous review directory\. No job ran/);
+  assert.deepEqual(JSON.parse(compare().stdout), matched);
+});
+
+test("stage leaves a report with a runtime import in the original queue", t => {
+  const { app, sample, stage } = completedInvoice(t);
+  const options = ["--name", "team"];
+  writeFileSync(join(app, "total.mts"), "export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);\n");
+  writeFileSync(join(app, "team.mts"), `import { sum } from "./total.mts";
+export function report(xs: number[]) { return { total: sum(xs) }; }
+`);
+  run(extension, ["init", "./team.mts#report", ...options], { cwd: app });
+  const worker = action => run("first-job-team/worker.mjs", [action, "demo-1"], { cwd: app, input: sample });
+  worker("request");
+  worker("work-checked");
+  const refused = stage(options, { status: 1 });
+  assert.match(refused.stderr, /Runtime import.*relative file/);
+  assert.match(refused.stderr, /No review directory was created.*first-job-team/);
+  assert(!existsSync(join(app, folder)));
+  assert.deepEqual(JSON.parse(worker("result-checked").stdout), { total: 250 });
 });
 
 test("compare keeps a local match but flags answers unsuitable for the hosted trial", t => {

@@ -56,14 +56,16 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.27.0 | `try-app` with `--timing` after `--run-trusted` |
 | v1.27.1 (`325436a3`) | Exact saved answer check for terminal trials |
 | v1.27.2 (`9e839c5d`) | Guide for keeping reviewed trial input |
-| v1.27.3 | Setup prints both worker imports for Next.js `src/app/` |
+| v1.27.3 (`b57da521`) | Worker imports for Next.js `src/app/` |
+| v1.27.4 (`ec5332c6`) | VS Code guide checks `editor-demo` |
+| v1.27.5 | Stage standalone files and compare a direct path |
 
-For an unknown short ID, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.3 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.5 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.27.3 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.3) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.27.5 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.5) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.3
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.5
 ```
 
 ## Where can the report run?
@@ -94,7 +96,7 @@ The app options require v1.14.0+ and a matching flag in help. Run only from the 
 
 If `/reports` is taken, use v1.17.0+ for a fresh setup only. Check that `/api/reports` and its children are free. Follow **Keep an existing reports page** in `postgres-worker/server/route.md`. Pass the app client’s `reportPath` to the handler. Stop if the export is missing.
 
-**Using Next.js with `src/app/`?** Stop if both layouts exist. Keep `postgres-worker/` at the package root. Use `src/app/` and `src/lib/`. Never create a root `app/`. Use the final worker import printed by v1.27.3. For older output, choose one route first, then add one extra `../` only to the worker import.
+**Using Next.js with `src/app/`?** Stop if both layouts exist. Keep `postgres-worker/` at the package root. Use `src/app/` and `src/lib/`. Never create a root `app/`. Use the final worker import printed by v1.27.3 or later. For older output, choose one route first, then add one extra `../` only to the worker import.
 
 Review `postgres-worker/server/README.md` and the generated files. Offer `node --test postgres-worker/server/route.test.mjs` for an offline route check. Stop there. Installing `pg` and running the report against a disposable local PostgreSQL 17 database are separate decisions.
 
