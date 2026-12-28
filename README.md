@@ -53,10 +53,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Check a saved overdue bills report in Next.js](#check-overdue-bills-in-nextjs). The setup command links to the example in v1.25.0 or later.
 - [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later. Add `--timing` on v1.27.0 to measure the calculation.
 
-For a new install, use [v1.27.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.1).
+For a new install, use [v1.27.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.2).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.2
 gh first-worker --help
 ```
 
@@ -422,6 +422,8 @@ Expect `"result":"request,ms\n2,225\n4,335\n"` and one completion. The 200 ms re
 
 ## Try a report with a coding agent
 
+Have a report with imports? [Review it in the app](#try-a-report-with-local-imports). For a saved request, [check the original worker](#recover-a-saved-request) first. If you use `npx skills`, [preview this checkout’s guide](#use-a-reviewed-checkout-with-npx-skills).
+
 No report code yet? From the root of a reviewed [v1.25.2 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.2), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
@@ -430,24 +432,46 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.27.1 covers timing a function with local imports, CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.27.2 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.27.1
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.27.2
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.27.1 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.27.2 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.27.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.27.2` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
 > Use typescript-background-worker to check whether buildReport in src/report.ts can finish after the caller exits. Show me the input and expected answer first. Ask before any download, file change or execution. Leave my existing queue alone.
+
+### Use a reviewed checkout with npx skills
+
+If `skills find` misses the guide, point the CLI at a reviewed copy of this repo. Use only one installer. The [extension](#install) is separate. Start at the root of your trusted app in your own terminal. Replace the path. npm can download the CLI.
+
+```sh
+checkout='/absolute/path/to/gh-first-worker'
+npx --workspaces=false --ignore-scripts skills@1.12.2 add "$checkout" --list --no-telemetry
+```
+
+Look for `typescript-background-worker` and read its `SKILL.md` in the checkout. Stop if the guide already exists in your app. In the same shell, copy it only if you want it installed. Confirm only the one Codex copy below. Other agents may read it too. Decline the optional `find-skills` install.
+
+```sh
+dest=.agents/skills/typescript-background-worker
+test -n "$checkout" && test -f "$checkout/skills/typescript-background-worker/SKILL.md" &&
+  test ! -e "$dest" && test ! -L "$dest" &&
+  npx --workspaces=false --ignore-scripts skills@1.12.2 add "$checkout" --project --agent codex \
+    --skill typescript-background-worker --copy --no-telemetry &&
+  cmp "$checkout/skills/typescript-background-worker/SKILL.md" "$dest/SKILL.md"
+```
+
+Expect `cmp` to exit 0. Stop on any error. Review `skills-lock.json` before sharing it. It records a local path. `gh skill list` shows this copy as unpinned. The skills CLI may save your answer to the optional prompt in `~/.agents/.skill-lock.json`.
 
 ## Will one worker be enough?
 
