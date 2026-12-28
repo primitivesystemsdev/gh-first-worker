@@ -56,13 +56,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.25.2 | Forecast setup prints the native stage and compare commands |
 | v1.26.0 | Also review a report with local imports and try it with explicit permission |
 | v1.27.0 | Also time one trusted call with `try-app` |
+| v1.27.1 | Check the exact saved answer for a terminal trial |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.1 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.27.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.27.1 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.1) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.1
 ```
 
 ## Where can the report run?
@@ -304,13 +305,14 @@ Stop here and report the result. A match shows that the staged code returns the 
 
 For a lost submission reply, skip setup and deployment. With v1.12.0 or later and permission to inspect the original private folder, wait for the writer to stop and run `gh first-worker inspect-trial "$records"` on the same machine and account. Never use a backup. Exit 0 only recovers a local run ID. Keep it private. Exit 1 means prepared, unknown or unreadable. Preserve the records and direct the operator to [read the original run](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md#read-the-original-records). Never request a key in chat or submit again.
 
-After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.15.0/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Check for `trial-settings` in v1.15.0+ help.
+After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.27.1/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Use v1.27.1+ for the terminal helper and set `trial` to its verified path. Keep the exact `result-checked` output. For Next.js only, use `trial=''` with v1.15.0+.
 
 ```sh
-gh first-worker trial-settings "${scratch:?}" "${records:?}" "${input_file:?}" --max-credit-micro-usd "${max_credit:?}"
+: "${trial?Set trial to the helper path or an empty string for Next.js}" &&
+gh first-worker trial-settings "${scratch:?}" "${records:?}" "${input_file:?}" --max-credit-micro-usd "${max_credit:?}" ${trial:+--terminal}
 ```
 
-The Next.js trial allows 30 to 120 seconds. Append `--terminal` only for the separate terminal path. Never submit from both. Verify the job name, timeout and estimate, then stop.
+The Next.js trial allows 30 to 120 seconds. Never submit from both. Verify the job name, timeout and estimate, then stop.
 
 With v1.12.0+ and separate permission, `check-preview` can check a saved development destination offline. Keep `--development-project` last, using the project ID confirmed by the operator. The default login lacks deploy permission. A match cannot confirm plan expiry or authorize an upload, activation or spending.
 

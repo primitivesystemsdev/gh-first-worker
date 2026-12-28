@@ -221,6 +221,14 @@ test("trial-settings checks the saved invoice with the packaged worker", t => {
   assert.match(rejected(args.with(5, "0")).stderr, /exceeds/);
   const checked = run(extension, args, { cwd: app, input: "ignored" });
   assert.deepEqual([checked.stdout, checked.stderr], [`${job} 300 36000\n`, ""]);
+  const answer = join(records, "result.json");
+  const formatted = JSON.stringify(JSON.parse(result.stdout), null, 2) + "\n";
+  writeFileSync(answer, formatted);
+  const changed = rejected(args);
+  assert.equal(changed.stdout, "");
+  assert.match(changed.stderr, /result\.json.*result-checked/);
+  assert.equal(readFileSync(answer, "utf8"), formatted);
+  writeFileSync(answer, result.stdout);
   appendFileSync(join(app, "sample.json"), " ");
   assert.equal(rejected(args).stdout, "");
   assert(!existsSync(join(records, "trial.sqlite")));
