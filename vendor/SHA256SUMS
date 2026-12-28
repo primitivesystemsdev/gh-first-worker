@@ -1,12 +1,12 @@
 e50040d3e65743d8190ef804b93462ebbc8759d954a616d8d5dc54b27e5f6f7c  vendor/first-worker/LICENSE
-d4d0e7f637a2650fd639c611da747bddf4603e457dae8784b116a2a199133e60  vendor/first-worker/examples/bring-a-job/check-entry.mjs
+f58e3d2e1a39c2dbe074696087053f200c9a68cab46c03883e50abb85e0ce7e5  vendor/first-worker/examples/bring-a-job/check-entry.mjs
 31f05723285ae58ab90adf55fbf45b1a1f7a4e87a658b8e0bab964cb8a317ccd  vendor/first-worker/examples/bring-a-job/check-preview.mjs
 d2feb1c69bcb70730022515ef307cef65094e1d14f077c54808d3478411e0040  vendor/first-worker/examples/bring-a-job/forecast-http.mjs.template
 4832af21273aac2f04e6747bf614d6bb7010d978b00b8876c452d06af85c89a5  vendor/first-worker/examples/bring-a-job/forecast-sample.json
 bfbd1ebd1010cefee7f78a3112a3b3bf8f16775ff51c75d1c7edfee886b095d6  vendor/first-worker/examples/bring-a-job/forecast.ts
-965c527e0aacf46f78e5325a7db1b80811cf31f5168ded389a8e2e65f9430085  vendor/first-worker/examples/bring-a-job/replay.mjs
+c1ff8a61de98f2defa42ea2fa16b98c093d8c7f0d7cd00329af2b13cb91e2e19  vendor/first-worker/examples/bring-a-job/replay.mjs
 41618e2f8d3ea2d48954801268eb98659154da38ea9d72a8f6ae6c258ebbed3b  vendor/first-worker/examples/bring-a-job/sample.mjs
-7ed87c8e1761525e3a9a1e975e13ca27d126f76c4bf52d3d461d73bbf5a898a1  vendor/first-worker/examples/bring-a-job/stage.mjs
+05579c56476dcbab8c9f9914983193c89b0e7258f78b130c96243cbf31424e25  vendor/first-worker/examples/bring-a-job/stage.mjs
 c023ce765318d9c9c2699186b90c00f7050c1778442f8fca429079f33e33426d  vendor/first-worker/examples/check-job-input.mjs
 2237bb1e90238557060f7a5b66322f9ffc01d83e850c06bb48577d8d0266ce24  vendor/first-worker/examples/first-export/README.md
 f1e5ca392ca3769f6926d2e1e2376d27a0ed7e41c364afa7dd6521116e18f285  vendor/first-worker/examples/first-export/check-result-sdk.mjs
