@@ -55,13 +55,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.25.1 | New custom query workers check the queue's schema before pickup |
 | v1.25.2 | Forecast setup prints the native stage and compare commands |
 | v1.26.0 | Also review a report with local imports and try it with explicit permission |
+| v1.27.0 | Also time one trusted call with `try-app` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.26.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.26.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.26.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.27.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.26.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.0
 ```
 
 ## Where can the report run?
@@ -122,11 +123,15 @@ gh first-worker try-app './src/report.ts#buildReport' < sample.json
 
 Expect `"mode":"review"`. Only the entry is hashed. Types, imports and exports remain unchecked. Review every file that can run, including top-level code. Require trusted, repeatable code without logging, secrets or external effects. Show the developer the sample, expected answer, command and timeout. Get explicit approval before running the current code once with local permissions.
 
+If timing would help, check for v1.27.0 or later and `--timing` in the help. Include `--timing` right after `--run-trusted` in the command you show for approval. It measures the same call.
+
 ```sh
 gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timeout-ms 120000 < sample.json
 ```
 
 Expect `"mode":"temporary"`, `"after":"succeeded"` and the agreed result. Stop on errors or uncertainty. Never use this trial to recover a job. It removes its own temporary queue. Keep any interrupted `.first-worker-try-*` directory private. For a new saved request, [keep a worker if asked](#keep-a-worker-if-asked).
+
+With `--timing`, `calculationMs` includes waits inside the function. It excludes startup, imports and saving the answer. A fast calculation inside a slow request is a reason to measure the rest of the route before adding a worker. One sample can’t tell you how it performs under load.
 
 ## Review the function
 

@@ -29,7 +29,7 @@ async function sample() {
   }
 }
 
-export async function tryFunction(spec, trusted, timeoutMs) {
+export async function tryFunction(spec, trusted, timeoutMs, timing = false) {
   let dir, child, output, input;
   let cancelled = false;
   const cancel = () => {
@@ -75,6 +75,7 @@ export async function tryFunction(spec, trusted, timeoutMs) {
     dir = mkdtempSync(join(process.cwd(), ".first-worker-try-"));
     copyFileSync(new URL("./function-worker.mjs", import.meta.url), join(dir, "worker.mjs"));
     copyFileSync(new URL("./check-job-input.mjs", import.meta.url), join(dir, "check-job-input.mjs"));
+    if (timing) job.trialTiming = true;
     writeFileSync(join(dir, "job.json"), JSON.stringify(job), { flag: "wx", mode: 0o600 });
 
     const id = "try-1";
@@ -85,7 +86,9 @@ export async function tryFunction(spec, trusted, timeoutMs) {
     problem = "The temporary calculation failed. Check the export, imports, input and unexpected output.";
     // Node can load an ESM .ts entry with no package type. Suppress only
     // that advisory so an otherwise valid result passes the stderr check.
-    await run(["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "worker.mjs", "work-checked", id], timeoutMs);
+    const pickup = await run([
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "worker.mjs", "work-checked", id,
+    ], timeoutMs);
     problem = "Could not verify the temporary result.";
     const receipt = await worker("confirm");
     const result = await worker("result-checked");
@@ -96,6 +99,12 @@ export async function tryFunction(spec, trusted, timeoutMs) {
     const queue = await run(["worker.mjs", "summary"]);
     assert.deepEqual(queue, { pending: 0, completed: 1 });
     output = { mode: "temporary", id, before: "pending", after: receipt.status, result, queue };
+    if (timing) {
+      const { calculationMs, ...proof } = pickup;
+      assert.deepEqual(proof, receipt);
+      assert(Number.isFinite(calculationMs) && calculationMs >= 0);
+      output.calculationMs = calculationMs;
+    }
   } catch (error) {
     // Never forward app errors, child output, input bytes or local paths.
     if (cancelled) problem = "Temporary trial cancelled.";

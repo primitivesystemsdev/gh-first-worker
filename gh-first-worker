@@ -10,7 +10,7 @@ const usage = `Usage:
   gh first-worker demo [--wait]
   gh first-worker try './src/report.ts#buildReport' [--timeout-ms N] < sample.json
   gh first-worker try './src/report.ts#buildReport' [--timeout-ms N] --input-file sample.json
-  gh first-worker try-app './src/report.ts#buildReport' [--run-trusted [--timeout-ms N]] < sample.json
+  gh first-worker try-app './src/report.ts#buildReport' [--run-trusted [--timing] [--timeout-ms N]] < sample.json
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker csv
@@ -62,6 +62,8 @@ try-app keeps relative imports in your app. With no flags it checks the
 entry path and synthetic JSON and prints an entry-only digest. No app code runs.
 Review the export and every import yourself. Only --run-trusted runs them
 with your permissions, without a sandbox. Use pure code, no side effects.
+Add --timing after --run-trusted for calculationMs, one call including waits.
+This excludes startup, module loading and saving the result.
 For a 90-second calculation add --run-trusted --timeout-ms 120000. The default
 is 30 seconds. It prints the result and removes its temporary queue in the
 app. This never checks a saved request. Use its original worker and input.
@@ -298,19 +300,19 @@ function trialArgs([, spec, ...options]) {
 function appTrialArgs([command, spec, ...options]) {
   const trusted = options[0] === "--run-trusted";
   if (options.length && !trusted) return;
-  const trial = trialArgs([command, spec, ...options.slice(1)]);
+  const timing = options[1] === "--timing";
+  const trial = trialArgs([command, spec, ...options.slice(timing ? 2 : 1)]);
   if (!trial || trial.inputFile) return;
-  return { spec, trusted, timeoutMs: trial.timeoutMs ?? 30_000 };
+  return { spec, trusted, timing, timeoutMs: trial.timeoutMs ?? 30_000 };
 }
 
 // Keep the supervisor in this process so it receives cancellation directly.
 // Only the temporary worker imports project code, with an empty environment.
-async function tryApp(entry, { spec, trusted, timeoutMs }) {
+async function tryApp(entry, { spec, trusted, timing, timeoutMs }) {
   const { pathToFileURL } = process.getBuiltinModule("node:url");
   try {
-    const module = new URL("./try-function.mjs", pathToFileURL(entry));
-    const { tryFunction } = await import(module.href);
-    await tryFunction(spec, trusted, timeoutMs);
+    const { tryFunction } = await import(pathToFileURL(entry).href);
+    await tryFunction(spec, trusted, timeoutMs, timing);
   } catch {
     fail("Could not complete the app trial. Check the extension files before trying again.", 1);
   }
@@ -814,7 +816,7 @@ function main(args) {
   const extension = dirname(realpathSync(process.argv[1]));
   const entry = join(extension, "vendor", "first-worker", "examples", "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
-  if (appTrial) return tryApp(entry, appTrial);
+  if (appTrial) return tryApp(join(extension, "vendor", "try-app", "examples", "try-function.mjs"), appTrial);
   if (verifyText) {
     try { return checkText(dirname(entry), args); } catch {
       return fail("Could not verify the file. Check the original directory and use regular files. Do not resubmit.", 1);
