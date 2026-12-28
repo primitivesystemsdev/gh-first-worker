@@ -16,7 +16,7 @@ import { checkStdinSample, workerRuntimeError } from "./check-job-input.mjs";
 
 const hostedGuide = "https://github.com/primitivesystemsdev/examples/blob/main/docs/hosted-export.md#try-the-export-without-cloning-the-repo";
 const postgresGuides = "https://github.com/primitivesystemsdev/examples/blob/434d7bb7edd0ef25741d537d9eb3cb97ff7ca2af/examples";
-const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres [--tanstack | --nextjs] | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --trial-settings ... | --inspect-trial RECORDS_DIRECTORY | --run-free-sample [--save-csv NEW_FILE] | --help]
+const usage = `Usage: primitive-first-worker [--json | --check-input | --where [--demo] | --size DEADLINE_MS MAX_SLOTS [--demo] | --init --postgres [--tanstack | --nextjs | --report ./file.mts#exportName] | --init [(--example | --forecast | --from ./file.ts#exportName [--name LABEL]) [--separate-state]] | --check-entry [./path/to/file.mts#exportName] | --stage-job ... | --compare-job ... | --check-preview ... | --trial-settings ... | --inspect-trial RECORDS_DIRECTORY | --run-free-sample [--save-csv NEW_FILE] | --help]
 
 The SQLite examples need a private disk that survives restarts. Both the app
 and worker must share it. A serverless app's disk is disposable and can lose the queue.
@@ -44,6 +44,10 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           Includes a TypeScript report, HTTP routes and an optional worker
           for closed months that take longer than five minutes.
           Setup only copies files. It never installs pg or connects to a database.
+  --init --postgres --report ./bills.mts#buildReport
+          Copy one self-contained TypeScript query for live PostgreSQL data.
+          Use a dedicated worker and a new schema. Setup never runs your code
+          or connects to pg. Keep the original worker for existing requests.
   --init --postgres --tanstack
           Create the same postgres-worker with two inactive TanStack Start templates
           in postgres-worker/tanstack. Setup never changes your app. You review
@@ -495,7 +499,7 @@ const postgresTemplates = {
 };
 
 function installPostgres(framework) {
-  // Match postgres-worker/bundle.py. Read the complete sample before creating anything.
+  // Read the ZIP contents and the additional service files before creating anything.
   const root = "postgres-worker";
   const server = [
     "README.md", "demo-orders.sql", "demo.mjs", "input.d.mts", "input.mjs", "queue.d.mts", "queue.mjs",
@@ -511,6 +515,8 @@ function installPostgres(framework) {
     ["LICENSE", readFileSync(new URL("../LICENSE", import.meta.url))],
     ["check-job-input.mjs", readFileSync(new URL("./check-job-input.mjs", import.meta.url))],
     ...server.map(name => ["server/" + name, readFileSync(new URL("./postgres-worker/" + name, import.meta.url))]),
+    ["server/service.mjs", readFileSync(new URL("./postgres-service/service.mjs", import.meta.url))],
+    ["server/SERVICE.md", readFileSync(new URL("./postgres-service/SERVICE.md", import.meta.url))],
     ["package.json", JSON.stringify(manifest, null, 2) + "\n"],
   ];
   // The .template suffix keeps the app from compiling these before they are connected.
@@ -526,10 +532,14 @@ function installPostgres(framework) {
 Review the files, then check the HTTP routes offline from this directory.
 
   node --test postgres-worker/server/route.test.mjs
+
+For one pass, review the dedicated pool setup in postgres-worker/server/SERVICE.md
+before running node postgres-worker/server/service.mjs --once.
 `);
   if (!framework) {
-    console.log(`For the month-end report, open postgres-worker/server/README.md. Follow the
-"From the ZIP" instructions with a new disposable local PostgreSQL 17 database.
+    console.log(`For the month-end report, open postgres-worker/server/README.md. Use the shell
+block under "From the ZIP" to install the driver, then follow "Set up the local
+database" with a new disposable local PostgreSQL 17 database.
 For fixed orders, try work-closed-month after confirming the saved request.`);
     return;
   }
@@ -822,7 +832,8 @@ const runtimeError = workerRuntimeError();
 const example = args.length === 2 && args[0] === "--init" && args[1] === "--example";
 const forecast = args.length === 2 && args[0] === "--init" && args[1] === "--forecast";
 const framework = args.length === 3 && ["--tanstack", "--nextjs"].includes(args[2]) && args[2].slice(2);
-const postgres = !separate && (args.length === 2 || framework) && args[0] === "--init" && args[1] === "--postgres";
+const appReport = args.length === 4 && args[2] === "--report" && !args[3].startsWith("-");
+const postgres = !separate && (args.length === 2 || framework || appReport) && args[0] === "--init" && args[1] === "--postgres";
 const label = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const named = args.length === 5 && args[3] === "--name" && label.test(args[4]);
 const custom = args[0] === "--init" && args[1] === "--from" &&
@@ -897,12 +908,17 @@ if (!custom && !example && !forecast && !postgres && (separate || (!simple && !v
 } else if (args[0] === "--init") {
   const directory = named ? `first-job-${args[4]}` : "first-job";
   try {
-    if (postgres) installPostgres(framework);
+    if (postgres && appReport) {
+      const { installReport } = await import("./postgres-report/install.mjs");
+      installReport(args[3]);
+    } else if (postgres) installPostgres(framework);
     else if (forecast) await installForecast(separate);
     else await installStarter(args[2], directory, example, separate);
   } catch (error) {
     if (error.code === "EEXIST" && postgres) {
       console.error("postgres-worker already exists. Keep it intact and choose another working directory.");
+    } else if (postgres && appReport) {
+      console.error("Check ./path/to/report.mts#exportName, the regular file (256 KiB max) and any partial files in postgres-worker/.");
     } else if (error.code === "EEXIST" && (example || forecast)) {
       console.error(`${example ? "invoice" : "forecast"}-worker already exists. A new directory starts a separate queue. ` +
         "For a lost reply, use confirm on your original trusted worker with the same ID and input bytes.");

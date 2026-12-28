@@ -11,6 +11,7 @@ license: MIT
 - **First report, no worker chosen.** [Check where it can run](#where-can-the-report-run) before considering setup.
 - **CSV from a TypeScript function.** [Try a sample file and verify the saved CSV](#save-a-csv-from-a-function) without shell redirection.
 - **New monthly CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
+- **Query against live PostgreSQL rows.** [Check the database and the original request first](#where-can-the-report-run). A new query needs a separate worker.
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
 - **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
 - **Existing Next.js or TanStack Start report.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
@@ -47,13 +48,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.21.0 | Also try a function with `--input-file` without shell redirection |
 | v1.22.0 | Also accept `--init --from` with an explicit unused `--name` |
 | v1.23.0 | Also set a separate calculation limit with `try` and `--timeout-ms` |
+| v1.24.0 | Also copy a PostgreSQL report with `postgres --report` |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.23.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.24.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.23.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.23.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.24.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.24.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.23.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.24.0
 ```
 
 ## Where can the report run?
@@ -66,7 +68,9 @@ For the actual decision, review the seven answers in `gh first-worker --help` wi
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
-For a report already sent from a PostgreSQL app, skip setup. Confirm the original ID and month on the original route, account and database. Never change paths or submit again to check.
+For a report already sent from a PostgreSQL app, skip setup. Confirm the original ID and input on the same account, database and queue. Never change paths or submit again to check.
+
+**Own query on live rows.** If both processes can reach the same PostgreSQL primary, check for `postgres --report` in help (v1.24.0+). With approval, from a private folder with no `postgres-worker/`, use `gh first-worker postgres --report './bills.mts#buildReport'` with the developer's reviewed, self-contained module and export. Setup only copies files. Stop and review `postgres-worker/README.md` and the saved copy. The separate loader executes top-level code. Skip the monthly templates below.
 
 For `database_queue`, ask if the app and worker can reach the same PostgreSQL primary. If so, check that `gh first-worker --help` lists `postgres`. Skip it on older versions. With approval, choose one setup.
 
@@ -298,7 +302,7 @@ Read the status before any next step. If the worker lacks `confirm`, stop and co
 
 For a successful local function that returned a string, ask before writing a copy. Confirm the exact input file and an unused `.csv` or `.txt` name in the app root. Review `save-text.mjs` in the **same** worker. For the `first-job-v2/` example only, run `node first-job-v2/save-text.mjs demo-1 sample.json report.csv`. Never switch folders, redirect `result-checked` or run setup to obtain the helper. If it's missing or saving fails, stop. On `saved`, report the file's byte count and SHA-256 without displaying the contents. Keep it out of Git.
 
-If a save lost its reply or the file already exists, leave it in place. With v1.19.0 or later use `gh first-worker check-text demo-1 sample.json report.csv --name v2` for that named worker. Omit `--name v2` for `first-job/`. Use the original ID, input and filename in the same trusted app directory. Only `verified` confirms a byte match. If the worker differs from the bundled copy or the check fails, keep all files and stop. Never submit a replacement request.
+If a save lost its reply or the file already exists, leave it in place. With v1.19.0 or later use `gh first-worker check-text demo-1 sample.json report.csv --name v2` for that named worker. Omit `--name v2` for `first-job/`. Use the original ID, input and filename in the same trusted app directory. Only `verified` confirms a byte match. If the extension rejects the worker or the check fails, keep all files and stop. Never submit a replacement request.
 
 ## Stop and ask
 

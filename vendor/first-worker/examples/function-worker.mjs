@@ -534,7 +534,7 @@ async function runWithLimit(args, inputFile) {
   const lookup = () => run([checked ? "confirm" : "status", id], original);
   const current = await lookup();
   if (current.status === "succeeded") return current;
-  const { runSelected, runSelectedChecked } = await import("./_serve.mjs");
+  const { runSelected, runSelectedChecked, timeoutAdvice } = await import("./_serve.mjs");
   const reply = checked
     ? await runSelectedChecked(id, Number(ms), original.input)
     : await runSelected(id, Number(ms));
@@ -542,8 +542,13 @@ async function runWithLimit(args, inputFile) {
     const reason = reply.outcome === "timeout"
       ? "The selected job reached its time limit."
       : "Could not confirm the selected job.";
+    const problem = reason + " A result might already be saved. ";
+    // An older _serve.mjs may lack the extra guidance. Keep its original diagnostic.
+    if (reply.outcome === "timeout" && timeoutAdvice) {
+      throw new Problem(problem + timeoutAdvice(Number(ms), args[0]));
+    }
     const advice = checked ? "Use confirm with the same ID and original input" : "Check status for the same ID";
-    throw new Problem(reason + " A result might already be saved. " + advice + " before retrying.");
+    throw new Problem(problem + advice + " before retrying.");
   }
   const saved = await lookup();
   if (!isDeepStrictEqual(saved, reply.receipt)) {
