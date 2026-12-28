@@ -13,6 +13,7 @@ license: MIT
 - **CSV from a TypeScript function.** [Try a sample file and verify the saved CSV](#save-a-csv-from-a-function) without shell redirection.
 - **New monthly CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
 - **Query against live PostgreSQL rows.** [Check the database and the original request first](#where-can-the-report-run). A new query needs a separate worker.
+- **New report with local imports.** [Try it in the app](#try-a-report-with-local-imports) after reviewing the dependencies.
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
 - **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
 - **Existing month-end report in Next.js or TanStack Start.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
@@ -53,13 +54,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.25.0 | Also link to the Next.js bills example after custom query setup |
 | v1.25.1 | New custom query workers check the queue's schema before pickup |
 | v1.25.2 | Forecast setup prints the native stage and compare commands |
+| v1.26.0 | Also review a report with local imports and try it with explicit permission |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.25.2 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.26.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.25.2 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.2) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.26.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.26.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.2
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.26.0
 ```
 
 ## Where can the report run?
@@ -109,6 +111,22 @@ gh first-worker demo --wait
 ```
 
 The demo starts a worker before saving one synthetic invoice in another process. Expect `"workerReadyBeforeRequest":true`, `"after":"succeeded"` and a total of 250. Its temporary queue cannot check a saved request. Ask before any retry. The operator decides separately whether to create and start a persistent worker. The [walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/c5898314fbe5a21f2b78366edaea517e7485e34d/README.md#start-the-worker-before-the-request) uses the oldest job in the queue and stops after one job or an idle minute.
+
+## Try a report with local imports
+
+For new work on v1.26.0 or later, check that help lists `try-app`. Use it instead of the single-file steps below for a pure report that imports a helper. Work from the app package with a regular `.ts` or `.mts` entry and one synthetic JSON sample. Use explicit extensions Node can load. Ask before reading files or running commands.
+
+```sh
+gh first-worker try-app './src/report.ts#buildReport' < sample.json
+```
+
+Expect `"mode":"review"`. Only the entry is hashed. Types, imports and exports remain unchecked. Review every file that can run, including top-level code. Require trusted, repeatable code without logging, secrets or external effects. Show the developer the sample, expected answer, command and timeout. Get explicit approval before running the current code once with local permissions.
+
+```sh
+gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timeout-ms 120000 < sample.json
+```
+
+Expect `"mode":"temporary"`, `"after":"succeeded"` and the agreed result. Stop on errors or uncertainty. Never use this trial to recover a job. It removes its own temporary queue. Keep any interrupted `.first-worker-try-*` directory private. For a new saved request, [keep a worker if asked](#keep-a-worker-if-asked).
 
 ## Review the function
 
