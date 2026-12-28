@@ -104,6 +104,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
       "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
       "gh first-worker --init --from ./src/report.mts#buildReport --name LABEL [--separate-state]",
+      "gh first-worker try-app", "[--run-trusted [--timeout-ms N]]",
       "gh first-worker try", "[--name LABEL] [--separate-state]", "Use the same --name for init and stage", "init creates first-job/",
       "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
@@ -154,6 +155,9 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["init", spec, "--name", "v2", "--run-free-sample"], ["init", spec, "--name", "--separate-state"],
     ["init", spec, "--separate-state", "--separate-state"],
     ["init", "./src/report.ts"], ["init", "./src/report.js#buildReport"], ["init", "/src/report.ts#buildReport"],
+    ["try-app"], ["try-app", spec, "--timeout-ms", "120000"], ["try-app", spec, "--run-trusted", "--run-trusted"],
+    ["try-app", spec, "--run-trusted", "--timeout-ms", "0"], ["try-app", spec, "--run-trusted", "--input-file", "a"],
+    ["try-app", "../src/report.ts#buildReport", "--run-trusted"], ["try", spec, "--run-trusted"],
     ["--check-entry"], ["--check-entry", spec], ["check\n"], ["check", ""], ["check", "--help"],
     ["check", "--check-entry"], ["check", "--separate-state"], ["check", spec + "\n"], ["check", spec, spec],
     ["check", spec, "--json"], ["check", spec, ""], ["check", "./src/report.ts"], ["check", "./src/report.ts#"],
@@ -1466,6 +1470,46 @@ function tryFailed(result, { parent }, label) {
   assert.doesNotMatch(result.stderr, /synthetic-|\n\s+at /, label);
   assert.ok(!result.stderr.includes(parent), label);
 }
+
+test("try-app reviews the entry first, then resolves a local import without picking up an existing job", t => {
+  const app = temp(t);
+  const source = `import { hours } from "./hours.ts";
+export function buildReport(minutes: number[]) {
+  return { hours: hours(minutes), env: ["NODE_OPTIONS", "GH_TOKEN", "GITHUB_TOKEN"].filter(k => k in process.env) };
+}`;
+  addReport(app, source);
+  const helper = join(app, "src/hours.ts");
+  const input = "[30,45,75]\n";
+  const trial = (...args) => run(app, ["try-app", spec, ...args], root, input);
+  // A review neither evaluates a dependency nor claims to pin its contents.
+  writeFileSync(helper, 'throw Error("synthetic-error"); export function hours() {}');
+  const initial = snapshot(app);
+  const review = trial();
+  assert.deepEqual(JSON.parse(succeeded(review)), {
+    mode: "review", entrySha256: hash("sha256", source), inputBytes: Buffer.byteLength(input), timeoutMs: 30000,
+  });
+  assert.match(review.stderr, /Entry digest only/);
+  assert.deepEqual(snapshot(app), initial);
+  const failure = trial("--run-trusted");
+  assert.equal(failure.status, 1);
+  assert.equal(failure.stdout, "");
+  assert.doesNotMatch(failure.stderr, /synthetic-error/);
+  assert.deepEqual(snapshot(app), initial);
+
+  writeFileSync(helper, "export const hours = (v: number[]) => v.reduce((a, b) => a + b, 0) / 60;");
+  succeeded(run(app, ["init", spec]));
+  const worker = action => succeeded(exec(process.execPath, ["first-job/worker.mjs", action, "try-1"], app, input));
+  worker("request");
+  const pending = snapshot(app);
+  assert.equal(succeeded(trial()), review.stdout);
+  const result = trial("--run-trusted", "--timeout-ms", "120000");
+  assert.deepEqual(JSON.parse(succeeded(result)), {
+    mode: "temporary", id: "try-1", before: "pending", after: "succeeded", result: { hours: 2.5, env: [] },
+    queue: { pending: 0, completed: 1 },
+  });
+  assert.deepEqual(snapshot(app), pending);
+  assert.deepEqual(JSON.parse(worker("confirm")), { id: "try-1", status: "pending" });
+});
 
 test("help says that try runs trusted code without a sandbox", (t) => {
   const output = succeeded(run(temp(t), ["--help"]));

@@ -2,7 +2,7 @@
 // Demo a handoff, try one calculation, create local worker files, check an entry,
 // simulate a queue or try a Primitive job locally with the vendored first-worker CLI, offline.
 // This file has no extension, so a parent package.json can make Node load it as
-// CommonJS or ESM. Avoid require, import and __dirname so that both work.
+// CommonJS or ESM. Avoid require, static import and __dirname so that both work.
 "use strict";
 
 const usage = `Usage:
@@ -10,6 +10,7 @@ const usage = `Usage:
   gh first-worker demo [--wait]
   gh first-worker try './src/report.ts#buildReport' [--timeout-ms N] < sample.json
   gh first-worker try './src/report.ts#buildReport' [--timeout-ms N] --input-file sample.json
+  gh first-worker try-app './src/report.ts#buildReport' [--run-trusted [--timeout-ms N]] < sample.json
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker csv
@@ -56,6 +57,14 @@ the reply, then finds and finishes the job from other processes. It runs offline
 in a new temporary directory, removes it and prints one line of JSON.
   --wait  starts a worker first, then saves job wait-1 from another process
           once the worker is ready. The worker finishes that job and exits.
+
+try-app keeps relative imports in your app. With no flags it checks the
+entry path and synthetic JSON and prints an entry-only digest. No app code runs.
+Review the export and every import yourself. Only --run-trusted runs them
+with your permissions, without a sandbox. Use pure code, no side effects.
+For a 90-second calculation add --run-trusted --timeout-ms 120000. The default
+is 30 seconds. It prints the result and removes its temporary queue in the
+app. This never checks a saved request. Use its original worker and input.
 
 try runs your own calculation in a temporary worker. It executes the module
 with your local permissions, without a sandbox. Use trusted code only. Review
@@ -283,6 +292,28 @@ function trialArgs([, spec, ...options]) {
     inputFile: options[1],
     timeoutMs,
   };
+}
+
+// Use the same path and timeout limits as try. Only accept stdin here.
+function appTrialArgs([command, spec, ...options]) {
+  const trusted = options[0] === "--run-trusted";
+  if (options.length && !trusted) return;
+  const trial = trialArgs([command, spec, ...options.slice(1)]);
+  if (!trial || trial.inputFile) return;
+  return { spec, trusted, timeoutMs: trial.timeoutMs ?? 30_000 };
+}
+
+// Keep the supervisor in this process so it receives cancellation directly.
+// Only the temporary worker imports project code, with an empty environment.
+async function tryApp(entry, { spec, trusted, timeoutMs }) {
+  const { pathToFileURL } = process.getBuiltinModule("node:url");
+  try {
+    const module = new URL("./try-function.mjs", pathToFileURL(entry));
+    const { tryFunction } = await import(module.href);
+    await tryFunction(spec, trusted, timeoutMs);
+  } catch {
+    fail("Could not complete the app trial. Check the extension files before trying again.", 1);
+  }
 }
 
 // Return the only argument lists the vendored CLI can receive, or undefined.
@@ -755,6 +786,7 @@ function main(args) {
   if (args[0] === "--init" && args[1] === "--from" && args[3] === "--name") {
     args = ["init", ...args.slice(2)];
   }
+  const appTrial = args[0] === "try-app" ? appTrialArgs(args) : undefined;
   const trial = args[0] === "try" ? trialArgs(args) : undefined;
   const childArgs = args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args.length === 2 && args[1] && !args[1].startsWith("-");
@@ -763,7 +795,7 @@ function main(args) {
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(args[1]) &&
     inputPath(args[2]) &&
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,123}\.(csv|txt)$/.test(args[3]);
-  if (!childArgs && !inspect && !verifyText) return fail(`Unsupported arguments.\n\n${usage}`, 2);
+  if (!childArgs && !appTrial && !inspect && !verifyText) return fail(`Unsupported arguments.\n\n${usage}`, 2);
   if (!supportedNode(process.versions.node)) {
     return fail(`Use Node 24.24+ on 24.x or 26.15.1+ on 26.x. You are running ${process.version}.`, 1);
   }
@@ -782,6 +814,7 @@ function main(args) {
   const extension = dirname(realpathSync(process.argv[1]));
   const entry = join(extension, "vendor", "first-worker", "examples", "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
+  if (appTrial) return tryApp(entry, appTrial);
   if (verifyText) {
     try { return checkText(dirname(entry), args); } catch {
       return fail("Could not verify the file. Check the original directory and use regular files. Do not resubmit.", 1);

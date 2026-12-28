@@ -8,7 +8,7 @@ gh first-worker where --demo
 
 Can a report finish after the app exits? [Try one invoice](#try-one-job) or [test your own TypeScript function](#try-your-function-before-setup). Both use a temporary queue and run offline after installation.
 
-For a 90-second calculation, [set a limit for one trial](#try-a-90-second-report). To keep the result or compare it with a staged job, [use a persistent worker](#use-your-own-function).
+Does the report import a helper? [Test it from the app](#try-a-report-with-local-imports). For a 90-second calculation, [set a limit for one trial](#try-a-90-second-report). To keep the result or compare it with a staged job, [use a persistent worker](#use-your-own-function).
 
 Want a worker ready when the first request arrives? [Start the worker before the request](#start-the-worker-before-the-request).
 
@@ -51,11 +51,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Try a 90-second report](#try-a-90-second-report) with `--timeout-ms` in v1.23.0 or later.
 - [Run your own PostgreSQL query](#run-your-own-postgresql-query) with `postgres --report` in v1.24.0 or later.
 - [Check a saved overdue bills report in Next.js](#check-overdue-bills-in-nextjs). The setup command links to the example in v1.25.0 or later.
+- [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later.
 
-For a new install, use [v1.25.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.2).
+For a new install, use [v1.26.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.26.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.2
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.26.0
 gh first-worker --help
 ```
 
@@ -371,7 +372,27 @@ The command copies the file as an ES module into a private temporary directory. 
 - Use one JSON value on standard input. The source, input and JSON result can each be up to 256 KiB. By default, input, setup, calculation and verification share a 30-second limit.
 - Use a writable system temporary directory outside the project. The command removes its queue and copy of the file before printing the result. An interruption can leave a `gh-first-worker-trial-*` folder there. The command never resumes your app's existing requests.
 
-If the answer matches, [create a worker you can keep](#use-your-own-function). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For a module with runtime dependencies, use that editable worker directly.
+If the answer matches, [create a worker you can keep](#use-your-own-function). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For local imports, [try the report in your app](#try-a-report-with-local-imports).
+
+### Try a report with local imports
+
+Does your report call a helper such as `./hours.ts`? With [v1.26.0 or later](#install), use `try-app` from the app package. Keep `try` for a single file. For a saved request, [check its original receipt](#recover-a-saved-request) instead.
+
+Start with a synthetic `sample.json` whose answer you know, such as `[30,45,75]` for the timesheet above. Keep the entry, sample and result to 256 KiB each. Use a regular `.ts` or `.mts` entry and explicit import extensions that Node can load directly. Use `.mts` for ESM in a CommonJS package. Leave out bundler aliases.
+
+```sh
+gh first-worker try-app './src/report.ts#buildReport' < sample.json
+```
+
+Expect `"mode":"review"`. This checks the input and prints the entry's SHA-256 without evaluating your code. It doesn't check types, exports or imports. A change to a helper leaves this digest unchanged. Review the entry and every dependency before continuing. If the sample fails validation, correct it and repeat the review. The `--check-input` hint refers to the standalone npm CLI.
+
+**The next command executes the current files with your permissions.** Use a pure calculation without logs, secrets or external effects. Keep the source and sample unchanged. Give a 90-second report two minutes including worker startup.
+
+```sh
+gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timeout-ms 120000 < sample.json
+```
+
+Expect `"mode":"temporary"`, a change from `pending` to `succeeded` and your answer in `result`. For the timesheet, look for 2.5 hours. The command discards its queue. An interruption can leave a private `.first-worker-try-*` directory in the app. Keep it out of Git. To save a **new** job, [create a persistent worker](#use-your-own-function).
 
 ### Try a 90-second report
 
@@ -407,20 +428,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.25.2 covers CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.26.0 covers local imports, CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.25.2
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.26.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.25.2 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.26.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.25.2` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.26.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -782,7 +803,7 @@ gh first-worker check './src/report.ts#buildReport'
 
 This reads a single `.ts` or `.mts` file and links the named export as an ES module. It creates no files and never runs your module. You'll see a SHA-256 digest on success. Node may print an experimental VM modules warning.
 
-If the check reports a runtime import, the function depends on another file, package or built-in. That's fine for a local worker with those dependencies available. To try the calculation as a single file, move the computation into its own module and keep the data fetching in your app. Use `import type` for types.
+If the check reports a runtime import, the function depends on another file, package or built-in. [Try it in your app](#try-a-report-with-local-imports) when the dependencies are available and trusted. To try the calculation as a single file, move the computation into its own module and keep the data fetching in your app. Use `import type` for types.
 
 After a default `init`, run `gh first-worker check` without a path to compare the file with the digest in `first-job/job.json`. If it changed, keep the original code with its queue and use a fresh directory for the new trial. Passing the check tells you the export links. You still need to check that it's a function, review any `require()` or dynamic imports and try a sample input.
 
