@@ -23,47 +23,46 @@ license: MIT
 
 ## Check the tools
 
-This skill installs instructions. On macOS or Linux, check `node --version` for 24.24+ on 24.x or 26.15.1+ on 26.x. With permission to check the separate extension, run `gh extension list`. GitHub CLI may need a sign-in to list extensions.
+This guide installs no worker. On macOS or Linux, check `node --version` for 24.24+ on 24.x or 26.15.1+ on 26.x. Ask before `gh extension list`. GitHub CLI may require sign-in. Keep any reviewed `primitivesystemsdev/gh-first-worker` install that supports the step.
 
-For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install that supports the step. GitHub CLI may show only a short commit ID.
-
-| Version | Commands available from this version |
+| Version | Added support |
 | --- | --- |
 | v1.5.0 (`2cb12b46`), v1.5.1 (`012b0c20`), v1.5.2 (`73da2fdb`) | Trial and setup |
-| v1.6.0 (`d155df1e`) | Also `stage`, `compare` and `check-preview` |
-| v1.7.0 (`c5898314`) | Also `demo --wait` and generated worker limits `--max-jobs` and `--idle-timeout-ms` |
-| v1.8.0 (`ae1c3ab5`) | Also `stage --name` for an existing worker |
-| v1.9.0 (`dc652674`) | Also `where` and `where --demo` |
-| v1.10.0 (`0773a17a`) | Also `postgres` for an offline setup |
-| v1.11.0 (`4ad8d59f`) | The generated PostgreSQL worker also supports `work-closed-month` |
-| v1.12.0 (`159bc267`) | Also `check-preview --development-project` and `inspect-trial` |
-| v1.12.1 (`a06b4039`) | Same commands with updated setup and recovery instructions |
-| v1.12.2 (`b5b98da4`) | The PostgreSQL example checks amounts before saving a report |
-| v1.13.0 (`c12b080f`) | Also `csv` to create a local SQLite export worker |
-| v1.14.0 | Also `postgres --tanstack` and `postgres --nextjs` |
-| v1.15.0 (`4dd877d2`) | Also `trial-settings` to check a local match and saved estimate |
-| v1.16.0 (`5701a76f`) | Also stage lists of short strings or booleans |
-| v1.17.0 (`a7135b4f`) | Also keep a dashboard at `/reports` and use `/api/reports` for the worker |
-| v1.18.0 (`4444d6a5`) | Save a finished string from the original worker with `save-text.mjs` |
-| v1.19.0 (`13c222c7`) | Check an existing CSV or text file against the finished request with `check-text` |
-| v1.20.0 (`53a0a09e`) | Also stage a flat record field such as a date range alongside a list of orders |
-| v1.21.0 | Also try a function with `--input-file` without shell redirection |
-| v1.22.0 | Also accept `--init --from` with an explicit unused `--name` |
-| v1.23.0 | Also set a separate calculation limit with `try` and `--timeout-ms` |
-| v1.24.0 | Also copy a PostgreSQL report with `postgres --report` |
-| v1.25.0 | Also link to the Next.js bills example after custom query setup |
-| v1.25.1 | New custom query workers check the queue's schema before pickup |
-| v1.25.2 | Forecast setup prints the native stage and compare commands |
-| v1.26.0 | Also review a report with local imports and try it with explicit permission |
-| v1.27.0 | Also time one trusted call with `try-app` |
-| v1.27.1 | Check the exact saved answer for a terminal trial |
+| v1.6.0 (`d155df1e`) | `stage`, `compare`, `check-preview` |
+| v1.7.0 (`c5898314`) | `demo --wait`, worker `--max-jobs` and `--idle-timeout-ms` |
+| v1.8.0 (`ae1c3ab5`) | `stage --name` for existing workers |
+| v1.9.0 (`dc652674`) | `where` and `where --demo` |
+| v1.10.0 (`0773a17a`) | Offline `postgres` setup |
+| v1.11.0 (`4ad8d59f`) | PostgreSQL `work-closed-month` |
+| v1.12.0 (`159bc267`) | `check-preview --development-project` and `inspect-trial` |
+| v1.12.1 (`a06b4039`) | Updated setup and recovery guide |
+| v1.12.2 (`b5b98da4`) | PostgreSQL amount checks before saving |
+| v1.13.0 (`c12b080f`) | SQLite `csv` export worker |
+| v1.14.0 | `postgres --tanstack` and `postgres --nextjs` |
+| v1.15.0 (`4dd877d2`) | `trial-settings` for local matches and saved estimates |
+| v1.16.0 (`5701a76f`) | Stage lists of short strings or booleans |
+| v1.17.0 (`a7135b4f`) | Keep `/reports` and use `/api/reports` for the worker |
+| v1.18.0 (`4444d6a5`) | `save-text.mjs` for a finished string |
+| v1.19.0 (`13c222c7`) | `check-text` against the saved request |
+| v1.20.0 (`53a0a09e`) | Stage a flat record field alongside a list |
+| v1.21.0 | `try --input-file` |
+| v1.22.0 | `--init --from` with an unused `--name` |
+| v1.23.0 | `try --timeout-ms` |
+| v1.24.0 | `postgres --report` for your own query |
+| v1.25.0 | Next.js bills link at setup |
+| v1.25.1 | Custom query workers check schema before pickup |
+| v1.25.2 | Forecast stage and compare instructions |
+| v1.26.0 | `try-app` for local imports with explicit approval |
+| v1.27.0 | `try-app` with `--timing` after `--run-trusted` |
+| v1.27.1 (`325436a3`) | Exact saved answer check for terminal trials |
+| v1.27.2 | Guide for keeping reviewed trial input |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.1 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For an unknown short ID, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.2 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.27.1 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.1) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.27.2 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.2) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.2
 ```
 
 ## Where can the report run?
@@ -178,27 +177,35 @@ Compare `result` with the expected answer. Report what the trial showed and what
 
 ## Keep a worker if asked
 
-For new work only, offer this after a matching trial or when a persistent result is needed. It needs one machine where the app and worker share a private persistent disk. A serverless function's temporary filesystem can lose the queue. Use an `.mts` entry in a CommonJS package. Stop before setup if `first-job/` or `sample.json` exists, including a symlink. With approval to create `first-job/`, run `gh first-worker init './src/report.ts#buildReport'` from the same directory. Setup runs no project code.
+Use this only for new work on one machine with shared private persistent disk. A serverless function’s temporary storage can lose the queue. Stop if a save is uncertain or `first-job` exists, including a dangling symlink. Never follow a `sample.json` symlink. If `sample.json` exists, proceed only with the unchanged regular file from a reviewed, successful `try-app` trial here. Never overwrite it.
+
+Ask before creating `first-job/`. Run `gh first-worker init './src/report.ts#buildReport'` in the same package with the reviewed entry and export. Use `.mts` for ESM in a CommonJS package. Setup runs no project code.
 
 If a trial worked but `check-module` failed, check the nearest `package.json`. For any prior request, keep the original worker and check that request first. Only for a separate calculation with approval, use a reviewed `.mts` copy and an unused label. On v1.22.0+, `gh first-worker --init --from './src/report.mts#buildReport' --name v2` creates `first-job-v2/`. On v1.16.0+ the equivalent is `gh first-worker init './src/report.mts#buildReport' --name v2`. Keep `--separate-state` last if requested. A new worker has no earlier receipts.
 
-Review `first-job/` together and ignore the hosted sample in the printed steps. Then ask before the next block, which creates `sample.json`, imports the module and saves one request. `check-module` runs top-level code with the shell's environment, so use a shell without secrets.
+Keep the trial input. For a fresh file, ask before writing approved synthetic data to `sample.json`. Use this only for a **new timesheet sample**.
 
 ```sh
 test ! -e sample.json && test ! -L sample.json &&
-  (set -C && printf '%s\n' '[30,45,75]' > sample.json) &&
+  (set -C && printf '%s\n' '[30,45,75]' > sample.json)
+```
+
+Review `first-job/`, the input and all imports. Ignore the hosted sample. Ask before importing the module and saving once. `check-module` runs top-level code. Use a shell without secrets.
+
+```sh
+test -f sample.json && test ! -L sample.json &&
   node first-job/worker.mjs check-module &&
   node first-job/worker.mjs request demo-1 < sample.json
 ```
 
-Stop on anything other than `pending`. To check the synthetic request in a fresh process, run `node first-job/worker.mjs confirm demo-1 < sample.json`. This reads the queue without running the job. Expect `{"id":"demo-1","status":"pending"}`. Make sure no other worker is active, then get approval to run this one job. For a reviewed 90-second report, replace `30000` below with `120000`. A trial limit never carries over.
+Even after a lost reply, use `node first-job/worker.mjs confirm demo-1 < sample.json` in the original package. This only reads. Never repeat the save to check. Expect `{"id":"demo-1","status":"pending"}`. For any other outcome, [check the original job](#check-an-existing-job). Only on `pending` with no worker active, get approval to run this one job. For a reviewed 90-second report, replace `30000` with `120000`. Trial limits don’t carry over.
 
 ```sh
 node first-job/worker.mjs work-checked demo-1 --timeout-ms 30000 < sample.json &&
   node first-job/worker.mjs result-checked demo-1 < sample.json
 ```
 
-For the timesheet, the last line should be `{"hours":2.5}`, now saved in `first-job/requests.sqlite`. Finish pending jobs before editing the function, because the worker rejects a changed entry file.
+For the timesheet, the last line should be `{"hours":2.5}`, now saved in `first-job/requests.sqlite`. Finish pending jobs before editing the entry or its imports. The worker checks only the entry digest.
 
 ## Save a CSV from a function
 
