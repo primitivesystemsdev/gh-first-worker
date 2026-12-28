@@ -587,6 +587,35 @@ test("postgres adds only the selected framework templates and leaves the app alo
   }
 });
 
+test("Next.js setup keeps a src/app dashboard and points both routes at the same worker", (t) => {
+  const app = temp(t);
+  const dashboard = join(app, "src/app/reports");
+  mkdirSync(dashboard, { recursive: true });
+  writeFileSync(join(dashboard, "page.tsx"), "existing page");
+  const before = snapshot(app);
+  const args = ["postgres", "--nextjs"];
+  const output = succeeded(run(app, args));
+  assert.ok(output.includes("Stop if both app/ and src/app/ exist"));
+  assert.ok(output.includes("app/ and lib/ files below under src/"));
+  assert.ok(output.includes("https://github.com/primitivesystemsdev/examples/blob/ade6ee557c8b85df53ae5c99b7c29c8910f79c9a/examples/next-postgres/README.md#add-one-app-router-route"));
+  assert.doesNotMatch(output, /a root app\//);
+  const lines = output.split("\n");
+  for (const mount of ["reports", "api/reports"]) {
+    const route = "src/app/" + mount + "/[[...path]]/route.ts";
+    const line = lines.findIndex(item => item.trim() === route);
+    assert.ok(line >= 0, route);
+    const specifier = lines[line + 1].trim();
+    assert.equal(resolve(app, dirname(route), specifier), join(app, "postgres-worker/server/route.mjs"));
+  }
+  const saved = snapshot(app);
+  const retry = run(app, args);
+  assert.equal(retry.status, 1);
+  assert.doesNotMatch(retry.stdout, /src\/app\//);
+  assert.deepEqual(snapshot(app), saved);
+  rmSync(join(app, "postgres-worker"), { recursive: true });
+  assert.deepEqual(snapshot(app), before);
+});
+
 test("both clients confirm a lost save on /api/reports without a second insert", async (t) => {
   for (const framework of ["nextjs", "tanstack"]) {
     const app = temp(t);

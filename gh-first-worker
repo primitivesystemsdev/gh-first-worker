@@ -97,7 +97,7 @@ Each setup command creates one new directory in the current directory.
   csv       first-export/     SQLite export with sample data
   postgres  postgres-worker/  month-end report and HTTP routes in server/
             --tanstack adds a TanStack Start route and client in tanstack/.
-            --nextjs adds a Next.js route, client and button in nextjs/.
+            --nextjs adds a route, client and button for app/ or src/app/ in nextjs/.
             These templates stay inactive. Setup leaves app files alone.
             Already have a /reports page? See /api/reports in server/route.md.
             Check a lost reply on the original route. Skip setup.
@@ -389,6 +389,27 @@ function forecastGuide(text) {
       "For a completed HTTP example, use route-demo-1 in stage instead of demo-1.")
     .replace("primitive-first-worker --stage-job", "gh first-worker stage")
     .replace("primitive-first-worker --compare-job", "gh first-worker compare");
+}
+
+// The pinned package assumes a root app/. Explain both layouts without reading
+// project files or changing the templates that existing users have reviewed.
+function nextGuide(text) {
+  return text
+    .replace("These paths assume Next.js 16 with TypeScript, a root app/\n" +
+      "directory and postgres-worker/ next to app/.", `Use Next.js 16 with TypeScript. Keep postgres-worker/ at
+the Next.js package root. Stop if both app/ and src/app/ exist.
+
+For src/app/, put the app/ and lib/ files below under src/. Never create
+a second app/ at the root. Choose one route. For /api/reports, apply the
+client and route changes in server/route.md first. Keep the lib/ imports
+for your route and use this final path for the worker import.
+
+  src/app/reports/[[...path]]/route.ts
+    ../../../../postgres-worker/server/route.mjs
+  src/app/api/reports/[[...path]]/route.ts
+    ../../../../../postgres-worker/server/route.mjs`)
+    .replace("https://github.com/primitivesystemsdev/examples/blob/434d7bb7edd0ef25741d537d9eb3cb97ff7ca2af/examples/next-postgres/README.md#add-one-app-router-route",
+      "https://github.com/primitivesystemsdev/examples/blob/ade6ee557c8b85df53ae5c99b7c29c8910f79c9a/examples/next-postgres/README.md#add-one-app-router-route");
 }
 
 // Add the bundled tasks to the new project. Throw on anything unexpected and remove nothing.
@@ -865,7 +886,8 @@ function main(args) {
     }
   }
 
-  const forecast = args[0] === "forecast";
+  const guide = args[0] === "forecast" ? forecastGuide :
+    args[0] === "postgres" && args[1] === "--nextjs" ? nextGuide : undefined;
   // The where and size demos ignore stdin. Only custom inputs need it.
   const readsStdin = args[0] === "stage" || args[0] === "compare" ||
     (args[0] === "where" && args.length === 1) || (args[0] === "size" && args.length === 3);
@@ -873,10 +895,10 @@ function main(args) {
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
     env: {},
     // The terminal walkthrough uses demo-1. An editor user will save editor-demo.
-    stdio: [readsStdin ? "inherit" : "ignore", vscode ? "ignore" : forecast ? "pipe" : "inherit", "inherit"],
+    stdio: [readsStdin ? "inherit" : "ignore", vscode ? "ignore" : guide ? "pipe" : "inherit", "inherit"],
   });
-  if (forecast && child.stdout) {
-    process.stdout.write(child.status === 0 ? forecastGuide(child.stdout.toString("utf8")) : child.stdout);
+  if (guide && child.stdout) {
+    process.stdout.write(child.status === 0 ? guide(child.stdout.toString("utf8")) : child.stdout);
   }
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
