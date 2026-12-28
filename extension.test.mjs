@@ -1021,6 +1021,48 @@ test("where uses the supplied facts, leaves an existing worker alone and ignores
   assert.deepEqual(snapshot(cwd), before);
 });
 
+test("the forecast keeps a lost HTTP reply separate from the terminal sample", (t) => {
+  const cwd = temp(t);
+  const help = succeeded(run(cwd, ["--help"]));
+  assert.ok(help.includes("printf '0,90000\\n' | gh first-worker size 10000 1"));
+  const timing = JSON.parse(succeeded(run(cwd, ["size", "10000", "1"], root, "0,90000\n")));
+  assert.equal(timing.lateEvenWithoutWaiting, 1);
+  const facts = JSON.parse(help.match(/\{"existingQueueMeetsDeadline":[^}]+\}/)[0]);
+  facts.sharedPrivateDisk = false;
+  assert.equal(JSON.parse(succeeded(run(cwd, ["where"], root, JSON.stringify(facts)))).path, "compare_hosted");
+  assert.deepEqual(readdirSync(cwd), []);
+
+  const setup = succeeded(run(cwd, ["forecast"]));
+  assert.doesNotMatch(setup, /primitive-first-worker|--stage-job|--compare-job|--init --forecast/);
+  assert.match(setup, /route-demo-1.*node route-demo\.mjs read/s);
+  assert.ok(setup.includes("gh first-worker stage demo-1 measure review < sample.json"));
+  assert.ok(setup.includes("gh first-worker compare review < sample.json"));
+
+  const app = join(cwd, "forecast-worker");
+  const input = readFileSync(join(app, "sample.json"));
+  const route = (action) => succeeded(exec(process.execPath, ["route-demo.mjs", action], app));
+  const worker = (action, id) => exec(process.execPath, ["first-job/worker.mjs", action, id], app, input);
+  route("save"); // Drop the reply. The terminal ID cannot recover it.
+  assert.equal(worker("confirm", "demo-1").status, 1);
+  const pending = route("read");
+  assert.ok(pending.startsWith("202 "));
+  assert.deepEqual(JSON.parse(pending.slice(4)), { status: "pending" });
+
+  // Even with identical bytes in both requests, finish only the HTTP one.
+  succeeded(worker("request", "demo-1"));
+  succeeded(worker("work-checked", "route-demo-1"));
+  const read = route("read");
+  assert.ok(read.startsWith("200 "));
+  assert.deepEqual(JSON.parse(read.slice(4)), {
+    status: "succeeded", result: { trials: 10000, stockouts: 623, totalShortfall: 9774 },
+  });
+  assert.deepEqual(JSON.parse(succeeded(worker("confirm", "demo-1"))), { id: "demo-1", status: "pending" });
+  succeeded(run(app, ["stage", "route-demo-1", "measure", "review"], root, input));
+  const compared = JSON.parse(succeeded(run(app, ["compare", "review"], root, input)));
+  assert.equal(compared.matchesSavedResult, true);
+  assert.equal(compared.mode, "local");
+});
+
 test("where accepts the help example at 4 KiB and rejects one extra byte", (t) => {
   const cwd = temp(t);
   const help = succeeded(run(cwd, ["--help"]));
