@@ -14,7 +14,7 @@ license: MIT
 - **Query against live PostgreSQL rows.** [Check the database and the original request first](#where-can-the-report-run). A new query needs a separate worker.
 - **New candidate.** Nobody has queued work for this function. Follow the steps below.
 - **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
-- **Existing Next.js or TanStack Start report.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
+- **Existing month-end report in Next.js or TanStack Start.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
 - **Restored files.** If `requests.sqlite` or `first-export.sqlite` is missing, stop. Keep any `-journal`, `-wal` and `-shm` files and find a consistent backup. Upgrades leave existing workers unchanged.
 - **Existing local request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
 - **No change needed.** Keep fast work in the request when it can stop with the request. Keep a worker that meets the deadline.
@@ -49,13 +49,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.22.0 | Also accept `--init --from` with an explicit unused `--name` |
 | v1.23.0 | Also set a separate calculation limit with `try` and `--timeout-ms` |
 | v1.24.0 | Also copy a PostgreSQL report with `postgres --report` |
+| v1.25.0 | Also link to the Next.js bills example after custom query setup |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.24.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.25.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.24.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.24.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.25.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.24.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.0
 ```
 
 ## Where can the report run?
@@ -68,9 +69,11 @@ For the actual decision, review the seven answers in `gh first-worker --help` wi
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
-For a report already sent from a PostgreSQL app, skip setup. Confirm the original ID and input on the same account, database and queue. Never change paths or submit again to check.
+For a report already sent from a PostgreSQL app, skip setup. Confirm the original ID and input on the same account, database and queue. For `--report`, use the app’s authenticated `confirm(pool, { owner, id, input })` path. Never change paths or submit again to check.
 
 **Own query on live rows.** If both processes can reach the same PostgreSQL primary, check for `postgres --report` in help (v1.24.0+). With approval, from a private folder with no `postgres-worker/`, use `gh first-worker postgres --report './bills.mts#buildReport'` with the developer's reviewed, self-contained module and export. Setup only copies files. Stop and review `postgres-worker/README.md` and the saved copy. The separate loader executes top-level code. Skip the monthly templates below.
+
+For the [Next.js overdue bills example](https://github.com/primitivesystemsdev/examples/blob/87eb60ac64c47c136470b936711100a8bfb60eb0/examples/next-postgres/bills/README.md), keep the generated worker at the app root. The actions require a saved `YYYY-MM-DD` cutoff and a numeric count. After a lost reply, use only `checkBills(id)` on the original approved statement.
 
 For `database_queue`, ask if the app and worker can reach the same PostgreSQL primary. If so, check that `gh first-worker --help` lists `postgres`. Skip it on older versions. With approval, choose one setup.
 

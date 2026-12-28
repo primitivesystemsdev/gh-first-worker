@@ -26,6 +26,10 @@ const usage = `Usage:
   gh first-worker trial-settings SCRATCH RECORDS INPUT_FILE --max-credit-micro-usd LIMIT [--terminal]
   gh first-worker inspect-trial RECORDS_DIRECTORY`;
 
+const billsGuide = `Using the overdue bills query with Next.js? Connect the generated queue:
+  https://github.com/primitivesystemsdev/examples/blob/87eb60ac64c47c136470b936711100a8bfb60eb0/examples/next-postgres/bills/README.md
+After you add the actions, checkBills(id) reads the request without starting work.`;
+
 const help = `${usage}
 
 where suggests a place to run a report before setup. It runs offline, skips
@@ -92,6 +96,7 @@ self-contained .mts file (256 KiB max) for a separate queue. Use a named
 export and a fresh directory. Review postgres-worker/README.md and the code
 under postgres-worker/server/ before loading the module. After a lost reply,
 confirm the original input, owner and ID on the same worker and database.
+${billsGuide}
 
 Setup is offline and only creates files. It does not start work, import your
 code or save a request. It fails if the directory already exists.
@@ -810,7 +815,9 @@ function main(args) {
   }
   // The vendored CLI explains its own failures.
   process.exitCode = child.status;
-  if (!vscode || child.status !== 0) return;
+  if (child.status !== 0) return;
+  if (args[0] === "postgres" && args[1] === "--report") console.log("\n" + billsGuide);
+  if (!vscode) return;
 
   try {
     addTasks(tasks);

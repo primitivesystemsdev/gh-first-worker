@@ -17,6 +17,7 @@ import { pathToFileURL } from "node:url";
 const root = import.meta.dirname;
 const spec = "./src/report.ts#buildReport";
 const vendorEntry = "vendor/first-worker/examples/first-worker.mjs";
+const billsGuide = /https:\/\/github\.com\/primitivesystemsdev\/examples\/blob\/[a-f0-9]{40}\/examples\/next-postgres\/bills\/README\.md/;
 // Put the Node under test first for the shebang. The tokens are synthetic.
 const env = {
   PATH: dirname(process.execPath) + delimiter + (process.env.PATH ?? ""),
@@ -112,6 +113,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker check-text demo-1 sample.json report.csv --name v2",
       "Do not submit again or guess the folder", "never the queue. Omit --name.", "hostedTrialIssue",
     ]) assert.ok(output.includes(text), text);
+    assert.match(output, billsGuide);
     assert.doesNotMatch(output, /extension omits/);
     assert.doesNotMatch(output, /CHILD STARTED/);
   }
@@ -311,7 +313,10 @@ test("passes only the allowed arguments, with cwd and an empty environment", (t)
     [["check", spec], ["--check-entry", spec]],
     [["check", "./src/job.mts#report"], ["--check-entry", "./src/job.mts#report"]],
   ]) {
-    const child = JSON.parse(succeeded(run(cwd, args, extension)));
+    const output = succeeded(run(cwd, args, extension));
+    // Only --report adds the bills example after the vendored CLI's output.
+    assert.equal(billsGuide.test(output), args[1] === "--report");
+    const child = JSON.parse(args[1] === "--report" ? output.split("\n", 1)[0] : output);
     assert.deepEqual(child.args, expected);
     assert.equal(child.cwd, cwd);
     // macOS can add this one itself.
@@ -474,9 +479,13 @@ test("postgres --report copies one query without importing it or touching the ap
   }
   assert.ok(output.includes("postgres-worker/README.md"));
   assert.ok(output.includes("confirm"));
+  assert.match(output, billsGuide);
+  assert.ok(output.includes("checkBills(id)"));
   writeFileSync(source, 'throw Error("changed original");');
   const before = snapshot(app);
-  assert.equal(run(app, args).status, 1);
+  const retry = run(app, args);
+  assert.equal(retry.status, 1);
+  assert.doesNotMatch(retry.stdout, billsGuide);
   assert.deepEqual(snapshot(app), before);
   const load = ["postgres-worker/server/report.mjs"];
   assert.deepEqual(JSON.parse(succeeded(exec(process.execPath, load, app))), { status: "loaded", schema: job.schema });
