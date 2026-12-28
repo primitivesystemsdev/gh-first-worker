@@ -50,11 +50,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Set up a new entry after a module error](#use-your-own-function) with the named command printed by the worker in v1.22.0 or later.
 - [Try a 90-second report](#try-a-90-second-report) with `--timeout-ms` in v1.23.0 or later.
 - [Run your own PostgreSQL query](#run-your-own-postgresql-query) with `postgres --report` in v1.24.0 or later.
+- [Check a saved overdue bills report in Next.js](#check-overdue-bills-in-nextjs). The setup command links to the example in v1.25.0 or later.
 
-For a new install, use [v1.24.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.24.0).
+For a new install, use [v1.25.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.24.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.0
 gh first-worker --help
 ```
 
@@ -85,9 +86,9 @@ For your own report, pipe one UTF-8 JSON object up to 4096 bytes with no BOM. Us
 
 ### Run your own PostgreSQL query
 
-Does a 90-second report need current bills? Use the same PostgreSQL primary for your app and a worker you run. **Already saved a request?** Keep the original worker, database, authorized owner, ID and input. [Confirm that request](vendor/first-worker/examples/postgres-report/README.md#check-the-request) before doing anything else.
+Does a 90-second report need current bills? Use the same PostgreSQL primary for your app and a worker you run. **Already saved a request?** Keep the original worker, database, authorized owner, ID and input. Use the app’s authenticated check first. If you added the [Next.js bills actions](#check-overdue-bills-in-nextjs), use only `checkBills(id)`. The [terminal check](vendor/first-worker/examples/postgres-report/README.md#check-the-request) is only for the local demo.
 
-For a new report, [check for v1.24.0 or later](#install). In a fresh private directory, save only the [overdue bills TypeScript example](vendor/first-worker/examples/postgres-report/README.md#try-a-query) as `bills.mts`. Review the entire file. Use this command in place of the guide's standalone CLI setup command.
+For a new report, [check for v1.24.0 or later](#install). Start in a private directory with no `bills.mts` or `postgres-worker/`. For Next.js, use the app root. Save only the [overdue bills TypeScript example](vendor/first-worker/examples/postgres-report/README.md#try-a-query) as `bills.mts`. Review the entire file. Use this command in place of the guide's standalone CLI setup command.
 
 ```sh
 gh first-worker postgres --report './bills.mts#buildReport'
@@ -103,13 +104,23 @@ node postgres-worker/server/report.mjs
 
 This imports your module, including top-level code, with your permissions. Expect `loaded` and the schema from `job.json`. No database is needed for this check.
 
-To try the query, follow [Prepare a disposable database](vendor/first-worker/examples/postgres-report/README.md#prepare-a-disposable-database) from the driver install onward. For the synthetic `alice` request only, check a lost reply from the same directory with
+For Next.js, [connect the app](#check-overdue-bills-in-nextjs) and save from there. To try the query in the terminal, follow [Prepare a disposable database](vendor/first-worker/examples/postgres-report/README.md#prepare-a-disposable-database) from the driver install onward. For the synthetic `alice` request only, check a lost reply from the same directory with
 
 ```sh
 node postgres-worker/server/demo.mjs confirm due-1 alice < sample.json
 ```
 
 If pending and no worker is running, follow [Check the request](vendor/first-worker/examples/postgres-report/README.md#check-the-request) for one worker pass. Confirm again for `{"status":"succeeded","result":{"overdue":2}}`. Stop on a missing, failed or conflicting request or any error. For real bills, [authorize each submission and read](vendor/first-worker/examples/postgres-report/README.md#use-your-own-tables) in your app.
+
+#### Check overdue bills in Next.js
+
+[Connect the two Server Actions and check button](https://github.com/primitivesystemsdev/examples/blob/87eb60ac64c47c136470b936711100a8bfb60eb0/examples/next-postgres/bills/README.md) to the `postgres-worker/` you just reviewed. Keep the same worker. The `--nextjs` template uses a different monthly queue. Your app must verify the account and statement on every request.
+
+For the local sample, [install the worker driver and prepare a disposable database](vendor/first-worker/examples/postgres-report/README.md#prepare-a-disposable-database). Stop after inserting the sample bills. Start and check the report in the app.
+
+Keep the approved cutoff as a `YYYY-MM-DD` string. For a PostgreSQL `date` column, select `to_char(cutoff, 'YYYY-MM-DD') AS before` to avoid a JavaScript `Date`. Keep `count(*)::int AS overdue` for the small sample. Default `pg` returns a string for plain `count(*)`, and the action needs a number.
+
+Lost the save reply? Reopen the original statement and choose **Check overdue bills**. It calls only `checkBills(id)`. Never repeat `startBills(id)` to check.
 
 ### Check orders in PostgreSQL
 
@@ -161,7 +172,7 @@ Before copying, check the route and all its children are free. Use one path for 
 
 For the app demo, use only the **From the ZIP** shell block in `postgres-worker/server/README.md` to install the driver. Set up a disposable local PostgreSQL 17 database and stop after loading `demo-orders.sql`. Skip the standalone `submit`, `confirm` and `status` commands. They use the ID `november` and bypass app authentication. Start and check the report in the app. When that request is the only one waiting, run `node demo.mjs work` from `postgres-worker/server/` for the live query.
 
-**Closed the tab after starting November?** Return to the same account and database. Leave the approval box unchecked. In Next.js choose **Check report** for `next-november`. In TanStack Start choose **Check** for `november`. Both demos use `2026-11`. The client calls `orderReport(id, month).confirm()` to read the saved request. For your own report, restore its original ID and month. Never submit again to check.
+**Closed the tab after starting November?** Return to the same account and database. Leave the approval box unchecked. In Next.js choose **Check report** for `next-november`. In TanStack Start choose **Check** for `november`. Both demos use `2026-11`. The client calls `orderReport(id, month).confirm()` to read the saved request. For your own month-end report, restore its original ID and month. Never submit again to check.
 
 ## Save a CSV
 
@@ -331,7 +342,7 @@ Expect `"result":"request,ms\n2,225\n4,335\n"` and one completion. The 200 ms re
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.24.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.24.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.25.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -339,20 +350,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.24.0 covers CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.25.0 covers CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.24.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.25.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.24.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.25.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.24.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.25.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -444,6 +455,8 @@ Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose 
 
 ## Recover a saved request
 
+For `postgres-worker/`, skip setup. Check the [original query](#run-your-own-postgresql-query) or the [month-end report](#check-orders-in-postgresql) on the same account, database and queue.
+
 For `first-export/`, [check the saved CSV](#check-a-saved-csv) instead.
 
 After a lost reply, open a terminal in the original app directory on the same disk. For the invoice sample that's `invoice-worker/`. Use the trusted worker that accepted the request. **If you don't know which one, stop.** Two folders can hold the same ID and input with different answers.
@@ -476,7 +489,7 @@ Use an unused `.csv` or `.txt` name in the current directory on a disk that supp
 gh first-worker check-text demo-1 sample.json report.csv --name v2
 ```
 
-Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker. In v1.24.0 it accepts the exact worker from this release or v1.23.0 and requires the unchanged input checker. This includes workers from v1.18.0 through v1.24.0, npm first-worker 0.46.0 through 0.51.0 and 0.55.0. It never runs the calculation or writes a file.
+Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker. In v1.25.0 it accepts the exact worker from this release or v1.23.0 and requires the unchanged input checker. This includes workers from v1.18.0 through v1.25.0, npm first-worker 0.46.0 through 0.51.0 and 0.55.0. It never runs the calculation or writes a file.
 
 `"status":"verified"` means every byte matches, including line endings. It includes the file size and SHA-256. On failure, keep the original files and [check the request](#recover-a-saved-request). Do not rerun setup or submit again.
 
