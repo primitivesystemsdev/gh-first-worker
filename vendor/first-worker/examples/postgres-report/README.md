@@ -2,6 +2,8 @@
 
 A customer asks for overdue bills. The answer needs current rows and takes 90 seconds. Return a receipt after PostgreSQL saves the request. Run the query in a separate Node process that can reach the same primary. This example uses your database and a worker you run.
 
+**Did a deployment stop partway through?** [Compare the stopped worker with the original](#check-a-worker-after-an-interrupted-deploy) before running any command from that folder.
+
 **Already submitted or unsure?** Keep the original worker folder, database, owner, ID and input. [Check the request](#check-the-request) before starting work. A missing reply can hide a committed write.
 
 ## Try a query
@@ -39,6 +41,36 @@ primitive-first-worker --init --postgres --report './bills.mts#buildReport'
 ```
 
 Setup copies one module into `postgres-worker/server/query.mts`. It does not install packages, load your code or connect to PostgreSQL. Keep the generated folder intact. A different source file's contents or named export selects another schema. Installing the same bytes and export twice points at the same schema in the same database.
+
+## Check a worker after an interrupted deploy
+
+Stop pickup, automatic restarts and writes from that copy. Keep the files, logs and database. A partial update can leave an old queue beside a new query. In a local 0.56.0 test, the revised worker included bills due **on** the cutoff and saved three against a request that should have counted two. The request still said `succeeded`.
+
+Find the approved artifact for the **original** request. Use its database, schema, module bytes, export, owner, ID and input. If the artifact is missing, you can generate a reference in an empty private folder with the original CLI version, source bytes and export. Run only the [generation step](#try-a-query) there. Skip installation of database dependencies, SQL, submission and pickup.
+
+In Bash or Zsh, set `reference` and `installed` to the absolute paths of the two separate `postgres-worker` folders. Compare the stopped files without loading the query or opening the database.
+
+```sh
+(
+  test -d "${reference:?}" && test -d "${installed:?}" &&
+    ! test "$reference" -ef "$installed" || exit 1
+  for name in check-job-input.mjs server/job.json server/query.mts server/queue.mjs \
+    server/queue.d.mts server/schema.sql server/report.mjs server/read.mjs \
+    server/demo.mjs server/service.mjs
+  do
+    test -f "$reference/$name" && test -f "$installed/$name" &&
+      cmp -s "$reference/$name" "$installed/$name" || {
+        printf 'Stop and check %s against the original.\n' "$name" >&2
+        exit 1
+      }
+  done
+  printf 'Generated files match. Check the pool and database separately.\n'
+)
+```
+
+If anything differs or the reference is uncertain, leave pickup paused. Restore a complete approved copy for each revision. Review the pool settings and target primary separately. Keep the original schema. [Confirm the request](#check-the-request) from the clean copy without submitting again.
+
+A file match can't tell you which code ran earlier. Review any results produced during the change against the original business rule and records. Restoring the files won't correct a saved result. Keep the original receipt and investigate before using that result or approving new work.
 
 ## Prepare a disposable database
 
@@ -103,6 +135,7 @@ Expect `{"status":"missing"}` and exit 4. Bob has a bill, but he hasn't requeste
 
 - Keep the query module self-contained. Use a relative path such as `./src/bills.mts#buildReport`, a regular UTF-8 file up to 256 KiB and a named function. Use Node's erasable TypeScript syntax and no top-level await. Avoid imports from the app. Only this file is copied. Review the generated code before starting the worker.
 - The function receives `db` and `{ owner, id, input }`. Validate the input and bind the owner from the job in **every** query. Never let the caller choose an owner through the input. Await each parameterized `SELECT`. Return at most 64 KiB of ordinary JSON. Use strings for exact decimals and large integers.
+- With the default `pg` parsers, a PostgreSQL `date` becomes a JavaScript `Date`. Returning it directly fails the JSON check. For a calendar date, select `to_char(min(opened_on), 'YYYY-MM-DD') AS oldest`. A plain `count(*)` comes back as a string. Keep it exact or cast to `integer` only for counts within its range.
 - The report uses a repeatable read, read-only transaction. It sees data at execution time. A retry can see newer rows. Keep side effects out of the calculation. Use a single primary connection per report, direct or session pooled. Allow up to 120 seconds per statement and 150 seconds per transaction. Don't use transaction pooling or depend on a database timeout to stop JavaScript.
 - Apply the reviewed `server/schema.sql` once to an unused schema under your normal migration process. Keep it private. Give the service a dedicated, restricted `pg.Pool` configured for the same primary, with access to the queue and only the app tables it needs to read. Replace the local-only `server/pool.mjs` in your deployment. Use finite connection and query timeouts, verified TLS for remote access and your normal secret management. The service closes its pool on shutdown.
 - In your server, import `submit`, `confirm` and `status` from `server/queue.mjs`. Use a separate application pool with the default pg type parsers and autocommit. Check the signed-in user's access on every call. Validate the exact input shape before `submit(pool, { owner, id, input })`. Keep the same ID for the same approved request. Send HTTP 202 only after a confirmed pending save. Use `confirm(pool, { owner, id, input })` to recover a lost response. Only use `status(pool, { owner, id })` after confirming the request. Recheck access before returning results.

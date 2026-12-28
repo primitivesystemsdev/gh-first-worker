@@ -50,13 +50,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.23.0 | Also set a separate calculation limit with `try` and `--timeout-ms` |
 | v1.24.0 | Also copy a PostgreSQL report with `postgres --report` |
 | v1.25.0 | Also link to the Next.js bills example after custom query setup |
+| v1.25.1 | New custom query workers check the queue's schema before pickup |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.25.0 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.25.1 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.25.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.0) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.25.1 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.1) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.1
 ```
 
 ## Where can the report run?
@@ -69,9 +70,11 @@ For the actual decision, review the seven answers in `gh first-worker --help` wi
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
+**Interrupted custom report deployment?** Stop before using that copy. Keep pickup and writes paused. [Compare the stopped files](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.1/vendor/first-worker/examples/postgres-report/README.md#check-a-worker-after-an-interrupted-deploy) with the approved original. Upgrading the extension doesn't change existing workers. Older loaders can print `loaded` even with the wrong queue. Preserve the database and review results saved during the change.
+
 For a report already sent from a PostgreSQL app, skip setup. Confirm the original ID and input on the same account, database and queue. For `--report`, use the app’s authenticated `confirm(pool, { owner, id, input })` path. Never change paths or submit again to check.
 
-**Own query on live rows.** If both processes can reach the same PostgreSQL primary, check for `postgres --report` in help (v1.24.0+). With approval, from a private folder with no `postgres-worker/`, use `gh first-worker postgres --report './bills.mts#buildReport'` with the developer's reviewed, self-contained module and export. Setup only copies files. Stop and review `postgres-worker/README.md` and the saved copy. The separate loader executes top-level code. Skip the monthly templates below.
+**Own query on live rows.** If both processes can reach the same PostgreSQL primary, check for v1.25.1 or later and `postgres --report` in help. With approval, from a private folder with no `postgres-worker/`, use `gh first-worker postgres --report './bills.mts#buildReport'` with the developer's reviewed, self-contained module and export. Setup only copies files. Stop and review `postgres-worker/README.md` and the saved copy. The separate loader executes top-level code. Skip the monthly templates below.
 
 For the [Next.js overdue bills example](https://github.com/primitivesystemsdev/examples/blob/87eb60ac64c47c136470b936711100a8bfb60eb0/examples/next-postgres/bills/README.md), keep the generated worker at the app root. The actions require a saved `YYYY-MM-DD` cutoff and a numeric count. After a lost reply, use only `checkBills(id)` on the original approved statement.
 

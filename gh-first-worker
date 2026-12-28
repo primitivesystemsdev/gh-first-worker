@@ -94,8 +94,11 @@ Each setup command creates one new directory in the current directory.
 For your own PostgreSQL query instead, postgres --report copies one reviewed,
 self-contained .mts file (256 KiB max) for a separate queue. Use a named
 export and a fresh directory. Review postgres-worker/README.md and the code
-under postgres-worker/server/ before loading the module. After a lost reply,
-confirm the original input, owner and ID on the same worker and database.
+under postgres-worker/server/ before loading the module. After an interrupted
+deploy, keep pickup paused and compare the stopped files with the approved
+original first. Updating this extension leaves existing workers unchanged.
+After a lost reply, confirm the original input, owner and ID on the same
+worker and database.
 ${billsGuide}
 
 Setup is offline and only creates files. It does not start work, import your
