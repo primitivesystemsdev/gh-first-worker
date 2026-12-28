@@ -34,14 +34,22 @@ const help = `${usage}
 
 where suggests a place to run a report before setup. It runs offline, skips
 project inspection and submits nothing. Try gh first-worker where --demo for a
-report that must finish after the tab closes. Or pipe these seven answers as
-one UTF-8 JSON object (4 KiB max). Leave out code and customer data.
+report on persistent disk that must finish after the tab closes. Or pipe
+these seven answers as one UTF-8 JSON object (4 KiB max). Leave out code
+and customer data.
   {"existingQueueMeetsDeadline":false,"mayRunInRequest":false,
    "mayRunInBrowser":false,"sharedPrivateDisk":true,
    "calculation":"standalone_typescript","jobSize":"small","data":"non_sensitive"}
 Read path, reason, nextCheck and guide in the JSON result.
 For database_queue with PostgreSQL, use postgres for the monthly sample
 or postgres --report for a query you supply.
+
+Does a 90-second stock forecast fit a 10-second request? Simulate one run:
+  printf '0,90000\\n' | gh first-worker size 10000 1
+lateEvenWithoutWaiting is 1. More slots won't shorten this calculation.
+For temporary disk, pipe the JSON above to gh first-worker where with
+sharedPrivateDisk set to false. Expect compare_hosted. Try the small sample
+on local persistent disk with gh first-worker forecast.
 
 demo needs no project. It saves a sample invoice job in one process, discards
 the reply, then finds and finishes the job from other processes. It runs offline
@@ -329,6 +337,23 @@ function supportedNode(version) {
 function fail(message, code) {
   console.error(message);
   process.exitCode = code;
+}
+
+// The package's forecast walkthrough names its own CLI. Keep the checks and
+// translate just the setup instructions, leaving the generated files intact.
+function forecastGuide(text) {
+  return text
+    .replace("Save the sample once as demo-1.",
+      "Choose one example. If you use route-demo.mjs, skip the demo-1 steps.\n" +
+      "After a lost HTTP reply, check route-demo-1 in the original forecast-worker/\n" +
+      "with node route-demo.mjs read. Do not save again.\n\n" +
+      "For a new terminal request, save the sample once as demo-1.")
+    .replace("Stage only after demo-1 succeeds.", "Stage only after your saved request succeeds.")
+    .replace("Replace `primitive-first-worker` with the command you typed before\n" +
+      "`--init --forecast`. Make any relative path to the CLI absolute.",
+      "For a completed HTTP example, use route-demo-1 in stage instead of demo-1.")
+    .replace("primitive-first-worker --stage-job", "gh first-worker stage")
+    .replace("primitive-first-worker --compare-job", "gh first-worker compare");
 }
 
 // Add the bundled tasks to the new project. Throw on anything unexpected and remove nothing.
@@ -793,6 +818,7 @@ function main(args) {
     }
   }
 
+  const forecast = args[0] === "forecast";
   // The where and size demos ignore stdin. Only custom inputs need it.
   const readsStdin = args[0] === "stage" || args[0] === "compare" ||
     (args[0] === "where" && args.length === 1) || (args[0] === "size" && args.length === 3);
@@ -800,8 +826,11 @@ function main(args) {
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
     env: {},
     // The terminal walkthrough uses demo-1. An editor user will save editor-demo.
-    stdio: [readsStdin ? "inherit" : "ignore", vscode ? "ignore" : "inherit", "inherit"],
+    stdio: [readsStdin ? "inherit" : "ignore", vscode ? "ignore" : forecast ? "pipe" : "inherit", "inherit"],
   });
+  if (forecast && child.stdout) {
+    process.stdout.write(child.status === 0 ? forecastGuide(child.stdout.toString("utf8")) : child.stdout);
+  }
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
     if (args[0] === "check") return fail(`The check did not finish (${reason}).`, 1);

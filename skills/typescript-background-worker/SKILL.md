@@ -8,6 +8,7 @@ license: MIT
 
 ## Pick the path
 
+- **Stock forecast.** [Check the original forecast](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.2/README.md#check-a-stock-forecast) before setup. In the original `forecast-worker/`, use `node route-demo.mjs read` for `route-demo-1` or `node first-job/worker.mjs confirm demo-1 < sample.json` for the terminal sample. Stop if the ID, input or folder is uncertain. Never save again or run a worker to check.
 - **First report, no worker chosen.** [Check where it can run](#where-can-the-report-run) before considering setup.
 - **CSV from a TypeScript function.** [Try a sample file and verify the saved CSV](#save-a-csv-from-a-function) without shell redirection.
 - **New monthly CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
@@ -51,13 +52,14 @@ For `primitivesystemsdev/gh-first-worker`, keep an existing reviewed install tha
 | v1.24.0 | Also copy a PostgreSQL report with `postgres --report` |
 | v1.25.0 | Also link to the Next.js bills example after custom query setup |
 | v1.25.1 | New custom query workers check the queue's schema before pickup |
+| v1.25.2 | Forecast setup prints the native stage and compare commands |
 
-For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.25.1 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
+For a short ID you can't match, ask before contacting GitHub. Compare it with the start of the full commit from `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.25.2 --jq .sha`. If the source or version is unclear, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.25.1 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.1) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
+If absent, offer the [v1.25.2 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.2) for review. Ask before downloading. Installation needs Git and GitHub access. The developer handles any sign-in. The local calculation needs no npm install or Primitive account.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.2
 ```
 
 ## Where can the report run?
@@ -70,7 +72,7 @@ For the actual decision, review the seven answers in `gh first-worker --help` wi
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
-**Interrupted custom report deployment?** Stop before using that copy. Keep pickup and writes paused. [Compare the stopped files](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.1/vendor/first-worker/examples/postgres-report/README.md#check-a-worker-after-an-interrupted-deploy) with the approved original. Upgrading the extension doesn't change existing workers. Older loaders can print `loaded` even with the wrong queue. Preserve the database and review results saved during the change.
+**Interrupted custom report deployment?** Stop before using that copy. Keep pickup and writes paused. [Compare the stopped files](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.2/vendor/first-worker/examples/postgres-report/README.md#check-a-worker-after-an-interrupted-deploy) with the approved original. Upgrading the extension doesn't change existing workers. Older loaders can print `loaded` even with the wrong queue. Preserve the database and review results saved during the change.
 
 For a report already sent from a PostgreSQL app, skip setup. Confirm the original ID and input on the same account, database and queue. For `--report`, use the app’s authenticated `confirm(pool, { owner, id, input })` path. Never change paths or submit again to check.
 

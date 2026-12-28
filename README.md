@@ -1,6 +1,6 @@
 # Add a background worker with GitHub CLI
 
-Where should a 90-second report run if the request times out after 10? [Check before setup](#where-should-a-report-run) with [v1.9.0 or later](#install). This uses a sample and creates no queue.
+Where should a 90-second report run if the request times out after 10? [Check before setup](#where-should-a-report-run) with [v1.9.0 or later](#install). The demo assumes persistent disk. If your app has only temporary storage, [try a stock forecast on your own machine](#check-a-stock-forecast).
 
 ```sh
 gh first-worker where --demo
@@ -52,10 +52,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Run your own PostgreSQL query](#run-your-own-postgresql-query) with `postgres --report` in v1.24.0 or later.
 - [Check a saved overdue bills report in Next.js](#check-overdue-bills-in-nextjs). The setup command links to the example in v1.25.0 or later.
 
-For a new install, use [v1.25.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.1).
+For a new install, use [v1.25.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.2).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.2
 gh first-worker --help
 ```
 
@@ -63,7 +63,15 @@ The download needs GitHub. After that, setup and the SQLite examples work offlin
 
 ## Where should a report run?
 
-The export must finish after the customer closes the tab. In `gh first-worker where --demo`, the app has no queue yet. The app and worker can both write to the same private directory on one machine’s persistent disk.
+Say a stock forecast takes 90 seconds. You have 10 seconds left in the HTTP request. Replay one arrival at time zero, with no queue ahead of it.
+
+```sh
+printf '0,90000\n' | gh first-worker size 10000 1
+```
+
+Expect `"lateEvenWithoutWaiting":1`. More slots won't shorten this job. Substitute your measured run time for `90000` and the remaining budget for `10000`, both in milliseconds. This simulates timings and runs no code from your app.
+
+Suppose the forecast must finish after the customer closes the tab. In `gh first-worker where --demo`, the app has no queue yet. The app and worker can both write to the same private directory on one machine’s persistent disk.
 
 Expect `"path":"local_worker"`. Read `reason`, `nextCheck` and `guide` in the JSON reply. The check runs offline and never starts a job. The demo ignores stdin. [Try one invoice](#try-one-job) to test pickup after the caller exits.
 
@@ -74,7 +82,7 @@ printf '%s' '{"existingQueueMeetsDeadline":false,"mayRunInRequest":false,"mayRun
   gh first-worker where
 ```
 
-Expect `compare_hosted`. A worker you run can poll your database. A hosted Primitive job takes a small JSON snapshot and runs without network access. [Compare a finished calculation locally](#try-a-finished-report-as-a-primitive-job) before choosing. If the calculation needs live data, change `calculation` to `"other"` and retry. Expect `database_queue`.
+Expect `compare_hosted`. A worker you run can poll your database. A hosted Primitive job takes a small JSON snapshot and runs without network access. [Check the forecast locally](#check-a-stock-forecast) before choosing. If the calculation needs live data, change `calculation` to `"other"` and retry. Expect `database_queue`.
 
 For your own report, pipe one UTF-8 JSON object up to 4096 bytes with no BOM. Use each key once. Leave out code and customer data. The check can’t inspect your app. Confirm missing facts before choosing.
 
@@ -84,11 +92,56 @@ For your own report, pipe one UTF-8 JSON object up to 4096 bytes with no BOM. Us
 - Use `small` for up to 256 KiB of input including the wrapper, up to 64 KiB of output and comfortably under an hour per attempt. Otherwise use `large`, or `unknown` if unmeasured.
 - Mark `data` as `sensitive` if either input or output is sensitive. Use `unknown` if unsure.
 
+### Check a stock forecast
+
+For setup instructions that use the GitHub CLI, [check for v1.25.2 or later](#install). Keep any existing forecast folder.
+
+**Lost a reply?** Skip setup and save. In the original `forecast-worker/`, keep the disk, code and exact `sample.json` bytes. Check the request you made.
+
+| How you saved | Read without submitting |
+| --- | --- |
+| HTTP example (`route-demo-1`) | `node route-demo.mjs read` |
+| Terminal example (`demo-1`) | `node first-job/worker.mjs confirm demo-1 < sample.json` |
+
+For a new trial, use an empty private directory on persistent local disk. The 90-second timing is hypothetical. You'll run a small sample.
+
+```sh
+gh first-worker forecast &&
+cd forecast-worker
+```
+
+Use **only the HTTP example** here. Skip the printed `demo-1` steps. Review `route-demo.mjs`, `forecast.ts`, `sample.json` and `first-job/`. The code runs with your permissions. It uses a synthetic account and opens no port. Save once.
+
+```sh
+node route-demo.mjs save
+```
+
+Even if the reply disappears, check with `node route-demo.mjs read`. Stop on an error or unknown status. On `200` with `succeeded`, skip pickup. Run this once only if you see `202` with `pending` and no worker is active.
+
+```sh
+node first-job/worker.mjs work-checked route-demo-1 < sample.json
+```
+
+Run `node route-demo.mjs read` again, including after a lost worker reply. Expect 623 stockouts in 10,000 trials and a total shortfall of 9,774. Once it succeeds, use GitHub CLI in place of the standalone commands in the generated guide. Use a new private `review/` outside Git.
+
+```sh
+gh first-worker stage route-demo-1 measure review < sample.json &&
+cat review/package.json review/comparison.json review/jobs/*
+```
+
+Stop on error. Review every file before running the copy with your permissions.
+
+```sh
+gh first-worker compare review < sample.json
+```
+
+Expect `"matchesSavedResult":true`. This compares answers on your machine without uploading anything. Check hosted limits and cost separately.
+
 ### Run your own PostgreSQL query
 
 **Interrupted deploy?** Stop pickup, automatic restarts and writes from that copy. [Compare the stopped worker with the approved original](vendor/first-worker/examples/postgres-report/README.md#check-a-worker-after-an-interrupted-deploy) before running anything from it. If you need to generate a reference, use the original extension version, source bytes and export in a separate empty folder. Keep the database and schema. Don't rerun SQL or resubmit.
 
-Upgrading the extension leaves existing workers alone. A worker generated with v1.24.0 or v1.25.0 can say `loaded` with a different report's queue. Workers generated with v1.25.1 compare the schema name exported by `server/queue.mjs` with `server/job.json` before loading the query. Deploy the files together and verify the database separately. Review results saved during the interruption against the original report rules.
+Upgrading the extension leaves existing workers alone. A worker generated with v1.24.0 or v1.25.0 can say `loaded` with a different report's queue. Workers generated with v1.25.1 or later compare the schema name exported by `server/queue.mjs` with `server/job.json` before loading the query. Deploy the files together and verify the database separately. Review results saved during the interruption against the original report rules.
 
 Does a 90-second report need current bills? Use the same PostgreSQL primary for your app and a worker you run. **Already saved a request?** Keep the original worker, database, authorized owner, ID and input. Use the app’s authenticated check first. If you added the [Next.js bills actions](#check-overdue-bills-in-nextjs), use only `checkBills(id)`. The [terminal check](vendor/first-worker/examples/postgres-report/README.md#check-the-request) is only for the local demo.
 
@@ -346,7 +399,7 @@ Expect `"result":"request,ms\n2,225\n4,335\n"` and one completion. The 200 ms re
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.25.1 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.1), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.25.2 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.2), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -354,20 +407,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.25.1 covers CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.25.2 covers CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.25.1
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.25.2
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.25.1 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.25.2 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.25.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.25.2` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -746,7 +799,7 @@ For a fresh setup, choose **one** command in the package that owns the function.
 | Queue an existing calculation | `gh first-worker init './src/report.ts#buildReport'` |
 | Keep the original worker and add a new one in `first-job-v2/` (v1.16.0+) | `gh first-worker init './src/report.ts#buildReport' --name v2` |
 | Mount the queue separately on one host | `gh first-worker init './src/report.ts#buildReport' --separate-state` |
-| Try an editable stock forecast and a sample HTTP handler | `gh first-worker forecast` |
+| [Try a stock forecast and a sample HTTP handler](#check-a-stock-forecast) | `gh first-worker forecast` |
 
 To add a worker, first check that the `init` line of `gh first-worker --help` shows `--name`. Choose an unused label of 1–32 lowercase letters, digits or hyphens starting with a letter or digit. Put `--separate-state` last if needed and use a fresh volume.
 
