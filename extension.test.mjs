@@ -104,7 +104,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
       "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
       "gh first-worker --init --from ./src/report.mts#buildReport --name LABEL [--separate-state]",
-      "gh first-worker try-app", "[--run-trusted [--timeout-ms N]]",
+      "gh first-worker try-app", "[--run-trusted [--timing] [--timeout-ms N]]", "calculationMs",
       "gh first-worker try", "[--name LABEL] [--separate-state]", "Use the same --name for init and stage", "init creates first-job/",
       "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
@@ -158,6 +158,10 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["try-app"], ["try-app", spec, "--timeout-ms", "120000"], ["try-app", spec, "--run-trusted", "--run-trusted"],
     ["try-app", spec, "--run-trusted", "--timeout-ms", "0"], ["try-app", spec, "--run-trusted", "--input-file", "a"],
     ["try-app", "../src/report.ts#buildReport", "--run-trusted"], ["try", spec, "--run-trusted"],
+    ["try-app", spec, "--timing"], ["try-app", spec, "--timing", "--run-trusted"], ["try", spec, "--timing"],
+    ["try-app", spec, "--run-trusted", "--timing", "--timing"],
+    ["try-app", spec, "--run-trusted", "--timing", "--timeout-ms", "0"],
+    ["try-app", spec, "--run-trusted", "--timing", "--input-file", "a"],
     ["--check-entry"], ["--check-entry", spec], ["check\n"], ["check", ""], ["check", "--help"],
     ["check", "--check-entry"], ["check", "--separate-state"], ["check", spec + "\n"], ["check", spec, spec],
     ["check", spec, "--json"], ["check", spec, ""], ["check", "./src/report.ts"], ["check", "./src/report.ts#"],
@@ -1490,10 +1494,12 @@ export function buildReport(minutes: number[]) {
   });
   assert.match(review.stderr, /Entry digest only/);
   assert.deepEqual(snapshot(app), initial);
-  const failure = trial("--run-trusted");
-  assert.equal(failure.status, 1);
-  assert.equal(failure.stdout, "");
-  assert.doesNotMatch(failure.stderr, /synthetic-error/);
+  for (const flags of [[], ["--timing"]]) {
+    const failure = trial("--run-trusted", ...flags);
+    assert.equal(failure.status, 1);
+    assert.equal(failure.stdout, "");
+    assert.doesNotMatch(failure.stderr, /synthetic-error|calculationMs/);
+  }
   assert.deepEqual(snapshot(app), initial);
 
   writeFileSync(helper, "export const hours = (v: number[]) => v.reduce((a, b) => a + b, 0) / 60;");
@@ -1507,6 +1513,11 @@ export function buildReport(minutes: number[]) {
     mode: "temporary", id: "try-1", before: "pending", after: "succeeded", result: { hours: 2.5, env: [] },
     queue: { pending: 0, completed: 1 },
   });
+  const timed = trial("--run-trusted", "--timing");
+  const { calculationMs, ...reply } = JSON.parse(succeeded(timed));
+  assert.ok(Number.isFinite(calculationMs) && calculationMs >= 0);
+  assert.deepEqual(reply, JSON.parse(result.stdout));
+  assert.equal(timed.stderr, result.stderr);
   assert.deepEqual(snapshot(app), pending);
   assert.deepEqual(JSON.parse(worker("confirm")), { id: "try-1", status: "pending" });
 });
