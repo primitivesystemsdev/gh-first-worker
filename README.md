@@ -52,10 +52,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Run your own PostgreSQL query](#run-your-own-postgresql-query) with `postgres --report` in v1.24.0 or later.
 - [Check a saved overdue bills report in Next.js](#check-overdue-bills-in-nextjs). The setup command links to the example in v1.25.0 or later.
 
-For a new install, use [v1.25.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.0).
+For a new install, use [v1.25.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.1).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.25.1
 gh first-worker --help
 ```
 
@@ -86,9 +86,13 @@ For your own report, pipe one UTF-8 JSON object up to 4096 bytes with no BOM. Us
 
 ### Run your own PostgreSQL query
 
+**Interrupted deploy?** Stop pickup, automatic restarts and writes from that copy. [Compare the stopped worker with the approved original](vendor/first-worker/examples/postgres-report/README.md#check-a-worker-after-an-interrupted-deploy) before running anything from it. If you need to generate a reference, use the original extension version, source bytes and export in a separate empty folder. Keep the database and schema. Don't rerun SQL or resubmit.
+
+Upgrading the extension leaves existing workers alone. A worker generated with v1.24.0 or v1.25.0 can say `loaded` with a different report's queue. Workers generated with v1.25.1 compare the schema name exported by `server/queue.mjs` with `server/job.json` before loading the query. Deploy the files together and verify the database separately. Review results saved during the interruption against the original report rules.
+
 Does a 90-second report need current bills? Use the same PostgreSQL primary for your app and a worker you run. **Already saved a request?** Keep the original worker, database, authorized owner, ID and input. Use the app’s authenticated check first. If you added the [Next.js bills actions](#check-overdue-bills-in-nextjs), use only `checkBills(id)`. The [terminal check](vendor/first-worker/examples/postgres-report/README.md#check-the-request) is only for the local demo.
 
-For a new report, [check for v1.24.0 or later](#install). Start in a private directory with no `bills.mts` or `postgres-worker/`. For Next.js, use the app root. Save only the [overdue bills TypeScript example](vendor/first-worker/examples/postgres-report/README.md#try-a-query) as `bills.mts`. Review the entire file. Use this command in place of the guide's standalone CLI setup command.
+For a new report, [check for v1.25.1 or later](#install). Start in a private directory with no `bills.mts` or `postgres-worker/`. For Next.js, use the app root. Save only the [overdue bills TypeScript example](vendor/first-worker/examples/postgres-report/README.md#try-a-query) as `bills.mts`. Review the entire file. Use this command in place of the guide's standalone CLI setup command.
 
 ```sh
 gh first-worker postgres --report './bills.mts#buildReport'
@@ -342,7 +346,7 @@ Expect `"result":"request,ms\n2,225\n4,335\n"` and one completion. The 200 ms re
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.25.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.25.1 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.25.1), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -350,20 +354,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.25.0 covers CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.25.1 covers CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.25.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.25.1
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.25.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.25.1 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.25.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.25.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 

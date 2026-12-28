@@ -83,9 +83,19 @@ function selectPath(facts) {
 }
 
 export function choose(input) {
-  const path = selectPath(readInput(input));
+  const facts = readInput(input);
+  const path = selectPath(facts);
   const { reason, nextCheck, guide } = ROUTES[path];
-  return { path, reason, nextCheck, guide: GUIDE + guide };
+  const decision = { path, reason, nextCheck, guide: GUIDE + guide };
+  // "other" covers more than SQL. Offer the same conditional choice as the page.
+  if (path === "database_queue" && facts.calculation === "other" && facts.jobSize !== "large") {
+    decision.nextCheck = "If a save is uncertain, confirm the original owner, ID and input before setup or pickup. " +
+      "For a new read-only TypeScript query on live PostgreSQL tables, follow the guide’s slow query link. " +
+      "Use the same primary. Each attempt reads current rows, so a retry can see newer rows. Check the result fits 64 KiB. " +
+      "In a disposable database, save a synthetic request and change one matching row before pickup. " +
+      "Stop the app and run the worker. Only the owner should see the updated result.";
+  }
+  return decision;
 }
 
 export function describePlacement({ reason, nextCheck, guide }) {

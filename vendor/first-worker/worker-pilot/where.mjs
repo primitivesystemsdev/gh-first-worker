@@ -14,12 +14,21 @@ const DEMO = {
   data: "non_sensitive",
 };
 
-function isDemo(args) {
-  if (Array.isArray(args)) {
-    if (args.length === 0) return false;
-    if (args.length === 1 && args[0] === "--demo") return true;
-  }
-  throw new Error("Pipe one JSON object with no other options, or use only --demo.");
+// Only this preset promises a specific database and a read-only TypeScript query.
+// Piped facts with calculation "other" could describe a different kind of work.
+function queryDemo() {
+  const plan = choose({ ...DEMO, sharedPrivateDisk: false, calculation: "other", data: "sensitive" });
+  return {
+    ...plan,
+    reason: "This 90-second sample needs live PostgreSQL rows after the tab closes. " +
+      "The app has no queue or shared disk. " + plan.reason,
+    nextCheck: "If a save is uncertain, skip setup. Recheck access and confirm the original owner, ID and input " +
+      "with the same worker, schema and primary. Do not resubmit. " +
+      "For a new trial, review and save the guide's bills.mts in an empty private folder. " +
+      "Run First Worker with --init --postgres --report './bills.mts#buildReport'. " +
+      "Setup doesn't run your code or connect to PostgreSQL. Each attempt reads current rows. Check the result fits 64 KiB.",
+    guide: "https://github.com/primitivesystemsdev/examples/blob/627ad9df65ac22636bb6ee0549ea66b991304963/examples/postgres-report/README.md",
+  };
 }
 
 async function readFacts(input) {
@@ -51,5 +60,10 @@ async function readFacts(input) {
 }
 
 export async function runPlacement(args, input = process.stdin) {
-  return choose(isDemo(args) ? DEMO : await readFacts(input));
+  if (Array.isArray(args)) {
+    if (args.length === 0) return choose(await readFacts(input));
+    if (args.length === 1 && args[0] === "--demo") return choose(DEMO);
+    if (args.length === 2 && args[0] === "--demo" && args[1] === "query") return queryDemo();
+  }
+  throw new Error("Pipe one JSON object with no other options, or use --demo or --demo query.");
 }

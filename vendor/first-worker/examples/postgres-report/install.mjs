@@ -50,8 +50,9 @@ export function installReport(spec) {
     ["README.md", asset("README.md")],
     ["package.json", JSON.stringify(manifest, null, 2) + "\n"],
     ["check-job-input.mjs", asset("../check-job-input.mjs")],
-    ["server/queue.d.mts", asset("../postgres-worker/queue.d.mts")],
-    ["server/queue.mjs", queue.replaceAll("primitive_reports", schema)],
+    ["server/queue.d.mts", text("../postgres-worker/queue.d.mts") + "\nexport const reportSchema: string;\n"],
+    ["server/queue.mjs", queue.replaceAll("primitive_reports", schema) +
+      "\nexport const reportSchema = " + JSON.stringify(schema) + ";\n"],
     ["server/schema.sql", sql.replaceAll("primitive_reports", schema)],
     ["server/service.mjs", service.replace('import("./report.mts")', 'import("./report.mjs")')],
     ["server/job.json", JSON.stringify({ exportName, sha256, schema }, null, 2) + "\n"],

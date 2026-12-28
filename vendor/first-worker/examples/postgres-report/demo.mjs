@@ -1,6 +1,7 @@
 // Local exercise only. In an app, derive the owner from the signed-in session.
+import { readFileSync } from "node:fs";
 import { parseJobInput, workerRuntimeError } from "../check-job-input.mjs";
-import { confirm, status, submit } from "./queue.mjs";
+import * as queue from "./queue.mjs";
 
 async function readInput() {
   if (process.stdin.isTTY) throw new Error();
@@ -22,6 +23,7 @@ async function main() {
   const runtime = workerRuntimeError();
   if (runtime) return invalid(runtime);
   const [command, id, owner] = process.argv.slice(2);
+  const { submit, confirm, status } = queue;
   const actions = { submit, confirm, status };
   if (process.argv.length !== 5 || !Object.hasOwn(actions, command) ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id) || !["alice", "bob"].includes(owner)) {
@@ -37,6 +39,10 @@ async function main() {
     }
   }
 
+  const { schema } = JSON.parse(readFileSync(new URL("./job.json", import.meta.url), "utf8"));
+  if (!queue.reportSchema || queue.reportSchema !== schema) {
+    return invalid("Report queue changed. Restore the original worker files together before checking the request.");
+  }
   const { pool } = await import("./pool.mjs");
   let reply;
   try {

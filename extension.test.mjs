@@ -492,6 +492,35 @@ test("postgres --report copies one query without importing it or touching the ap
   assert.equal(readFileSync(join(app, "loaded"), "utf8"), "reviewed");
 });
 
+test("postgres --report refuses a different query's queue before loading code or opening the pool", (t) => {
+  function generate(name) {
+    const app = temp(t);
+    writeFileSync(join(app, "bills.mts"), [
+      'import { writeFileSync } from "node:fs";',
+      'writeFileSync("loaded", "yes");',
+      'export function overdue() {}',
+      'export function dueToday() {}',
+    ].join("\n"));
+    succeeded(run(app, ["postgres", "--report", "./bills.mts#" + name]));
+    return join(app, "postgres-worker/server");
+  }
+  const original = generate("overdue");
+  const revised = generate("dueToday");
+  const queue = join(revised, "queue.mjs");
+  const matching = readFileSync(queue);
+  writeFileSync(join(revised, "pool.mjs"), 'import { writeFileSync } from "node:fs"; writeFileSync("opened", "yes");');
+  cpSync(join(original, "queue.mjs"), queue);
+  const before = snapshot(revised);
+  const check = (...args) => exec(process.execPath, args, revised);
+  assert.equal(check("report.mjs").status, 1);
+  assert.equal(check("service.mjs", "--once").status, 1);
+  assert.equal(check("demo.mjs", "status", "due-1", "alice").status, 2);
+  assert.deepEqual(snapshot(revised), before);
+  writeFileSync(queue, matching);
+  assert.equal(JSON.parse(succeeded(check("report.mjs"))).status, "loaded");
+  assert.equal(readFileSync(join(revised, "loaded"), "utf8"), "yes");
+});
+
 test("postgres --report stops on missing, oversized or linked modules before setup", (t) => {
   const app = temp(t);
   const args = ["postgres", "--report", "./bills.mts#buildReport"];
