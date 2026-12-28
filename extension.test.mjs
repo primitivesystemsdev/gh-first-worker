@@ -62,12 +62,18 @@ function stubEditorExtension(t, source) {
 }
 
 // A vendored entry that creates the files --vscode expects. Tests append their own changes.
-const stubProject = `import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+function stubProject(t) {
+  const app = temp(t);
+  succeeded(run(app, ["invoice"]));
+  const guide = readFileSync(join(app, "invoice-worker/first-job/README.md"), "utf8");
+  return `import { mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 mkdirSync("invoice-worker/first-job", { recursive: true });
 for (const name of ["report.mts", "sample.json", "first-job/job.json", "first-job/worker.mjs"]) {
   writeFileSync("invoice-worker/" + name, "{}");
 }
+writeFileSync("invoice-worker/first-job/README.md", ${JSON.stringify(guide)});
 `;
+}
 
 function addReport(app, source) {
   mkdirSync(join(app, "src"));
@@ -728,6 +734,9 @@ test("invoice --vscode adds only the bundled tasks, under CJS and ESM parents", 
   succeeded(run(plain, ["invoice"]));
   const plainFiles = readdirSync(join(plain, "invoice-worker"), { recursive: true });
   assert.ok(!plainFiles.includes(".vscode"));
+  const guide = readFileSync(join(plain, "invoice-worker/first-job/README.md"), "utf8");
+  assert.match(guide, /confirm demo-1/);
+  assert.doesNotMatch(guide, /editor-demo/);
 
   for (const type of ["commonjs", "module"]) {
     const parent = temp(t);
@@ -792,8 +801,30 @@ test("the five editor tasks are manual and finish one saved invoice", (t) => {
   assert.match(answer, /"total":\s*250\b/);
 });
 
+test("the generated editor guide checks the task's invoice after a lost reply", (t) => {
+  const cwd = temp(t);
+  succeeded(run(cwd, ["invoice", "--vscode"]));
+  const app = join(cwd, "invoice-worker");
+  const guide = readFileSync(join(app, "first-job/README.md"), "utf8");
+  const { tasks } = JSON.parse(readFileSync(join(app, ".vscode/tasks.json"), "utf8"));
+  const save = tasks.find(task => task.label === "primitive-save");
+  succeeded(exec(save.command, save.args, app)); // Discard the receipt.
+  const check = JSON.parse(guide.match(/```json\n(\["first-job\/worker\.mjs", "confirm", .*\])/)[1]);
+  const confirmed = JSON.parse(succeeded(exec("node", check, app)));
+  assert.deepEqual(confirmed, { id: "editor-demo", status: "pending" });
+  assert.doesNotMatch(guide, /demo-1/);
+  assert.match(guide, /primitive-confirm.*check the saved request/);
+  assert.ok(guide.indexOf("primitive-confirm") < guide.indexOf("check-module"));
+  const sample = readFileSync(join(app, "sample.json"));
+  const command = guide.match(/node (first-job\/worker\.mjs work-checked \S+) < sample\.json/)[1];
+  succeeded(exec("node", command.split(" "), app, sample));
+  assert.equal(JSON.parse(succeeded(exec("node", check, app))).status, "succeeded");
+  const summary = succeeded(exec("node", ["first-job/worker.mjs", "summary"], app));
+  assert.deepEqual(JSON.parse(summary), { pending: 0, completed: 1 });
+});
+
 test("invoice --vscode passes the plain invoice arguments and an empty environment", (t) => {
-  const extension = stubEditorExtension(t, `${stubProject}
+  const extension = stubEditorExtension(t, `${stubProject(t)}
 writeFileSync("child.json", JSON.stringify({ args: process.argv.slice(2), env: Object.keys(process.env) }));`);
   const cwd = temp(t);
   succeeded(run(cwd, ["invoice", "--vscode"], extension));
@@ -824,10 +855,12 @@ test("invoice --vscode stops before setup on an existing destination or missing 
 });
 
 test("invoice --vscode reports failures and leaves what setup created", (t) => {
+  const original = stubProject(t);
   const partial = /setup reported success, but adding the VS Code tasks failed[^]*Nothing was removed/;
   for (const [change, status, message] of [
     ['console.error("setup failed"); process.exitCode = 7;', 7, /^setup failed\n$/],
     ['process.kill(process.pid, "SIGKILL"); setInterval(() => {}, 1000);', 1, /Setup did not finish \(SIGKILL\)/],
+    ['writeFileSync("invoice-worker/first-job/README.md", "changed");', 1, partial],
     ['mkdirSync("invoice-worker/.vscode");', 1, partial],
     ['mkdirSync("invoice-worker/.vscode"); writeFileSync("invoice-worker/.vscode/tasks.json", "original");', 1, partial],
     ['symlinkSync("missing", "invoice-worker/.vscode");', 1, partial],
@@ -838,7 +871,7 @@ test("invoice --vscode reports failures and leaves what setup created", (t) => {
     ['rmSync("invoice-worker/first-job/worker.mjs");', 1, partial],
     ['rmSync("invoice-worker", { recursive: true });', 1, partial],
   ]) {
-    const extension = stubEditorExtension(t, stubProject + change);
+    const extension = stubEditorExtension(t, original + change);
     // A plain invoice shows exactly what the same setup leaves behind.
     const [plain, editor] = [["invoice"], ["invoice", "--vscode"]].map((args) => {
       const cwd = temp(t);
@@ -1156,7 +1189,7 @@ test("size rejects bad arguments without starting a child or echoing them", (t) 
 });
 
 test("where and size pass stdin only for custom inputs and always use an empty environment", (t) => {
-  const extension = stubEditorExtension(t, `${stubProject}
+  const extension = stubEditorExtension(t, `${stubProject(t)}
 import { readFileSync } from "node:fs";
 writeFileSync("child.json", JSON.stringify({
   args: process.argv.slice(2), env: Object.keys(process.env), input: readFileSync(0, "utf8"),

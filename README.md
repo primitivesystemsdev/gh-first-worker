@@ -500,7 +500,9 @@ For a longer trace, run `gh first-worker size 45000 2 < timings.csv`. Use elapse
 
 ## Try a worker in VS Code
 
-In a fresh private directory, run
+**Already used primitive-save?** Open the original `invoice-worker` folder and choose **primitive-confirm**. It checks `editor-demo`. Older guides show `demo-1` for the terminal sample. That’s a different request. Don’t save again to recover a reply.
+
+For a new invoice in a fresh private directory, run
 
 ```sh
 gh first-worker invoice --vscode
