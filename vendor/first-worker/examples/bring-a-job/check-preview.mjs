@@ -142,7 +142,7 @@ function trialFile(path, label, maxBytes) {
   return read(path, label);
 }
 
-function checkAnswer({ records, input }, bytes, comparison) {
+function checkAnswer({ records, input, terminal }, bytes, comparison) {
   if (!readStaged(records, "comparison.json").equals(bytes)) stop("The saved comparison.json differs from the stage.");
   const original = trialFile(input, "INPUT_FILE", 262144);
   if (hash("sha256", original) !== comparison.inputSha256) stop("Use the exact original input bytes.");
@@ -151,7 +151,16 @@ function checkAnswer({ records, input }, bytes, comparison) {
   catch { stop("Check the original JSON and the staged input envelope."); }
   if (Buffer.byteLength(JSON.stringify({ input: value })) > 262144) stop("The wrapped request exceeds 256 KiB.");
   // result-checked writes up to 64 KiB of inline JSON followed by a newline.
-  const answer = parse(trialFile(join(records, "result.json"), "result.json", 65536 + 1), "result.json");
+  const saved = trialFile(join(records, "result.json"), "result.json", 65536 + 1);
+  if (terminal) {
+    // Match terminal.mjs before upload. Parsing first can hide duplicate fields or rounded numbers.
+    const exact = saved.at(-1) === 10 ? saved.subarray(0, -1) : saved;
+    if (hash("sha256", exact) !== comparison.resultSha256) {
+      stop("The terminal helper needs the exact bytes in result.json. " +
+        "Use result-checked with the original worker, ID and input. Keep the output unchanged.");
+    }
+  }
+  const answer = parse(saved, "result.json");
   const json = JSON.stringify(answer);
   if (Buffer.byteLength(json) > 65536) stop("The inline answer in result.json exceeds 64 KiB.");
   if (hash("sha256", json) !== comparison.resultSha256) {

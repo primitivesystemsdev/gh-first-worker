@@ -1,6 +1,6 @@
 e50040d3e65743d8190ef804b93462ebbc8759d954a616d8d5dc54b27e5f6f7c  vendor/first-worker/LICENSE
 d4d0e7f637a2650fd639c611da747bddf4603e457dae8784b116a2a199133e60  vendor/first-worker/examples/bring-a-job/check-entry.mjs
-52217c1caaf28171e8a1b2ae08dd2a5e19c7be40205f4f32556262876ebd8497  vendor/first-worker/examples/bring-a-job/check-preview.mjs
+31f05723285ae58ab90adf55fbf45b1a1f7a4e87a658b8e0bab964cb8a317ccd  vendor/first-worker/examples/bring-a-job/check-preview.mjs
 d2feb1c69bcb70730022515ef307cef65094e1d14f077c54808d3478411e0040  vendor/first-worker/examples/bring-a-job/forecast-http.mjs.template
 4832af21273aac2f04e6747bf614d6bb7010d978b00b8876c452d06af85c89a5  vendor/first-worker/examples/bring-a-job/forecast-sample.json
 bfbd1ebd1010cefee7f78a3112a3b3bf8f16775ff51c75d1c7edfee886b095d6  vendor/first-worker/examples/bring-a-job/forecast.ts

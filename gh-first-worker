@@ -60,6 +60,8 @@ in a new temporary directory, removes it and prints one line of JSON.
 
 try-app keeps relative imports in your app. With no flags it checks the
 entry path and synthetic JSON and prints an entry-only digest. No app code runs.
+Use explicit import extensions. Under "type": "commonjs", use .mts for
+ESM TypeScript entries and helpers. Node ignores tsconfig path aliases.
 Review the export and every import yourself. Only --run-trusted runs them
 with your permissions, without a sandbox. Use pure code, no side effects.
 Add --timing after --run-trusted for calculationMs, one call including waits.
@@ -501,6 +503,11 @@ function tryCalculation(entry, { checkArgs, file, inputFile, timeoutMs }) {
     hints: {
       "Source check": "Export this name from one self-contained TypeScript file. " +
         "Static imports are not supported, except import type. Your code was not run.",
+      "Relative import": "This entry imports or re-exports a relative file. The single-file trial did not run your code.\n" +
+        "To review a new trial in your app, substitute your own entry, export and synthetic sample.\n" +
+        "  gh first-worker try-app './src/report.mts#buildReport' < sample.json\n" +
+        'Use explicit extensions. Under "type": "commonjs", use .mts for ESM TypeScript entries and helpers.\n' +
+        "Review every import yourself. For a saved request, confirm it with its original worker instead.",
       "Sample check": "Provide one valid JSON value up to 256 KiB. Your code was not run.",
       "work-checked": "Check that the export is a function that accepts this sample, " +
         "returns plain JSON up to 256 KiB and leaves nothing running.",
@@ -627,19 +634,24 @@ async function prove({ name, id, project, prepare, expected, wait = false, timeo
 
   // Name the failed step, but never repeat child output or paths.
   const run = (step, cwd, args, stdout = "ignore", stdin = "ignore") => {
+    // Only the static checker gets a diagnostic pipe. Never capture app stderr.
+    const checking = step === "Source check";
     const child = spawnSync(process.execPath, args, {
       cwd,
       env: {},
-      stdio: [Buffer.isBuffer(stdin) ? "pipe" : stdin, stdout, "ignore"],
+      stdio: [Buffer.isBuffer(stdin) ? "pipe" : stdin, stdout, checking ? "pipe" : "ignore"],
       input: Buffer.isBuffer(stdin) ? stdin : undefined,
       encoding: "utf8",
       timeout: Math.max(1, Math.ceil(deadline - performance.now())),
       killSignal: "SIGKILL",
-      maxBuffer: 262_145, // The largest result the worker saves, plus a newline.
+      maxBuffer: checking ? 4096 : 262_145, // A short diagnostic or the largest result plus a newline.
     });
     if (child.error || child.status !== 0) {
       const reason = child.error?.code ?? child.signal ?? `exit ${child.status}`;
-      throw new Error(`${step} did not finish (${reason}).${hints[step] ? `\n${hints[step]}` : ""}`);
+      const relative = checking && !child.error && child.status === 1 &&
+        child.stderr?.includes("Runtime import or re-export (relative file). The trial expects a self-contained entry.");
+      const hint = hints[relative ? "Relative import" : step];
+      throw new Error(`${step} did not finish (${reason}).${hint ? `\n${hint}` : ""}`);
     }
     return child.stdout;
   };

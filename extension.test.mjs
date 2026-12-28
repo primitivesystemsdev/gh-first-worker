@@ -1703,6 +1703,32 @@ test("try rejects unsafe source paths without running them", (t) => {
   assert.ok(existsSync(log));
 });
 
+test("try directs relative imports to an in-app review without running either file", t => {
+  const fixture = tryApp(t);
+  const entry = join(fixture.app, "src/report.mts");
+  const report = ext => `import { rate } from "./synthetic-rate.${ext}";
+export function buildReport(input: {units: number}) { return input.units * rate; }`;
+  writeFileSync(entry, report("ts"));
+  writeFileSync(join(fixture.app, "src/synthetic-rate.ts"), fixture.note + "note(); export const rate = 7;");
+  const target = "./src/report.mts#buildReport";
+  const input = '{"units":13}';
+  const failure = runTry(fixture, [target], { input });
+  tryFailed(failure, fixture, "relative import");
+  assert.match(failure.stderr, /gh first-worker try-app/);
+  assert.match(failure.stderr, /commonjs.*\.mts.*helpers/);
+  assert.doesNotMatch(failure.stderr, /--run-trusted/);
+  const trial = (...options) => run(fixture.app, ["try-app", target, ...options], root, input);
+  assert.equal(JSON.parse(succeeded(trial())).mode, "review");
+  assert.equal(existsSync(fixture.log), false);
+
+  writeFileSync(entry, report("mts"));
+  writeFileSync(join(fixture.app, "src/synthetic-rate.mts"), "export const rate: number = 7;");
+  const before = snapshot(fixture.app);
+  assert.equal(JSON.parse(succeeded(trial())).mode, "review");
+  assert.equal(JSON.parse(succeeded(trial("--run-trusted"))).result, 91);
+  assert.deepEqual(snapshot(fixture.app), before);
+});
+
 test("try rejects static imports, export errors and bad syntax without running the source", (t) => {
   for (const source of [
     'import "node:path";\nexport function buildReport() { return 1; }\n',
@@ -1711,7 +1737,9 @@ test("try rejects static imports, export errors and bad syntax without running t
   ]) {
     const fixture = tryApp(t);
     writeFileSync(join(fixture.app, "src/report.ts"), `${fixture.note}note();\n${source}`);
-    tryFailed(runTry(fixture, [spec]), fixture, source);
+    const failure = runTry(fixture, [spec]);
+    tryFailed(failure, fixture, source);
+    assert.doesNotMatch(failure.stderr, /try-app/);
     assert.equal(existsSync(fixture.log), false, source);
   }
 });

@@ -40,7 +40,7 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Check a development project](#check-a-45-second-report) and [recover a trial ID](#recover-a-trial-id-after-a-lost-reply) with v1.12.0 or later.
 - [Create a CSV worker](#save-a-csv) with v1.13.0 or later.
 - [Add a Next.js or TanStack Start route](#nextjs-or-tanstack-start) with v1.14.0 or later.
-- [Check a matched job and its estimate](#check-the-trial-settings) with v1.15.0 or later.
+- [Check a matched job and its estimate](#check-the-trial-settings) with v1.15.0 or later. Use v1.27.1 or later for the terminal helper.
 - [Compare a warehouse pick list](#compare-a-warehouse-pick-list) with v1.16.0 or later.
 - [Keep a dashboard at `/reports`](#nextjs-or-tanstack-start) with v1.17.0 or later.
 - [Save a CSV or text file](#save-the-text-your-function-returned) from your own function with v1.18.0 or later.
@@ -53,10 +53,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Check a saved overdue bills report in Next.js](#check-overdue-bills-in-nextjs). The setup command links to the example in v1.25.0 or later.
 - [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later. Add `--timing` on v1.27.0 to measure the calculation.
 
-For a new install, use [v1.27.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.0).
+For a new install, use [v1.27.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.1).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.1
 gh first-worker --help
 ```
 
@@ -430,20 +430,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.27.0 covers timing a function with local imports, CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.27.1 covers timing a function with local imports, CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.27.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.27.1
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.27.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.27.1 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.27.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.27.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -759,12 +759,15 @@ Expect 180 reserved seconds for one attempt. The 18,000 micro-USD limit checks s
 
 Already tried to submit? [Read the original records](#recover-a-trial-id-after-a-lost-reply). If an upload reply is missing, check the active version before continuing.
 
-After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/7a376329cb332e8a1eddc1b1a941630c439ac62b/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
+After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/a8b9932a18a685032ed76dc5d21a9ba7bf23312a/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
+
+For a terminal trial, use v1.27.1 or later. Earlier versions can accept a reformatted answer that the helper will reject. Keep your original worker and the exact `result-checked` output.
 
 If `gh first-worker --help` lists `trial-settings`, use this in place of the guide’s settings check in the same Bash or Zsh session. It reads `$scratch/review`, both previews, the original input and the saved comparison and answer in `$records`. It ignores stdin, runs no calculation and needs no login.
 
 ```sh
 unset job_name job_seconds job_cost reviewed_files
+: "${trial?Set trial to the helper path or an empty string for Next.js}" &&
 matched=$(gh first-worker trial-settings "${scratch:?}" "${records:?}" "${input_file:?}" \
   --max-credit-micro-usd "${max_credit:?}" ${trial:+--terminal}) &&
 reviewed_files=$(shasum -a 256 "${input_file:?}" "${stage:?}/comparison.json" "${records:?}/result.json") &&
@@ -774,7 +777,7 @@ printf '%s, %s seconds, %s micro-USD of credit\n' "$job_name" "$job_seconds" "$j
 
 For the example expect `measure, 120 seconds, 18000 micro-USD of credit`. Check the job, timeout and estimate before continuing. The final flag allows up to 3600 seconds when `trial` names the terminal helper. The Next.js example stops at 120 seconds. On any error, stop.
 
-Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/7a376329cb332e8a1eddc1b1a941630c439ac62b/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
+Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/a8b9932a18a685032ed76dc5d21a9ba7bf23312a/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
 
 ```sh
 cmp "$stage/comparison.json" "$records/comparison.json" &&
