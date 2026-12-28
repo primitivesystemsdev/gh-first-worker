@@ -18,7 +18,7 @@ Lost a reply? [Read the original receipt](#recover-a-saved-request) before start
 
 Need a file after the terminal closes? [Try a CSV from your function](#try-a-csv-from-a-file), [save a finished result](#save-the-text-your-function-returned) or [try the monthly sample](#save-a-csv).
 
-The SQLite examples need **one machine with persistent local storage**. On separate machines, [try a PostgreSQL report](#check-orders-in-postgresql).
+The SQLite examples need **one machine with persistent local storage**. On separate machines, [run your own PostgreSQL query](#run-your-own-postgresql-query) or [try the monthly sample](#check-orders-in-postgresql).
 
 Keep quick work in the request when cancellation is safe. If your worker meets the deadline, keep it. For a serverless app with a temporary filesystem, [check which jobs you can run separately](https://github.com/primitivesystemsdev/examples/blob/main/docs/first-worker.md#choose-where-the-job-runs).
 
@@ -49,11 +49,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Try a function with `--input-file`](#try-a-csv-from-a-file) in v1.21.0 or later.
 - [Set up a new entry after a module error](#use-your-own-function) with the named command printed by the worker in v1.22.0 or later.
 - [Try a 90-second report](#try-a-90-second-report) with `--timeout-ms` in v1.23.0 or later.
+- [Run your own PostgreSQL query](#run-your-own-postgresql-query) with `postgres --report` in v1.24.0 or later.
 
-For a new install, use [v1.23.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.23.0).
+For a new install, use [v1.24.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.24.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.23.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.24.0
 gh first-worker --help
 ```
 
@@ -81,6 +82,34 @@ For your own report, pipe one UTF-8 JSON object up to 4096 bytes with no BOM. Us
 - Use `standalone_typescript` for JSON in and out with no network, files, native dependencies or side effects. Otherwise use `other`.
 - Use `small` for up to 256 KiB of input including the wrapper, up to 64 KiB of output and comfortably under an hour per attempt. Otherwise use `large`, or `unknown` if unmeasured.
 - Mark `data` as `sensitive` if either input or output is sensitive. Use `unknown` if unsure.
+
+### Run your own PostgreSQL query
+
+Does a 90-second report need current bills? Use the same PostgreSQL primary for your app and a worker you run. **Already saved a request?** Keep the original worker, database, authorized owner, ID and input. [Confirm that request](vendor/first-worker/examples/postgres-report/README.md#check-the-request) before doing anything else.
+
+For a new report, [check for v1.24.0 or later](#install). In a fresh private directory, save only the [overdue bills TypeScript example](vendor/first-worker/examples/postgres-report/README.md#try-a-query) as `bills.mts`. Review the entire file. Use this command in place of the guide's standalone CLI setup command.
+
+```sh
+gh first-worker postgres --report './bills.mts#buildReport'
+```
+
+Setup copies one self-contained UTF-8 `.mts` module (up to 256 KiB) into `postgres-worker/server/query.mts`. It never imports your code, installs packages or connects to a database. Changing the source bytes or export selects a different queue. Keep the original files for earlier requests. This mode does not include the month-end app templates.
+
+Inside `postgres-worker/`, review `README.md`, `server/job.json` and the generated code. From the directory containing `bills.mts`, check the export.
+
+```sh
+node postgres-worker/server/report.mjs
+```
+
+This imports your module, including top-level code, with your permissions. Expect `loaded` and the schema from `job.json`. No database is needed for this check.
+
+To try the query, follow [Prepare a disposable database](vendor/first-worker/examples/postgres-report/README.md#prepare-a-disposable-database) from the driver install onward. For the synthetic `alice` request only, check a lost reply from the same directory with
+
+```sh
+node postgres-worker/server/demo.mjs confirm due-1 alice < sample.json
+```
+
+If pending and no worker is running, follow [Check the request](vendor/first-worker/examples/postgres-report/README.md#check-the-request) for one worker pass. Confirm again for `{"status":"succeeded","result":{"overdue":2}}`. Stop on a missing, failed or conflicting request or any error. For real bills, [authorize each submission and read](vendor/first-worker/examples/postgres-report/README.md#use-your-own-tables) in your app.
 
 ### Check orders in PostgreSQL
 
@@ -302,7 +331,7 @@ Expect `"result":"request,ms\n2,225\n4,335\n"` and one completion. The 200 ms re
 
 ## Try a report with a coding agent
 
-No report code yet? From the root of a reviewed [v1.23.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.23.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
+No report code yet? From the root of a reviewed [v1.24.0 checkout](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.24.0), try one invoice on macOS or Linux with Node 24.24+ on 24.x or 26.15.1+ on 26.x.
 
 ```sh
 node ./gh-first-worker demo
@@ -310,20 +339,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.23.0 covers CSV files, placement, PostgreSQL, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [TypeScript worker guide](skills/typescript-background-worker/SKILL.md) in v1.24.0 covers CSV files, placement, custom PostgreSQL queries, Next.js, TanStack Start, trial settings and lost replies. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.23.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.24.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.23.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.24.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.23.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.24.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -447,7 +476,7 @@ Use an unused `.csv` or `.txt` name in the current directory on a disk that supp
 gh first-worker check-text demo-1 sample.json report.csv --name v2
 ```
 
-Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker and requires its worker and input checker to match the bundled copies. It works with unchanged workers from v1.18.0 through v1.23.0 and npm first-worker 0.46.0 through 0.51.0. It never runs the calculation or writes a file.
+Omit `--name v2` for `first-job/`. Use the original input path relative to the app and the existing `.csv` or `.txt` filename. Quote paths with spaces. The command uses `result-checked` from the selected worker. In v1.24.0 it accepts the exact worker from this release or v1.23.0 and requires the unchanged input checker. This includes workers from v1.18.0 through v1.24.0, npm first-worker 0.46.0 through 0.51.0 and 0.55.0. It never runs the calculation or writes a file.
 
 `"status":"verified"` means every byte matches, including line endings. It includes the file size and SHA-256. On failure, keep the original files and [check the request](#recover-a-saved-request). Do not rerun setup or submit again.
 

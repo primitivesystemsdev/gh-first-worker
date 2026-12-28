@@ -92,6 +92,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
       "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
+      "gh first-worker postgres --report './bills.mts#buildReport'", "postgres-worker/README.md",
       "postgres-worker/", "never installs pg or connects to a database", "/api/reports in server/route.md",
       "confirm the request is pending", "node demo.mjs work reads them in one query",
       "fixed orders, payments and refunds in a separate queue", "node demo.mjs work-closed-month",
@@ -132,6 +133,10 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["postgres", "--tanstack", "--tanstack"], ["postgres", "--nextjs", "--separate-state"],
     ["postgres", "--tanstack", "--nextjs"], ["postgres", "--nextjs", "--tanstack"],
     ["postgres", "work"], ["postgres", "work-closed-month"], ["work-closed-month"],
+    ["postgres", "--report"], ["postgres", "--report", "--nextjs"], ["postgres", "--report", spec],
+    ["postgres", "--report", "../bills.mts#buildReport"], ["postgres", "--report", "./bills.mts"],
+    ["postgres", "--nextjs", "--report", "./bills.mts#buildReport"],
+    ["postgres", "--report", "./bills.mts#buildReport", "--tanstack"],
     ["postgres", "--vscode"], ["postgres", "--separate-state"], ["postgres", "other-directory"],
     ["postgres", "--run-free-sample"], ["postgres", "--save-csv", "orders.csv"],
     ["--init", "--from", spec], ["--init", "--from", spec, "--separate-state"],
@@ -295,6 +300,7 @@ test("passes only the allowed arguments, with cwd and an empty environment", (t)
     [["postgres"], ["--init", "--postgres"]],
     [["postgres", "--tanstack"], ["--init", "--postgres", "--tanstack"]],
     [["postgres", "--nextjs"], ["--init", "--postgres", "--nextjs"]],
+    [["postgres", "--report", "./src/bills.mts#run"], ["--init", "--postgres", "--report", "./src/bills.mts#run"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--name", "v2"], ["--init", "--from", spec, "--name", "v2"]],
     [["init", spec, "--name", "v2", "--separate-state"], ["--init", "--from", spec, "--name", "v2", "--separate-state"]],
@@ -420,15 +426,79 @@ test("postgres writes private files and the printed route check needs no install
   assert.deepEqual(manifest.dependencies, { pg: "8.23.1" });
   const server = join(project, "server");
   const templates = join(root, "vendor/first-worker/examples/postgres-worker");
-  assert.deepEqual(readdirSync(server).sort(), readdirSync(templates).sort());
-  for (const name of readdirSync(templates)) {
-    assert.deepEqual(readFileSync(join(server, name)), readFileSync(join(templates, name)));
+  const service = join(templates, "../postgres-service");
+  const files = [...readdirSync(templates), "service.mjs", "SERVICE.md"];
+  assert.deepEqual(readdirSync(server).sort(), files.sort());
+  for (const name of files) {
+    const folder = name === "service.mjs" || name === "SERVICE.md" ? service : templates;
+    assert.deepEqual(readFileSync(join(server, name)), readFileSync(join(folder, name)));
   }
   const check = "postgres-worker/server/route.test.mjs";
   assert.ok(output.includes("node --test " + check));
   assert.ok(output.includes("postgres-worker/server/README.md"));
   assert.ok(output.includes("For fixed orders, try work-closed-month after confirming the saved request."));
   succeeded(exec(process.execPath, ["--test", check], cwd));
+});
+
+test("postgres --report copies one query without importing it or touching the app", (t) => {
+  const app = temp(t);
+  const code = [
+    'import { writeFileSync } from "node:fs";',
+    'writeFileSync("loaded", "reviewed");',
+    'export function buildReport(db: unknown) { throw Error("do not calculate"); }',
+  ].join("\n");
+  const source = join(app, "bills.mts");
+  writeFileSync(source, code);
+  const args = ["postgres", "--report", "./bills.mts#buildReport"];
+  const output = succeeded(run(app, args));
+  assert.deepEqual(readdirSync(app).sort(), ["bills.mts", "postgres-worker"]);
+  assert.equal(readFileSync(source, "utf8"), code);
+  const project = join(app, "postgres-worker");
+  const server = join(project, "server");
+  assert.deepEqual(readdirSync(project).sort(), ["LICENSE", "README.md", "check-job-input.mjs", "package.json", "server"]);
+  assert.deepEqual(readdirSync(server).sort(), [
+    "demo.mjs", "job.json", "pool.mjs", "query.mts", "queue.d.mts", "queue.mjs",
+    "read.mjs", "report.mjs", "schema.sql", "service.mjs",
+  ]);
+  const query = join(server, "query.mts");
+  assert.equal(lstatSync(query).mode & 0o777, 0o600);
+  assert.equal(readFileSync(query, "utf8"), code);
+  const job = JSON.parse(readFileSync(join(server, "job.json"), "utf8"));
+  assert.equal(job.exportName, "buildReport");
+  assert.equal(job.sha256, hash("sha256", code));
+  assert.match(job.schema, /^primitive_app_[a-f0-9]{32}$/);
+  for (const file of ["schema.sql", "queue.mjs"]) {
+    const text = readFileSync(join(server, file), "utf8");
+    assert.ok(text.includes(job.schema + ".jobs"));
+    assert.doesNotMatch(text, /primitive_reports/);
+  }
+  assert.ok(output.includes("postgres-worker/README.md"));
+  assert.ok(output.includes("confirm"));
+  writeFileSync(source, 'throw Error("changed original");');
+  const before = snapshot(app);
+  assert.equal(run(app, args).status, 1);
+  assert.deepEqual(snapshot(app), before);
+  const load = ["postgres-worker/server/report.mjs"];
+  assert.deepEqual(JSON.parse(succeeded(exec(process.execPath, load, app))), { status: "loaded", schema: job.schema });
+  assert.equal(readFileSync(join(app, "loaded"), "utf8"), "reviewed");
+});
+
+test("postgres --report stops on missing, oversized or linked modules before setup", (t) => {
+  const app = temp(t);
+  const args = ["postgres", "--report", "./bills.mts#buildReport"];
+  const source = join(app, "bills.mts");
+  function rejected() {
+    const before = snapshot(app);
+    assert.equal(run(app, args).status, 1);
+    assert.deepEqual(snapshot(app), before);
+  }
+  rejected();
+  writeFileSync(source, "x".repeat(262145));
+  rejected();
+  rmSync(source);
+  writeFileSync(join(app, "other.mts"), "export function buildReport() {}");
+  symlinkSync("other.mts", source);
+  rejected();
 });
 
 test("postgres adds only the selected framework templates and leaves the app alone", (t) => {
@@ -817,6 +887,11 @@ test("save a finished string from the original worker, even when both queues sha
   writeFileSync(join(app, "sample.json"), input.trim());
   assert.equal(check().status, 1);
   writeFileSync(join(app, "sample.json"), input);
+  const checker = join(app, named, "check-job-input.mjs");
+  const originalChecker = readFileSync(checker);
+  writeFileSync(checker, originalChecker + "\n");
+  assert.match(check().stderr, /worker differs/);
+  writeFileSync(checker, originalChecker);
   writeFileSync(join(app, named, "worker.mjs"), 'console.log("private-detail");');
   assert.match(check().stderr, /worker differs/);
 });
@@ -983,6 +1058,7 @@ writeFileSync("child.json", JSON.stringify({
     [["postgres"], ["--init", "--postgres"]],
     [["postgres", "--tanstack"], ["--init", "--postgres", "--tanstack"]],
     [["postgres", "--nextjs"], ["--init", "--postgres", "--nextjs"]],
+    [["postgres", "--report", "./src/bills.mts#run"], ["--init", "--postgres", "--report", "./src/bills.mts#run"]],
     [["init", spec], ["--init", "--from", spec]],
     [["init", spec, "--name", "v2"], ["--init", "--from", spec, "--name", "v2"]],
     [["init", spec, "--name", "v2", "--separate-state"], ["--init", "--from", spec, "--name", "v2", "--separate-state"]],

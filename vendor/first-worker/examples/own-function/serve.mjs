@@ -125,6 +125,36 @@ function command(directory) {
     : "node worker.mjs";
 }
 
+// A timeout can follow a successful commit. The loop doesn't know which ID ran.
+// Show placeholders only, and never suggest an unbounded or automatic retry.
+export function timeoutAdvice(timeoutMs, action, directory = basename(import.meta.dirname)) {
+  const worker = command(directory);
+  const where = worker === "node worker.mjs" ? "worker" : "app";
+  const checked = action === "work-checked";
+  const verify = checked ? "Use confirm with the original ID and exact input." : "Check status for the original ID.";
+  const check = checked ? "confirm ID < original.json" : "status ID";
+  const first = `${verify} Do not resubmit.
+From the original ${where} directory on the same disk, run
+${worker} ${check}`;
+  if (timeoutMs >= 3_600_000) return first + "\n3600000 ms is the maximum --timeout-ms. Stop and review the job.";
+
+  const limit = `Set N above ${timeoutMs} and up to 3600000 ms. Use whole milliseconds and allow for startup.`;
+  if (action === "standalone") {
+    // Older queues may lack checked pickups. Restarting the loop can run a different job.
+    const label = worker === "node worker.mjs" ? "" : directory.slice("first-job-".length);
+    const name = label ? `--name ${label} ` : "";
+    return `${first}
+Only resume if this ID is the oldest pending request, no worker is active and you have approval to process the queue.
+Limit the loop with ${name}--max-jobs 1 --idle-timeout-ms 1 --timeout-ms N.
+${limit}`;
+  }
+  const pickup = checked ? "work-checked ID --timeout-ms N < original.json" : "work-next --id ID --timeout-ms N";
+  return `${first}
+Only run again if this ID is pending, no worker is active and you have approval.
+${limit}
+${worker} ${pickup}`;
+}
+
 // This file also runs on its own beside older queues, without the input checker.
 export function supportsNode(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
@@ -190,8 +220,11 @@ Needs macOS or Linux and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`);
     malformed: "A work-next call printed an unexpected reply.",
     timeout: `A work-next call did not finish within ${timeoutMs} ms.`,
   }[outcome];
+  const recovery = outcome === "timeout"
+    ? timeoutAdvice(timeoutMs, installed ? "work-checked" : "standalone", directory) + "\n"
+    : "";
   await say(process.stderr, `${reason} A result might already be saved.
-Check the pending IDs before restarting. The oldest one runs first.
+${recovery}Check the pending IDs before restarting. The oldest one runs first.
 Run this from ${command(directory) === "node worker.mjs" ? "the worker directory" : "the app directory"}.
 ${command(directory)} pending`);
 }
