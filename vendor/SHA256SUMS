@@ -36,7 +36,7 @@ c2a27f9d18b535dd2b1f69cc4eae1fe6ad7f9f26282924fd9f172f097e2fb17c  vendor/first-w
 2ae0cbfebcf63d6ca3b21154d41228d960d5fe6e31775b7426470646e64ce624  vendor/first-worker/examples/function-route.d.mts
 79a0517427c57d386aa27aed45abbaf2cb1fe6e2bc09a77afae66f831edfa9bf  vendor/first-worker/examples/function-route.mjs.template
 15a2adf4761331202cda36b8c5c7fd607101ee26586c7a3d451624711761bbda  vendor/first-worker/examples/function-save-text.mjs
-a12fbf928980dc762a9aabd44c609f0a73dd3e71c42fb05d9c39cb9aaaac267a  vendor/first-worker/examples/function-worker.mjs
+782316595d1800841fcfaec0f1299cb5f87b1494e406aced09fde1f8efcf4472  vendor/first-worker/examples/function-worker.mjs
 8b09e1bc96c3d6fa651b2f28ca81e265b6e071cf92e0fd99397a8ac67e2b6e97  vendor/first-worker/examples/invoice-job/route.d.mts
 23608e06e708a916f43cb9ab1f99670658f6864d68d6d6012570138d6a10669c  vendor/first-worker/examples/invoice-job/route.md
 2e830e81fff1a6e226b72c70c34404e16bfeb0e760450127deeb70e0118ebccb  vendor/first-worker/examples/invoice-job/route.mjs
@@ -75,5 +75,5 @@ ab1e5e1e79b3a3010394b5361008ed72675384e295d6e304a4a6f3da28e51767  vendor/first-w
 1e42a6ae8e5320735a1d3ee1daa2d4c0fa751788228fa2ccff5a3770c1faa42b  vendor/first-worker/worker-pilot/where.mjs
 c023ce765318d9c9c2699186b90c00f7050c1778442f8fca429079f33e33426d  vendor/try-app/examples/check-job-input.mjs
 baaea1e0cf101b80b9bbef858f13f49e4f057e54bb2dfcd73bfe1e90c1f5389d  vendor/try-app/examples/first-worker.mjs
-309aad96472344ea5bd124b3cad457e606953524bd96d59e849db4f35a4f1118  vendor/try-app/examples/function-worker.mjs
+782316595d1800841fcfaec0f1299cb5f87b1494e406aced09fde1f8efcf4472  vendor/try-app/examples/function-worker.mjs
 106793c27d3b4121f88b8561edc9ebcfdc253b635061b7dfa487791ca4b3ac00  vendor/try-app/examples/try-function.mjs

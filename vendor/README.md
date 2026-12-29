@@ -1,22 +1,24 @@
 # Where the worker comes from
 
-The main setup and saved-worker files stay on `@primitivesystemsdev/first-worker` 0.57.0. Keeping the same worker lets you reopen existing queues. Of the 63 files under [first-worker](first-worker/), 56 match that archive.
+Of the 63 files under [first-worker](first-worker/), 55 come from `@primitivesystemsdev/first-worker` 0.57.0.
 
-[check-preview.mjs](first-worker/examples/bring-a-job/check-preview.mjs) and the four [try-app](try-app/examples/) files match 0.61.1. The checker verifies the original saved answer bytes for a terminal trial.
+The [saved worker](first-worker/examples/function-worker.mjs) and [app trial](try-app/examples/function-worker.mjs) use the same `function-worker.mjs` from 0.69.0. It treats Next.js route groups and dynamic folders as literal names. Keep existing workers with their original queues.
+
+[check-preview.mjs](first-worker/examples/bring-a-job/check-preview.mjs) and the three remaining [try-app](try-app/examples/) files match 0.61.1. The checker verifies the original saved answer bytes for a terminal trial.
 
 [check-entry.mjs](first-worker/examples/bring-a-job/check-entry.mjs), [stage.mjs](first-worker/examples/bring-a-job/stage.mjs) and [replay.mjs](first-worker/examples/bring-a-job/replay.mjs) match 0.61.3. Staging checks for runtime imports before creating a review folder. Comparison stops on a missing or ambiguous directory.
 
 [size.mjs](first-worker/worker-pilot/size.mjs) and [log-trace.mjs](first-worker/worker-pilot/log-trace.mjs) match 0.68.0. They replay CSV timings, timed `try-app` results or completed attempts from a local timing log.
 
-[serve.mjs](first-worker/examples/own-function/serve.mjs) and the 12 [CSV setup](csv/) files match 0.63.0. The timeout instructions in new workers keep the path to a nested example. CSV setup checks for an existing starter or SQLite files before creating another directory. New CSV workers check the approved month with `work-checked ID YYYY-MM` before calculating or replaying a report. All five packages share the same [license](first-worker/LICENSE).
+[serve.mjs](first-worker/examples/own-function/serve.mjs) and the 12 [CSV setup](csv/) files match 0.63.0. The timeout instructions in new workers keep the path to a nested example. CSV setup checks for an existing starter or SQLite files before creating another directory. New CSV workers check the approved month with `work-checked ID YYYY-MM` before calculating or replaying a report. All six packages share the same [license](first-worker/LICENSE).
 
 Use [gh-first-worker](../gh-first-worker) to check where a report can run, try a waiting worker, replay timings, check a function, create a project or compare a finished calculation with a local copy of a Primitive job. This subset omits the standalone CLI’s other modes, including its hosted demo. Some printed guides mention additional commands available through the full package.
 
-For saved files, `check-text` also accepts the exact [v1.23.0 worker digest](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.23.0/vendor/SHA256SUMS) from 0.50.0. Its input checker is unchanged.
+For saved files, `check-text` also accepts the exact [v1.31.0 worker digest](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.31.0/vendor/SHA256SUMS) from 0.57.0 and the [v1.23.0 worker digest](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.23.0/vendor/SHA256SUMS) from 0.50.0. The input checker is identical in all three versions.
 
 ## Check against the packages
 
-Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz), [0.68.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.68.0.tgz) and [0.63.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.63.0.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3, `sizing` to 0.68.0 and `csv` to 0.63.0. Check all five SHA-256 values and every included file in Bash.
+Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz), [0.68.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.68.0.tgz), [0.69.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.69.0.tgz) and [0.63.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.63.0.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3, `sizing` to 0.68.0, `routes` to 0.69.0 and `csv` to 0.63.0. Check all six SHA-256 values and every included file in Bash.
 
 ```bash
 (
@@ -26,18 +28,22 @@ test -n "$trial"
 test -n "$comparison"
 test -n "$sizing"
 test -n "$csv"
+test -n "$routes"
 printf '%s  %s\n' e0e2b9e2af85ea98603fa4ec66d3ed2d6a85b24f2b24e4fd768cadd2f1ccdb7b "$archive" | shasum -a 256 -c -
 printf '%s  %s\n' 938bdbf207c2b4f0c0efe561b8c9dc3df64257a0cd15efa0d150cd9ac05502ed "$trial" | shasum -a 256 -c -
 printf '%s  %s\n' 6f37b371a0066847b83a212de7d3a11429509f68eb419046b305cfc1401017a8 "$comparison" | shasum -a 256 -c -
 printf '%s  %s\n' 5380375268413d94c6aad0afae10bf2e1af6b9b4621febed0c123c86bc0f7860 "$sizing" | shasum -a 256 -c -
 printf '%s  %s\n' b6bad7897694b1b22b7ac9468d39a814ff43359aa9ac434eadf156fce3c8414b "$csv" | shasum -a 256 -c -
+printf '%s  %s\n' e0169163f1fd08ee87fcaeb8f2f32caeee30b78487bf544a816f564b81388727 "$routes" | shasum -a 256 -c -
 shasum -a 256 -c vendor/SHA256SUMS
+tar -xOf "$routes" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$trial" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$comparison" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$sizing" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$csv" package/LICENSE | cmp - vendor/first-worker/LICENSE
 while read -r digest file; do
   case "$file" in
+    vendor/first-worker/examples/function-worker.mjs|vendor/try-app/examples/function-worker.mjs) source_archive="$routes" ;;
     vendor/first-worker/examples/bring-a-job/check-preview.mjs|vendor/try-app/*) source_archive="$trial" ;;
     vendor/first-worker/examples/bring-a-job/check-entry.mjs|\
     vendor/first-worker/examples/bring-a-job/stage.mjs|\

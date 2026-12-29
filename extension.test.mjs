@@ -2071,3 +2071,55 @@ test("try refuses a TMPDIR inside the project", (t) => {
   assert.match(result.stderr, /TMPDIR/);
   assert.equal(existsSync(fixture.log), false);
 });
+
+test("a quoted App Router path keeps the same report through review, setup and a lost reply", t => {
+  const app = temp(t);
+  const path = "src/app/(dashboard)/[id]/report.mts";
+  const entry = "./" + path + "#buildReport";
+  const source = "export function buildReport(minutes: number[]) { return { hours: minutes.reduce((a,b) => a+b, 0) / 60 }; }\n";
+  const input = "[30,45,75]\n";
+  writeFileSync(join(app, "package.json"), '{"type":"commonjs"}');
+  mkdirSync(dirname(join(app, path)), { recursive: true });
+  writeFileSync(join(app, path), source);
+  const before = snapshot(app);
+  succeeded(run(app, ["check", entry]));
+  const review = JSON.parse(succeeded(run(app, ["try-app", entry], root, input)));
+  assert.equal(review.mode, "review");
+  assert.equal(review.entrySha256, hash("sha256", source));
+  assert.deepEqual(snapshot(app), before);
+  const temporary = temp(t);
+  for (const args of [["try", entry], ["try-app", entry, "--run-trusted"]]) {
+    const result = spawnSync(process.execPath, [join(root, "gh-first-worker"), ...args], {
+      cwd: app, env: { ...env, TMPDIR: temporary }, input, encoding: "utf8", timeout: 60_000,
+    });
+    assert.deepEqual(JSON.parse(succeeded(result)).result, { hours: 2.5 });
+    assert.deepEqual(snapshot(app), before);
+    assert.deepEqual(readdirSync(temporary), []);
+  }
+
+  succeeded(run(app, ["init", entry]));
+  const job = JSON.parse(readFileSync(join(app, "first-job/job.json"), "utf8"));
+  assert.deepEqual(job, { spec: entry, sha256: review.entrySha256 });
+  const worker = (command, ...args) =>
+    JSON.parse(succeeded(exec(process.execPath, ["first-job/worker.mjs", command, ...args], app, input)));
+  assert.equal(worker("check-module").status, "loaded");
+  worker("request", "report-1"); // Ignore the receipt. Reopen in a fresh process.
+  assert.equal(worker("confirm", "report-1").status, "pending");
+  assert.equal(worker("work-checked", "report-1").status, "succeeded");
+  assert.deepEqual(worker("result-checked", "report-1"), { hours: 2.5 });
+});
+
+test("an unsupported route segment cannot create a worker even if the file exists", t => {
+  const app = temp(t);
+  for (const segment of ["[...id]", "[[...id]]", "(.)other", "()", "[a b]"]) {
+    const directory = join(app, "src", segment);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "report.mts"), "export function buildReport() { return 1; }");
+    const entry = "./src/" + segment + "/report.mts#buildReport";
+    const before = snapshot(app);
+    assert.equal(run(app, ["try-app", entry], root, "[]").status, 2);
+    const result = run(app, ["init", entry]);
+    assert.equal(result.status, 1, result.stderr);
+    assert.deepEqual(snapshot(app), before);
+  }
+});

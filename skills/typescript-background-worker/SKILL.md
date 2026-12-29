@@ -13,6 +13,7 @@ license: MIT
 - **TypeScript to CSV.** [Test a sample and verify the file](#save-a-csv-from-a-function) without redirection.
 - **Monthly CSV on persistent disk.** For a saved export, [check the file](#check-an-existing-job). Otherwise [review the example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.29.0/README.md#save-a-csv). With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry.
 - **Live PostgreSQL data.** [Check the database and original request](#where-can-the-report-run). Use a separate worker for new queries.
+- **Next.js route group.** Save uncertain? [Check the receipt](#check-an-existing-job) before any trial. For new work with v1.32.0+, pass `'./src/app/(dashboard)/[id]/report.mts#buildReport'` as one argument to `check`, `try-app` review or `init`. Older versions reject that path even quoted. Leave existing workers intact.
 - **Local imports.** Review dependencies and [try it in the app](#try-a-report-with-local-imports).
 - **Lost hosted reply.** [Read the original records](#check-a-development-preview-or-find-a-lost-reply). Never resubmit to recover an ID.
 - **Next.js or TanStack month-end report.** In the same app and account, use `orderReport(id, month).confirm()` with the original ID and month before checking the ID alone. Never repeat `saveOnce()` to check.
@@ -64,13 +65,15 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.28.2 | CSV setup checks and nested timeout commands |
 | v1.29.0 | Check the month before CSV pickup |
 | v1.30.0 | `size --timing-log` |
+| v1.31.0 | `inspect-trial --expect-review` |
+| v1.32.0 | Next.js route group paths |
 
-Ask before checking a tag against a short ID with `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.30.0 --jq .sha`. Source or version unclear? Show the entry and stop. Never remove or replace an extension unless asked.
+Ask before checking a tag against a short ID with `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.32.0 --jq .sha`. Source or version unclear? Show the entry and stop. Never remove or replace an extension unless asked.
 
-If missing, offer [v1.30.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.30.0) for review. Ask before downloading. Requires Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
+If missing, offer [v1.32.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.32.0) for review. Ask before downloading. Requires Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.30.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.32.0
 ```
 
 ## Where can the report run?
@@ -135,7 +138,7 @@ Rejected sample? On v1.28.1 or later, ask to run `gh first-worker --check-input 
 
 Expect `"mode":"review"`. Only the entry is hashed. Types, imports and exports go unchecked. Review all runnable files including top-level code. Require trusted, repeatable code without logging, secrets or external effects. Show the sample, expected answer, command and timeout. Require explicit approval to run current code once with local permissions.
 
-If timing would help, check for v1.27.0 or later and `--timing` in the help. Include `--timing` right after `--run-trusted` in the command you show for approval. It measures the same call.
+For timing, check v1.27.0+ help for `--timing`. Show it right after `--run-trusted` for approval. It measures the same call.
 
 ```sh
 gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timeout-ms 120000 < sample.json
@@ -173,7 +176,7 @@ Ask before running `gh first-worker size 45000 2 --timing-log < timings.ndjson` 
 
 ## Choose a sample with a known answer
 
-Invent a small input and work out the answer by hand before running anything. Never copy production data or secrets. Here, 30, 45 and 75 minutes total 150 minutes, or 2.5 hours. A sum this quick belongs inline in a real app and appears here because the answer is easy to verify. To follow along, ask before saving this example as `src/report.ts` in a new private scratch directory. Use an ES module package or use `.mts` in each step if the package is CommonJS.
+Use synthetic input and calculate the answer first. Never copy production data or secrets. Here 30, 45 and 75 minutes total 2.5 hours. Keep such quick sums inline in real apps. Ask before saving `src/report.ts` in a new private scratch directory. Use an ES module package or `.mts` throughout for CommonJS.
 
 ```ts
 export function buildReport(minutes: number[]) {
@@ -365,7 +368,7 @@ For `pending` with no active worker, read `node worker.mjs --help`. Ask before p
 
 Lost the save reply after success? If `node save-csv.mjs --help` lists `--check`, use the original details, e.g. `node save-csv.mjs --check november 2026-11 november.csv`. Only `verified` confirms the bytes. Leave the file alone.
 
-For app requests, use the authenticated read path. Locally, ask for the original trusted folder, disk, ID and exact input. Stop if unsure. Queues can reuse IDs. Never run `init`, `prepare-state` or `request` to recover a receipt.
+For app requests, use the authenticated read path. Local `confirm` needs no entry path. Ask for the original trusted folder, disk, ID and exact input. Stop if unsure. Queues can reuse IDs. Never run `init`, `prepare-state` or `request` to recover a receipt.
 
 Review the worker. Ask before reading. In a new terminal at the original app root, run only the matching command. Replace `demo-1` and `sample.json` with the saved ID and private input file.
 
