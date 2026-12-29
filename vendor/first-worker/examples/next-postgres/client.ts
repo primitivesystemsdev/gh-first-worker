@@ -25,7 +25,7 @@ const integer = (v: unknown): v is number => Number.isSafeInteger(v);
 
 // Only return fields from report.mts, for the requested month.
 function finished(value: unknown, month: string): ReportState {
-  if (!record(value) || value.month !== month) return unknown;
+  if (!record(value) || value["month"] !== month) return unknown;
   const { ordersChecked, overpaidCents, underpaidCents, exceptions } = value;
   if (!integer(ordersChecked) || !Array.isArray(exceptions) || ordersChecked < exceptions.length) return unknown;
   const rows: Exception[] = [];
@@ -73,12 +73,12 @@ export function orderReport(id: string, month: string) {
       if (!record(reply)) return unknown;
       const { status, headers } = response;
       if (response.ok && headers.get("location") !== reportPath + "/" + id) return unknown;
-      if (status === 202 && reply.status === "pending") return { status: "pending", retryAfter: headers.get("retry-after") };
-      if (status === 200 && reply.status === "succeeded") return finished(reply.result, month);
-      if (status === 200 && reply.status === "failed") return { status: "failed" };
-      if (status === 404 && reply.status === "missing") return { status: "missing" };
-      if (status === 409 && reply.status === "conflict") return { status: "conflict" };
-      if (rejected[status] && reply.error === rejected[status]) return { status: "rejected", code: status };
+      if (status === 202 && reply["status"] === "pending") return { status: "pending", retryAfter: headers.get("retry-after") };
+      if (status === 200 && reply["status"] === "succeeded") return finished(reply["result"], month);
+      if (status === 200 && reply["status"] === "failed") return { status: "failed" };
+      if (status === 404 && reply["status"] === "missing") return { status: "missing" };
+      if (status === 409 && reply["status"] === "conflict") return { status: "conflict" };
+      if (rejected[status] && reply["error"] === rejected[status]) return { status: "rejected", code: status };
     } catch {
       signal?.throwIfAborted();
     }

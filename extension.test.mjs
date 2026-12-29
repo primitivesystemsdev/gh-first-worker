@@ -663,6 +663,10 @@ test("postgres adds only the selected framework templates and leaves the app alo
       assert.deepEqual(readFileSync(file), readFileSync(join(root, "vendor/first-worker/examples", source)));
       assert.ok(output.includes("postgres-worker/" + framework + "/" + name + ".template"));
     }
+    // The shared client narrows JSON to Record<string, unknown>. Dot access
+    // on those fields fails TS4111 with noPropertyAccessFromIndexSignature.
+    const client = readFileSync(join(folder, "client.ts.template"), "utf8");
+    assert.doesNotMatch(client, /\b(?:value\.month|reply\.(?:status|result|error))\b/);
     assert.ok(output.includes(access));
     assert.match(output, /demo-orders\.sql\. Stop there\.\s+Submit only from the app\./);
     assert.doesNotMatch(output, /demo\.mjs (submit|confirm|status)|work-closed-month/);
@@ -690,7 +694,7 @@ test("Next.js setup keeps a src/app dashboard and points both routes at the same
   const output = succeeded(run(app, args));
   assert.ok(output.includes("Stop if both app/ and src/app/ exist"));
   assert.ok(output.includes("app/ and lib/ files below under src/"));
-  assert.ok(output.includes("https://github.com/primitivesystemsdev/examples/blob/ade6ee557c8b85df53ae5c99b7c29c8910f79c9a/examples/next-postgres/README.md#add-one-app-router-route"));
+  assert.ok(output.includes("https://github.com/primitivesystemsdev/examples/blob/820d57e6342726bfbb3ffa1d43e3a173ff75825b/examples/next-postgres/README.md#add-one-app-router-route"));
   assert.doesNotMatch(output, /a root app\//);
   const lines = output.split("\n");
   for (const mount of ["reports", "api/reports"]) {
