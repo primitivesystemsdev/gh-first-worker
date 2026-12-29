@@ -441,7 +441,7 @@ for your route and use this final path for the worker import.
   src/app/api/reports/[[...path]]/route.ts
     ../../../../../postgres-worker/server/route.mjs`)
     .replace("https://github.com/primitivesystemsdev/examples/blob/434d7bb7edd0ef25741d537d9eb3cb97ff7ca2af/examples/next-postgres/README.md#add-one-app-router-route",
-      "https://github.com/primitivesystemsdev/examples/blob/ade6ee557c8b85df53ae5c99b7c29c8910f79c9a/examples/next-postgres/README.md#add-one-app-router-route");
+      "https://github.com/primitivesystemsdev/examples/blob/820d57e6342726bfbb3ffa1d43e3a173ff75825b/examples/next-postgres/README.md#add-one-app-router-route");
 }
 
 // Add the bundled tasks to the new project. Throw on anything unexpected and remove nothing.

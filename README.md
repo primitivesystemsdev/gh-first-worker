@@ -55,11 +55,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Keep the Next.js app under `src/app/`](#nextjs-or-tanstack-start). Setup prints the worker import for each route with v1.27.3 or later.
 - [Match a trial to the approved review](#recover-a-trial-id-after-a-lost-reply) with `--expect-review` in v1.31.0 or later.
 - [Check a function in a Next.js route group](#check-a-function-in-a-nextjs-route-group) with v1.32.0 or later.
+- Use v1.32.1 or later for the Next.js or TanStack Start report client with TypeScript’s `noPropertyAccessFromIndexSignature`.
 
-For a new install, first verify the [v1.32.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.32.0).
+For a new install, first verify the [v1.32.1 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.32.1).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.32.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.32.1
 gh first-worker --help
 ```
 
@@ -223,12 +224,14 @@ With v1.14.0 or later, choose one command from your app root. Stop if `postgres-
 
 | App | Command | Inactive templates |
 | --- | --- | --- |
-| [Next.js 16 with `app/` or `src/app/`](https://github.com/primitivesystemsdev/examples/blob/ade6ee557c8b85df53ae5c99b7c29c8910f79c9a/examples/next-postgres/README.md#add-one-app-router-route) | `gh first-worker postgres --nextjs` | Route, client and button in `postgres-worker/nextjs/` |
+| [Next.js 16 with `app/` or `src/app/`](https://github.com/primitivesystemsdev/examples/blob/820d57e6342726bfbb3ffa1d43e3a173ff75825b/examples/next-postgres/README.md#add-one-app-router-route) | `gh first-worker postgres --nextjs` | Route, client and button in `postgres-worker/nextjs/` |
 | [TanStack Start with `src/routes/`](https://github.com/primitivesystemsdev/examples/blob/503fce7264a70ebcbb3bd9dbe4972d5ca449b528/examples/tanstack-postgres/README.md) | `gh first-worker postgres --tanstack` | Route and client in `postgres-worker/tanstack/` |
 
 Both commands create the same worker and leave your app files alone. Review the files, then run `node --test postgres-worker/server/route.test.mjs` offline. Use the templates above in place of the linked guide’s download or setup command. Keep the pool on the server, verify the session and report permission on every request and check the trusted origin on both POSTs.
 
 **Using `src/app/`?** Run setup in the Next.js package. Keep `postgres-worker/` there. Put the app and library files in `src/app/` and `src/lib/`. Never create a second `app/` at the root. Stop if both layouts exist. After choosing the route below, add one extra `../` only to the worker import for this layout.
+
+**Seeing TS4111 in an existing client?** Keep your worker and queue. Compare [the shared client](vendor/first-worker/examples/next-postgres/client.ts) with your app copy. Use bracket access on fields in the JSON response and on `process.env["REPORT_ORIGIN"]` in the Next.js example. Keep your current endpoint and access checks.
 
 Before copying, check the route and all its children are free. Use one path for the client and server.
 
@@ -477,20 +480,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.32.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.32.1 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.32.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.32.1
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.32.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.32.1 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.32.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.32.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request. For [route groups](#check-a-function-in-a-nextjs-route-group), keep the literal brackets and parentheses.
 
