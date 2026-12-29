@@ -1,12 +1,12 @@
 # Tab completion for gh first-worker
 
 If Carapace already handles `gh` in your shell, this optional spec suggests
-`--trial-arrivals` after the deadline and slot count. Type
+`--timing-log` and `--trial-arrivals` after the deadline and slot count. Type
 `gh first-worker size 120000 2 --t` and press Tab to try it after setup.
-Enter the arrival times yourself. Use `0,0` for two simultaneous reports.
+For `--trial-arrivals`, enter the arrival times yourself. Use `0,0` for two simultaneous reports.
 
-1. Check the [regular extension install](../README.md#install). The spec
-   covers v1.28.0. Carapace can miss a local development symlink made by
+1. Check the [regular extension install](../README.md#install). Check that
+   `gh first-worker --help` lists both flags. Carapace can miss a local development symlink made by
    `gh extension install .`.
 2. Run `carapace --help` and find “Specs are loaded from”. Keep any existing
    spec or custom choice for this command. Otherwise, copy just
@@ -21,7 +21,7 @@ To check the suggestions without running a report, use Carapace directly.
 carapace gh export gh first-worker size 120000 2 --t
 ```
 
-Look for `--trial-arrivals` under `values`. If you see an empty list, check
+Look for `--timing-log` and `--trial-arrivals` under `values`. If you see an empty list, check
 that Carapace handles `gh` and that you installed the extension under the
 same account.
 

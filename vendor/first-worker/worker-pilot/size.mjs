@@ -1,3 +1,4 @@
+import { LOG_MAX_BYTES, logTrace } from "./log-trace.mjs";
 import { parseTrace, replay } from "./replay.mjs";
 import { demoTrace } from "./scenarios.mjs";
 
@@ -7,7 +8,21 @@ const MAX_SLOTS = 64;
 const MAX_TRIALS = 128;
 // A full-size result plus room for the fixed fields around it.
 const MAX_RECORD_BYTES = MAX_BYTES + 256;
-const USAGE = "Usage: --size <deadline-ms> <max-slots> [--demo | --trial-arrivals 0,0,...]";
+const USAGE = "Usage: --size <deadline-ms> <max-slots> [--demo | --trial-arrivals 0,0,... | --timing-log]";
+const TRACE_INPUT = {
+  maxBytes: MAX_BYTES,
+  limit: "256 KiB",
+  name: "trace",
+  title: "Trace input",
+  terminal: "Pipe or redirect a trace to stdin, or use --demo.",
+};
+const LOG_INPUT = {
+  maxBytes: LOG_MAX_BYTES,
+  limit: "2 MiB",
+  name: "timing log",
+  title: "Timing log",
+  terminal: "Pipe or redirect a timing log to stdin.",
+};
 
 function parseInteger(value, max, message) {
   const number = typeof value === "string" && /^[1-9][0-9]*$/.test(value) ? Number(value) : NaN;
@@ -28,44 +43,51 @@ function parseArrivals(value) {
 
 function parseArgs(args) {
   if (!Array.isArray(args) || args.length < 2 || args.length > 4) throw new Error(USAGE);
-  if (args.length === 3 && args[2] !== "--demo") throw new Error(USAGE);
+  if (args.slice(0, 2).some(arg => typeof arg === "string" && arg.startsWith("--"))) throw new Error(USAGE);
+  if (args.length === 3 && args[2] !== "--demo" && args[2] !== "--timing-log") throw new Error(USAGE);
   if (args.length === 4 && args[2] !== "--trial-arrivals") throw new Error(USAGE);
   return {
     deadlineMs: parseInteger(args[0], MAX_DEADLINE_MS, "Deadline must be an integer from 1 to 86400000 ms."),
     maxSlots: parseInteger(args[1], MAX_SLOTS, "Max slots must be an integer from 1 to 64."),
-    demo: args.length === 3,
+    demo: args[2] === "--demo",
+    timingLog: args[2] === "--timing-log",
     arrivals: args.length === 4 ? parseArrivals(args[3]) : null,
   };
 }
 
-async function readTrace(input) {
-  if (input.isTTY) throw new Error("Pipe or redirect a trace to stdin, or use --demo.");
+async function readText(input, { maxBytes, limit, name, title, terminal }) {
+  if (input.isTTY) throw new Error(terminal);
 
-  const chunks = [];
+  // Copy into one fixed buffer so many tiny chunks are not retained.
+  const bytes = Buffer.alloc(maxBytes);
   let size = 0;
+  let oversized = false;
   try {
     for await (const chunk of input) {
       // Decoded strings may already have lost invalid bytes.
       if (!(chunk instanceof Uint8Array)) throw new TypeError("Expected bytes");
-      size += chunk.byteLength;
       // Leaving the loop destroys the stream, so a live pipe is not drained.
-      if (size > MAX_BYTES) break;
-      chunks.push(chunk);
+      if (size + chunk.length > maxBytes) {
+        oversized = true;
+        break;
+      }
+      bytes.set(chunk, size);
+      size += chunk.length;
     }
   } catch {
     // Drop the original error: it may contain paths or input data.
-    throw new Error("Could not read trace bytes from stdin.");
+    throw new Error(`Could not read ${name} bytes from stdin.`);
   }
-  if (size > MAX_BYTES) throw new Error("Trace input exceeds 256 KiB.");
+  if (oversized) throw new Error(`${title} exceeds ${limit}.`);
 
   let text;
   try {
-    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks));
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, size));
   } catch {
-    throw new Error("Trace input must be valid UTF-8.");
+    throw new Error(`${title} must be valid UTF-8.`);
   }
   // With ignoreBOM, the decoder keeps a leading BOM so it can be rejected here.
-  if (text.startsWith("\uFEFF")) throw new Error("Trace input must not start with a BOM.");
+  if (text.startsWith("\uFEFF")) throw new Error(`${title} must not start with a BOM.`);
   return text;
 }
 
@@ -140,11 +162,21 @@ async function readTrials(input, arrivals) {
   return rows;
 }
 
+export async function readTimingLog(input) {
+  return logTrace(await readText(input, LOG_INPUT));
+}
+
 export async function runSizing(args, input = process.stdin) {
-  const { deadlineMs, maxSlots, demo, arrivals } = parseArgs(args);
-  const rows = arrivals
-    ? await readTrials(input, arrivals)
-    : parseTrace(demo ? demoTrace : await readTrace(input));
+  const { deadlineMs, maxSlots, demo, timingLog, arrivals } = parseArgs(args);
+  let rows;
+  let observed;
+  if (arrivals) {
+    rows = await readTrials(input, arrivals);
+  } else if (timingLog) {
+    ({ rows, observed } = await readTimingLog(input));
+  } else {
+    rows = parseTrace(demo ? demoTrace : await readText(input, TRACE_INPUT));
+  }
 
   const comparisons = Array.from({ length: maxSlots }, (_, index) => {
     const { schedule, count, ...summary } = replay(rows, { slots: index + 1, deadlineMs });
@@ -158,6 +190,7 @@ export async function runSizing(args, input = process.stdin) {
     maxSlots,
     lateEvenWithoutWaiting: rows.filter(([, runMs]) => runMs > deadlineMs).length,
     firstOnTimeSlots: comparisons.find(({ late }) => late === 0)?.slots ?? null,
+    ...(observed && { observed }),
     comparisons,
   };
 }

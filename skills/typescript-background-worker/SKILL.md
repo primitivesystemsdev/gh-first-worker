@@ -63,13 +63,14 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.28.1 | `--check-input` |
 | v1.28.2 | CSV setup checks and nested timeout commands |
 | v1.29.0 | Check the month before CSV pickup |
+| v1.30.0 | `size --timing-log` |
 
-Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.29.0 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
+Ask before checking a tag against a short ID with `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.30.0 --jq .sha`. Source or version unclear? Show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.29.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.29.0) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
+If missing, offer [v1.30.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.30.0) for review. Ask before downloading. Requires Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.29.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.30.0
 ```
 
 ## Where can the report run?
@@ -144,7 +145,22 @@ Expect `"mode":"temporary"`, `"after":"succeeded"` and the agreed result. Stop o
 
 `calculationMs` includes waits in the function. It excludes startup, imports and saving. If the call is fast, time the rest of the request first.
 
-For two customers, v1.28.0 can [model both arrivals](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.28.0/README.md#will-one-worker-be-enough). Use saved timings or ask before two new trials. This estimates demand. Test under load.
+Use saved timings or ask before two new trials. [Verify exact CSV rows inside both timed calls before sizing](https://github.com/primitivesystemsdev/gh-first-worker/blob/7a8e6e03a868336248d0cf25fb8c687095bad634/README.md#time-the-same-csv-twice). Stop on mismatch.
+
+## Replay a timing log
+
+Try with approval (v1.30.0+).
+
+```sh
+gh first-worker size 45000 2 --timing-log <<'NDJSON'
+{"arrivedAtMs":1800000005000,"startedAtMs":1800000017000,"finishedAtMs":1800000032000}
+{"arrivedAtMs":1800000000000,"startedAtMs":1800000000000,"finishedAtMs":1800000040000}
+NDJSON
+```
+
+Expect `"firstOnTimeSlots":2`. Peak modeled time is 50s with one slot, 40s with two. Load-test these estimates.
+
+Ask before running `gh first-worker size 45000 2 --timing-log < timings.ndjson` locally. Only these three integer ms fields per completion. Never request pasted logs or upload them.
 
 ## Review the function
 
