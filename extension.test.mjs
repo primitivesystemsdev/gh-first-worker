@@ -100,6 +100,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker --check-input < sample.json",
       "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init '${spec}'`,
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
+      "node worker.mjs work-checked november 2026-11", "Older workers can use node worker.mjs work november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
       "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
       "gh first-worker postgres --report './bills.mts#buildReport'", "postgres-worker/README.md",
@@ -431,6 +432,31 @@ test("csv leaves an incomplete restore alone", t => {
   assert.doesNotMatch(result.stderr, /node worker/);
   assert.deepEqual(readdirSync(app), ["first-export.sqlite-wal"]);
   assert.equal(readFileSync(join(app, "first-export.sqlite-wal"), "utf8"), "keep");
+});
+
+test("csv checks the original month before finishing or replaying a named request", t => {
+  const app = temp(t);
+  const guide = succeeded(run(app, ["csv"]));
+  assert.ok(guide.includes("node worker.mjs work-checked november 2026-11"));
+  const cwd = join(app, "first-export");
+  const call = (...args) => exec(process.execPath, ["worker.mjs", ...args], cwd);
+  const worker = (...args) => JSON.parse(succeeded(call(...args)));
+  const older = worker("request", "october", "2026-10");
+  worker("request", "november", "2026-11");
+  const queue = join(cwd, "first-export.sqlite");
+  for (const status of ["pending", "succeeded"]) {
+    const before = readFileSync(queue);
+    const wrong = call("work-checked", "november", "2026-12");
+    assert.equal(wrong.status, 1);
+    assert.equal(wrong.stdout, "");
+    assert.ok(readFileSync(queue).equals(before));
+    assert.equal(worker("status", "november").status, status);
+    const receipt = worker("work-checked", "november", "2026-11");
+    assert.equal(receipt.status, "succeeded");
+    assert.equal(receipt.month, "2026-11");
+    assert.deepEqual(worker("status", "november"), receipt);
+  }
+  assert.deepEqual(worker("status", "october"), older);
 });
 
 test("csv recovers the original export without picking up another job or replacing a file", (t) => {

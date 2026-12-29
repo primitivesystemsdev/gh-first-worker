@@ -54,10 +54,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later. Add `--timing` on v1.27.0 to measure the calculation.
 - [Keep the Next.js app under `src/app/`](#nextjs-or-tanstack-start). Setup prints the worker import for each route with v1.27.3 or later.
 
-For a new install, use [v1.28.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.2).
+For a new install, use [v1.29.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.29.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.2
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.29.0
 gh first-worker --help
 ```
 
@@ -247,13 +247,18 @@ For a new export with sample data, start in a private directory on a local disk 
 gh first-worker csv
 ```
 
-From the same directory, run the sample once. Stop on any error.
+From the same directory, request the sample once. Stop on any error.
 
 ```sh
 cd first-export &&
 node --test worker.test.mjs &&
-node worker.mjs request november 2026-11 &&
-node worker.mjs work november &&
+node worker.mjs request november 2026-11
+```
+
+Stay in `first-export/`. If `node worker.mjs --help` omits `work-checked`, [use the older worker](#check-a-saved-csv). Otherwise finish just November and save the verified file.
+
+```sh
+node worker.mjs work-checked november 2026-11 &&
 node save-csv.mjs november 2026-11 november.csv
 ```
 
@@ -267,7 +272,9 @@ Lost a reply? Return to the directory containing the original `first-export.sqli
 node worker.mjs status november
 ```
 
-Stop on error or a different ID or month. If `pending`, check whether another worker is running. If none is, `node worker.mjs work november` finishes just this request. Check its status again. If `november` for `2026-11` succeeded and you lost the **save** reply, compare the existing file. For an older worker, first check that `node save-csv.mjs --help` lists `--check`.
+Stop on error or a different ID or month. For `pending`, check whether another worker is running. If none is, check `node worker.mjs --help`. When it lists `work-checked`, run `node worker.mjs work-checked november 2026-11`. This checks the month again before calculating or replaying. Older workers can use `node worker.mjs work november` after the status check. Check status again.
+
+After success, use `node save-csv.mjs november 2026-11 november.csv` with an unused filename. If you lost the **save** reply, compare the existing file first. For an older worker, first check that `node save-csv.mjs --help` lists `--check`.
 
 ```sh
 node save-csv.mjs --check november 2026-11 november.csv
@@ -447,20 +454,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.28.2 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.29.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.28.2
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.29.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.28.2 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.29.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.28.2` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.29.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 

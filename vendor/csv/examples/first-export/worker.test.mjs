@@ -171,7 +171,7 @@ test("a partial result cannot be reported, replaced or skipped for another job",
   const before = readFileSync(join(dir, database));
   for (const args of [
     ["status", "november"], ["status", "second"], ["csv", "november"],
-    ["request", "november", pending.month], ["work", "second"], ["work-next"],
+    ["request", "november", pending.month], ["work", "second"], ["work-checked", "second", pending.month], ["work-next"],
   ]) {
     assertFailure(await run(...args), 1, /incomplete.*original queue/);
   }
@@ -248,10 +248,26 @@ test("work-next skips an older export that is already finished", async () => {
   assertReply(await run("work-next"), { ...succeeded, id: "alpha" });
 });
 
+test("work-checked matches the stored month on pickup and replay and leaves older work pending", async () => {
+  const older = { id: "october", month: "2026-10", status: "pending" };
+  assertReply(await run("request", older.id, older.month), older);
+  assertReply(await run("request", pending.id, pending.month), pending);
+  for (const expected of [pending, succeeded]) {
+    const before = readFileSync(join(dir, database));
+    assertFailure(await run("work-checked", pending.id, "2026-12"), 1, /original ID and month/);
+    assert.ok(readFileSync(join(dir, database)).equals(before), "mismatched pickup changed the queue");
+    assertReply(await run("status", pending.id), expected);
+    assertReply(await run("work-checked", pending.id, pending.month), succeeded);
+  }
+  assertReply(await run("status", older.id), older);
+  assert.equal(countExports(), 2);
+});
+
 test("bad arguments and unknown exports fail without creating files", async () => {
   const help = await run("--help");
   assert.equal(help.code, 0, help.stderr);
   assert.match(help.stdout, /^Usage:/);
+  assert.match(help.stdout, /work-checked ID YYYY-MM/);
 
   const invalid = [
     [],
@@ -262,6 +278,10 @@ test("bad arguments and unknown exports fail without creating files", async () =
     ["request", "november", "2026-11", "extra"],
     ["request", "../november", "2026-11"],
     ["work", "--force"],
+    ["work-checked", "november"],
+    ["work-checked", "../november", "2026-11"],
+    ["work-checked", "november", "2026-13"],
+    ["work-checked", "november", "2026-11", "extra"],
     ["work-next", "november"],
     ["work-next", "--force"],
     ["status", "november", "extra"],
@@ -271,9 +291,12 @@ test("bad arguments and unknown exports fail without creating files", async () =
   for (const command of ["work", "status", "csv"]) {
     assertFailure(await run(command, "november"), 1, /No first-export\.sqlite.*original directory/);
   }
+  assertFailure(await run("work-checked", pending.id, pending.month), 1, /No first-export\.sqlite/);
   assertFailure(await run("work-next"), 1, /No first-export\.sqlite/);
   assert.deepEqual(readdirSync(dir), []);
 
   assertReply(await run("request", "november", "2026-11"), pending);
   assertFailure(await run("status", "december"), 1, /No export has the ID december.*original directory and ID/);
+  assertFailure(await run("work-checked", "december", "2026-12"), 1, /No export has the ID december/);
+  assert.equal(countExports(), 1);
 });

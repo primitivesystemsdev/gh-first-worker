@@ -58,6 +58,7 @@ Local commands need Node 24.24+ on 24.x or 26.15.1+ on 26.x.
           It excludes module loading, JSON parsing and saving the result.
           Allow 120000 ms for a 90-second job. Default 30000, range 1-3600000.
   --init  Create a new first-export directory with the SQLite worker and tests.
+          In a new worker, work-checked ID YYYY-MM checks the saved month.
           Already requested a CSV? Skip setup. In the original trusted
           first-export directory, run node worker.mjs status ID with your ID.
   --init --postgres
@@ -777,7 +778,7 @@ async function installStarter(spec, directory, example, separate) {
   cd first-export &&
   node --test worker.test.mjs &&
   node worker.mjs request november 2026-11 &&
-  node worker.mjs work november &&
+  node worker.mjs work-checked november 2026-11 &&
   node worker.mjs status november
 
 After it succeeds, save a verified copy under a new filename on macOS or Linux.

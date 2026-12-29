@@ -8,7 +8,7 @@ The main setup and saved-worker files stay on `@primitivesystemsdev/first-worker
 
 [size.mjs](first-worker/worker-pilot/size.mjs) matches 0.62.0. It reads timings from `try-app` and models the arrival times you supply.
 
-[serve.mjs](first-worker/examples/own-function/serve.mjs) and the 12 [CSV setup](csv/) files match 0.62.1. The timeout instructions in new workers keep the path to a nested example. CSV setup checks for an existing starter or SQLite files before creating another directory. The CSV worker and its other support files are byte-identical to 0.57.0. All five packages share the same [license](first-worker/LICENSE).
+[serve.mjs](first-worker/examples/own-function/serve.mjs) and the 12 [CSV setup](csv/) files match 0.63.0. The timeout instructions in new workers keep the path to a nested example. CSV setup checks for an existing starter or SQLite files before creating another directory. New CSV workers check the approved month with `work-checked ID YYYY-MM` before calculating or replaying a report. All five packages share the same [license](first-worker/LICENSE).
 
 Use [gh-first-worker](../gh-first-worker) to check where a report can run, try a waiting worker, replay timings, check a function, create a project or compare a finished calculation with a local copy of a Primitive job. This subset omits the standalone CLI’s other modes, including its hosted demo. Some printed guides mention additional commands available through the full package.
 
@@ -16,7 +16,7 @@ For saved files, `check-text` also accepts the exact [v1.23.0 worker digest](htt
 
 ## Check against the packages
 
-Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz), [0.62.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.62.0.tgz) and [0.62.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.62.1.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3, `sizing` to 0.62.0 and `csv` to 0.62.1. Check all five SHA-256 values and every included file in Bash.
+Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz), [0.62.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.62.0.tgz) and [0.63.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.63.0.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3, `sizing` to 0.62.0 and `csv` to 0.63.0. Check all five SHA-256 values and every included file in Bash.
 
 ```bash
 (
@@ -30,7 +30,7 @@ printf '%s  %s\n' e0e2b9e2af85ea98603fa4ec66d3ed2d6a85b24f2b24e4fd768cadd2f1ccdb
 printf '%s  %s\n' 938bdbf207c2b4f0c0efe561b8c9dc3df64257a0cd15efa0d150cd9ac05502ed "$trial" | shasum -a 256 -c -
 printf '%s  %s\n' 6f37b371a0066847b83a212de7d3a11429509f68eb419046b305cfc1401017a8 "$comparison" | shasum -a 256 -c -
 printf '%s  %s\n' 7cc1f1684c8329a89e80b74472bf20e0b5be6fbdee0ab2761c72f304820a110f "$sizing" | shasum -a 256 -c -
-printf '%s  %s\n' bc590012ff8385ff9489ebd293e72cf8bf96a323585c8a12d5977957c88a3be6 "$csv" | shasum -a 256 -c -
+printf '%s  %s\n' b6bad7897694b1b22b7ac9468d39a814ff43359aa9ac434eadf156fce3c8414b "$csv" | shasum -a 256 -c -
 shasum -a 256 -c vendor/SHA256SUMS
 tar -xOf "$trial" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$comparison" package/LICENSE | cmp - vendor/first-worker/LICENSE

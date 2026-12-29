@@ -11,7 +11,7 @@ license: MIT
 - **Saved stock forecast.** [Check it first](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.2/README.md#check-a-stock-forecast). In the original `forecast-worker/`, use `node route-demo.mjs read` for `route-demo-1` or `node first-job/worker.mjs confirm demo-1 < sample.json` for the terminal sample. Stop if the ID, input or folder is uncertain. Never save or run a worker to check.
 - **First report.** [Where can it run?](#where-can-the-report-run)
 - **TypeScript to CSV.** [Test a sample and verify the file](#save-a-csv-from-a-function) without redirection.
-- **Monthly CSV on persistent disk.** For a saved export, [check the file](#check-an-existing-job). Otherwise [review the example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv). With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry.
+- **Monthly CSV on persistent disk.** For a saved export, [check the file](#check-an-existing-job). Otherwise [review the example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.29.0/README.md#save-a-csv). With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry.
 - **Live PostgreSQL data.** [Check the database and original request](#where-can-the-report-run). Use a separate worker for new queries.
 - **Local imports.** Review dependencies and [try it in the app](#try-a-report-with-local-imports).
 - **Lost hosted reply.** [Read the original records](#check-a-development-preview-or-find-a-lost-reply). Never resubmit to recover an ID.
@@ -62,30 +62,31 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.28.0 | Size two arrivals from timed trials |
 | v1.28.1 | `--check-input` |
 | v1.28.2 | CSV setup checks and nested timeout commands |
+| v1.29.0 | Check the month before CSV pickup |
 
-Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.28.2 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
+Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.29.0 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.28.2 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.2) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
+If absent, offer the [v1.29.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.29.0) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.2
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.29.0
 ```
 
 ## Where can the report run?
 
-Before suggesting a host, ask if the job needs live data and if both processes share private, persistent local disk. Keep a queue that meets the deadline.
+Before recommending hosting, ask if the job needs live data and both processes share private, persistent local disk. Keep a queue that meets the deadline.
 
-[Check the extension](#check-the-tools). On v1.9.0 or later, offer `gh first-worker where --demo`. Expect `local_worker`. Ask before running commands.
+[Check the extension](#check-the-tools). On v1.9.0+, offer `gh first-worker where --demo`. Expect `local_worker`. Ask before running commands.
 
 Review the seven `gh first-worker --help` answers together. Pipe only those to `gh first-worker where`. Never include code or records. See [field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#where-should-a-report-run) with permission to contact GitHub.
 
-Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
+Explain why and what to check. For `compare_hosted`, compare polling the app database with a standalone Primitive job. Stop unless asked to proceed. Get separate approval to upload code or data.
 
-**Interrupted custom report deployment?** Stop before using that copy. Keep pickup and writes paused. [Compare the stopped files](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.2/vendor/first-worker/examples/postgres-report/README.md#check-a-worker-after-an-interrupted-deploy) with the approved original. Upgrading the extension doesn't change existing workers. Older loaders can print `loaded` even with the wrong queue. Preserve the database and review results saved during the change.
+**Interrupted custom report deployment?** Do not use that copy. Keep pickup and writes paused. [Compare the stopped files](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.2/vendor/first-worker/examples/postgres-report/README.md#check-a-worker-after-an-interrupted-deploy) with the approved original. Upgrades leave workers unchanged. Older loaders can print `loaded` even with the wrong queue. Preserve the database and review results saved during the change.
 
-For a report already sent from a PostgreSQL app, skip setup. Confirm the original ID and input on the same account, database and queue. For `--report`, use the app’s authenticated `confirm(pool, { owner, id, input })` path. Never change paths or submit again to check.
+Already sent a PostgreSQL report? Skip setup. Confirm the original ID and input on the same account, database and queue. For `--report`, use the app’s authenticated `confirm(pool, { owner, id, input })` path. Never change paths or submit again to check.
 
-**Own query on live rows.** If both processes can reach the same PostgreSQL primary, check for v1.25.1 or later and `postgres --report` in help. With approval, from a private folder with no `postgres-worker/`, use `gh first-worker postgres --report './bills.mts#buildReport'` with the developer's reviewed, self-contained module and export. Setup only copies files. Stop and review `postgres-worker/README.md` and the saved copy. The separate loader executes top-level code. Skip the monthly templates below.
+**Own query on live rows.** If both processes reach one PostgreSQL primary, check for v1.25.1+ and `postgres --report` in help. With approval, from a private folder with no `postgres-worker/`, use `gh first-worker postgres --report './bills.mts#buildReport'` with the developer's reviewed, self-contained module and export. Setup only copies files. Stop and review `postgres-worker/README.md` and the saved copy. Loading runs top-level code. Skip monthly templates.
 
 For the [Next.js overdue bills example](https://github.com/primitivesystemsdev/examples/blob/87eb60ac64c47c136470b936711100a8bfb60eb0/examples/next-postgres/bills/README.md), keep the generated worker at the app root. The actions require a saved `YYYY-MM-DD` cutoff and a numeric count. After a lost reply, use only `checkBills(id)` on the original approved statement.
 
@@ -340,24 +341,28 @@ With v1.12.0+ and separate permission, `check-preview` can check a saved develop
 
 ## Check an existing job
 
-For the CSV sample, ask before reading the original `first-export/` directory. Never repeat `work-next` to recover a reply. Use the original ID, for example `node worker.mjs status november`. Stop on an error or a different ID or month. If pending, check for another worker. When none is running, ask before finishing just this request with `node worker.mjs work november`. For a lost file receipt after success, check `node save-csv.mjs --help`. If it lists `--check`, use the original details, for example `node save-csv.mjs --check november 2026-11 november.csv`. Only `verified` confirms the saved bytes. Leave the file alone.
+Ask to read the original `first-export/` folder. Never repeat `work-next` to recover a reply. Use the saved ID, e.g. `node worker.mjs status november`. Stop on error or a different ID or month.
 
-For an app request, use its authenticated read path. For a local request, ask the operator for the original trusted folder, disk, ID and exact input file. Stop if any are unknown. Another queue can return a different job. Never run `init`, `prepare-state` or `request` to recover a receipt.
+For `pending` with no active worker, read `node worker.mjs --help`. Ask before pickup. If listed, use `node worker.mjs work-checked november 2026-11` with the approved ID and month. Never drop the month after a failed check. Only if help lists `work ID` without `work-checked`, recheck status before `node worker.mjs work november`. Check status again.
 
-Review the selected worker and ask before reading. From the original app root in a new terminal, use **only the matching command**. Substitute the saved ID and input file for `demo-1` and `sample.json`. Keep the input private.
+Lost the save reply after success? If `node save-csv.mjs --help` lists `--check`, use the original details, e.g. `node save-csv.mjs --check november 2026-11 november.csv`. Only `verified` confirms the bytes. Leave the file alone.
+
+For app requests, use the authenticated read path. Locally, ask for the original trusted folder, disk, ID and exact input. Stop if unsure. Queues can reuse IDs. Never run `init`, `prepare-state` or `request` to recover a receipt.
+
+Review the worker. Ask before reading. In a new terminal at the original app root, run only the matching command. Replace `demo-1` and `sample.json` with the saved ID and private input file.
 
 - `first-job/` → `node first-job/worker.mjs confirm demo-1 < sample.json`
 - `first-job-v2/` → `node first-job-v2/worker.mjs confirm demo-1 < sample.json`
 
-Read the status before any next step. If the worker lacks `confirm`, stop and consult its guide.
+Check status first. Without `confirm`, stop and read the guide.
 
 - `succeeded` means the result is saved. Ask before displaying it. Replace only `confirm` with `result-checked` in the same command.
 - `pending` may mean a worker is running. Pickup needs approval for this job and proof that no other worker is active.
 - Stop on errors, unknown receipts or `conflict`. A conflict exits with code 0. Never try a different ID or queue.
 
-For a successful local function that returned a string, ask before writing a copy. Confirm the exact input file and an unused `.csv` or `.txt` name in the app root. Review `save-text.mjs` in the **same** worker. For the `first-job-v2/` example only, run `node first-job-v2/save-text.mjs demo-1 sample.json report.csv`. Never switch folders, redirect `result-checked` or run setup to obtain the helper. If it's missing or saving fails, stop. On `saved`, report the file's byte count and SHA-256 without displaying the contents. Keep it out of Git.
+For a successful local string result, ask before saving. Confirm the exact input file and an unused `.csv` or `.txt` name in the app root. Review `save-text.mjs` in the **same** worker. Only for `first-job-v2/`, run `node first-job-v2/save-text.mjs demo-1 sample.json report.csv`. Never switch folders, redirect `result-checked` or run setup for the helper. Stop if missing or saving fails. On `saved`, report only bytes and SHA-256. Keep the file out of Git.
 
-If a save lost its reply or the file already exists, leave it in place. With v1.19.0 or later use `gh first-worker check-text demo-1 sample.json report.csv --name v2` for that named worker. Omit `--name v2` for `first-job/`. Use the original ID, input and filename in the same trusted app directory. Only `verified` confirms a byte match. If the extension rejects the worker or the check fails, keep all files and stop. Never submit a replacement request.
+Lost save reply or existing file? Leave it intact. On v1.19.0+ use `gh first-worker check-text demo-1 sample.json report.csv --name v2` for that worker. Omit `--name v2` for `first-job/`. Keep the original ID, input, filename and trusted app directory. Only `verified` confirms matching bytes. On rejection or failure, keep all files and stop. Never resubmit.
 
 ## Stop and ask
 

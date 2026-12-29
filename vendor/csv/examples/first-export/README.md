@@ -18,7 +18,7 @@ node worker.mjs status november
 
 Check the ID and month (`november` and `2026-11` here). Stop if either differs or the read fails, even if the worker suggests saving a request. Don’t resubmit or create a new queue.
 
-- `pending` means another process may still be working. Check again later.
+- For `pending`, check whether a worker is already running. If so, check status again later. Otherwise [finish just this request](#finish-the-work-in-another-process).
 - For `succeeded`, [save a verified copy](#save-the-finished-csv) with the original ID and month and an unused filename. The receipt alone doesn’t verify the CSV. Neither command runs a job.
 
 ## Request a report and close the terminal
@@ -45,15 +45,19 @@ With only November saved and no result yet, expect `{"pending":1,"completed":0}`
 
 ## Finish the work in another process
 
-From the same directory, run
+From the original directory, use the ID and month you requested. `work-checked` verifies the saved month before calculating or returning a saved result. Stop on any error. If you’re returning to an older queue, check `node worker.mjs --help` first. If it omits `work-checked`, [use the older command](#older-workers).
 
 ```sh
-node worker.mjs work november &&
+node worker.mjs work-checked november 2026-11 &&
 node worker.mjs status november &&
-node worker.mjs work november
+node worker.mjs work-checked november 2026-11
 ```
 
 The second worker finds a finished result. Both report 100,000 rows and 2,377,880 bytes. The SHA-256 for November 2026 is `0521686ea4ff8ff6890666933705c377ba11b5cbc4a9bc39f91a015d6b43b10e`.
+
+### Older workers
+
+Run `node worker.mjs status november` in the original folder. Only for a matching pending ID and month with no active worker, use `node worker.mjs work november`. Keep the original worker, inputs and queue together.
 
 ## Save the finished CSV
 
@@ -120,7 +124,7 @@ For a two-row export, set `rowCount` to `2` in `worker.mjs` and use a fresh ID. 
 
 ```sh
 node worker.mjs request small 2027-02 &&
-node worker.mjs work small &&
+node worker.mjs work-checked small 2027-02 &&
 node worker.mjs csv small
 ```
 

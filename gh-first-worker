@@ -141,8 +141,10 @@ Lost a CSV reply? Skip setup. Use the original first-export/ directory, ID, mont
 filename. For the November sample, run
   node worker.mjs status november
 Never repeat work-next to recover a reply. Stop on an error or a different
-ID or month. If pending, check for another worker. To finish only the
-November sample when no worker is running, use node worker.mjs work november.
+ID or month. If pending and no worker is running, check node worker.mjs --help.
+When it lists work-checked, finish the November sample with
+  node worker.mjs work-checked november 2026-11
+Older workers can use node worker.mjs work november after the status check.
 After success, compare an existing copy with the saved bytes.
   node save-csv.mjs --check november 2026-11 november.csv
 
