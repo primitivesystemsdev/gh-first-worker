@@ -865,7 +865,7 @@ Expect 180 reserved seconds for one attempt. The 18,000 micro-USD limit checks s
 
 Already tried to submit? [Read the original records](#recover-a-trial-id-after-a-lost-reply). If an upload reply is missing, check the active version before continuing.
 
-After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
+After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/e0b5fa0a8a8b1bf0bf9e6069d314ea4f15500208/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
 
 For a terminal trial, use v1.27.1 or later. Earlier versions can accept a reformatted answer that the helper will reject. Keep your original worker and the exact `result-checked` output.
 
@@ -883,7 +883,7 @@ printf '%s, %s seconds, %s micro-USD of credit\n' "$job_name" "$job_seconds" "$j
 
 For the example expect `measure, 120 seconds, 18000 micro-USD of credit`. Check the job, timeout and estimate before continuing. The final flag allows up to 3600 seconds when `trial` names the terminal helper. The Next.js example stops at 120 seconds. On any error, stop.
 
-Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
+Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/e0b5fa0a8a8b1bf0bf9e6069d314ea4f15500208/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
 
 ```sh
 cmp "$stage/comparison.json" "$records/comparison.json" &&
@@ -892,18 +892,24 @@ gh first-worker check-preview "$stage" "$scratch/validate.json" "$records/previe
 
 This checks the saved plan ID format, project, URL and development environment offline. Check `expiresAt` in `$records/preview.json`. Keep this shell open. The terminal guide uses `reviewed_files` to recheck the input, comparison and answer before upload. It also checks the plan ID, destination and expiry. Stop on any error. Ask before uploading the bundle and setting the active version. Ask separately before sending input or spending workspace credit.
 
+Before submitting a terminal trial, keep the original `records` path and the approved `reviewSha256` together in your private notes.
+
 ### Recover a trial ID after a lost reply
 
 For a terminal trial, skip setup, deployment and submission. Wait for the writer to stop. On the same machine and user account, set `records` to the original private folder’s absolute path outside Git, without symlinks. Keep `trial.sqlite` and `result.json` together. Never use a backup to decide whether to submit.
 
+If you saved the approval and `gh first-worker --help` lists `--expect-review`, replace `REVIEW_SHA256` with the 64 lowercase hex characters from your approval notes. Never take the digest from the folder you’re checking. Two folders can hold valid receipts for the same calculation.
+
 ```sh
-gh first-worker inspect-trial "$records"
+gh first-worker inspect-trial "${records:?}" --expect-review 'REVIEW_SHA256'
 ```
 
-With v1.12.0 or later this reads the receipt offline without a key or SDK. Keep the files and run ID private. Never submit again to check.
+This reads the receipt offline without a key, SDK or npm. Keep the files, digest and run ID private. Never submit again to check.
 
+- **Mismatch** (exit 1). No ID is printed. Check the original folder and approval notes. Never drop the flag to get past a mismatch.
+- **No saved digest or older extension?** With v1.12.0 or later, `gh first-worker inspect-trial "${records:?}"` checks the folder alone. Compare the ID with your saved receipt or reconcile in Runs before continuing.
 - **Exit 1** (`prepared`, `unknown` or unreadable). If you might have submitted, check Runs in the original project. Don’t guess a run ID.
-- **Exit 0** (`accepted`). You have a local run ID. The hosted answer is still `unverified`. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified terminal helper and a development Read key for the same project. Keep the original `records` path. If your reader omits the charge, follow the guide’s download step in a fresh folder and keep the old tools intact.
+- **Exit 0** (`accepted`). You have a local run ID. The hosted answer is still `unverified`. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/e0b5fa0a8a8b1bf0bf9e6069d314ea4f15500208/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified terminal helper and a development Read key for the same project. Keep the verified `records` path instead of resetting it to the guide’s example folder. If your reader omits the charge, follow the guide’s download step in a fresh folder and keep the old tools intact.
 
 Only `matched` confirms the saved answer. Check `verifiedCostMicroUsd` for the charge, even on `different` (exit 1). The review’s `maxCreditMicroUsd` is the reservation. A verified charge alone can’t confirm the answer. If the charge is missing, check the same run in Runs.
 

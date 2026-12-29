@@ -26,7 +26,7 @@ const usage = `Usage:
   gh first-worker compare DIRECTORY [--timeout-seconds N] < sample.json
   gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]
   gh first-worker trial-settings SCRATCH RECORDS INPUT_FILE --max-credit-micro-usd LIMIT [--terminal]
-  gh first-worker inspect-trial RECORDS_DIRECTORY`;
+  gh first-worker inspect-trial RECORDS_DIRECTORY [--expect-review SHA256]`;
 
 const billsGuide = `Using the overdue bills query with Next.js? Connect the generated queue:
   https://github.com/primitivesystemsdev/examples/blob/87eb60ac64c47c136470b936711100a8bfb60eb0/examples/next-postgres/bills/README.md
@@ -239,10 +239,14 @@ It is offline and read-only, ignores stdin and never approves a deployment or ru
 Lost the reply to a hosted terminal trial? After the command stops, point
 inspect-trial at the original private records folder, without links or backups.
 It reads trial.sqlite offline with no key. Only the terminal trial creates it.
+With --expect-review, use the 64 lowercase hex characters of reviewSha256 from
+your approval notes. A mismatch prints no ID. A folder alone cannot confirm
+which review you approved. Never drop the check to get past a mismatch.
 Exit 0 recovers a locally recorded run ID. This cannot verify the hosted result.
-Exit 1 means prepared, unknown or unreadable. Never submit again to check.
-Keep the run ID private. If accepted, check the answer and charge here:
-  https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#read-the-original-records
+Exit 1 means prepared, unknown, unreadable or a mismatch. Never submit again to check.
+Keep the run ID private. Keep the same records path in the linked guide.
+Once you identify the accepted run, use this guide to check the answer and charge.
+  https://github.com/primitivesystemsdev/examples/blob/e0b5fa0a8a8b1bf0bf9e6069d314ea4f15500208/examples/bring-a-job/TERMINAL.md#read-the-original-records
 Only matched confirms the answer. Check verifiedCostMicroUsd even on different.
 
 Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
@@ -787,7 +791,7 @@ async function prove({ name, id, project, prepare, expected, wait = false, timeo
 
 // Read the original terminal.mjs ledger (hosted-trial-7958fa36). Never load the
 // runtime, the SDK or project code. Local hashes can only catch accidental changes.
-function inspectTrial(directory) {
+function inspectTrial(directory, expectedReview) {
   const { ok } = process.getBuiltinModule("node:assert/strict");
   const { hash } = process.getBuiltinModule("node:crypto");
   const { lstatSync, readFileSync, realpathSync } = process.getBuiltinModule("node:fs");
@@ -852,6 +856,9 @@ function inspectTrial(directory) {
       !Object.hasOwn(row, "binding") && !Object.hasOwn(row, "createdAt"));
     process.exitCode = 1;
   }
+  if (expectedReview !== undefined && reviewSha256 !== expectedReview) {
+    return fail("The saved review does not match. Check the original folder and approval SHA-256. Do not submit again.", 1);
+  }
   console.log(JSON.stringify(summary));
 }
 
@@ -868,7 +875,8 @@ function main(args) {
   const appTrial = args[0] === "try-app" ? appTrialArgs(args) : undefined;
   const trial = args[0] === "try" ? trialArgs(args) : undefined;
   const childArgs = args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
-  const inspect = args[0] === "inspect-trial" && args.length === 2 && args[1] && !args[1].startsWith("-");
+  const inspect = args[0] === "inspect-trial" && args[1] && !args[1].startsWith("-") &&
+    (args.length === 2 || (args.length === 4 && args[2] === "--expect-review" && /^[0-9a-f]{64}$/.test(args[3])));
   const verifyText = args[0] === "check-text" &&
     (args.length === 4 || (args.length === 6 && args[4] === "--name" && workerLabel.test(args[5]))) &&
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(args[1]) &&
@@ -880,7 +888,7 @@ function main(args) {
   }
 
   if (inspect) {
-    try { return inspectTrial(args[1]); } catch {
+    try { return inspectTrial(args[1], args[3]); } catch {
       return fail("Could not inspect the original private trial records. Keep the files. Do not submit again.", 1);
     }
   }
