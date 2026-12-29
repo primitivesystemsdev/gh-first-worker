@@ -2,7 +2,7 @@
 // Only run trusted, pure functions that do not start other processes.
 // --init --from also copies this file to _serve.mjs for worker.mjs serve.
 import { spawn } from "node:child_process";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
@@ -117,12 +117,19 @@ function readOptions(args, installed) {
   return options;
 }
 
-// Show the path relative to the app without printing a user-supplied path
-// if someone has renamed the generated folder.
+// Never point a nested install at the caller's own first-job/ queue.
+// Print only generated names and known example folders, never a private path.
+const queueName = /^first-job(?:-[a-z0-9][a-z0-9-]{0,31})?$/;
 function command(directory) {
-  return /^first-job(?:-[a-z0-9][a-z0-9-]{0,31})?$/.test(directory)
-    ? `node ${directory}/worker.mjs`
-    : "node worker.mjs";
+  const root = basename(import.meta.filename) === "_serve.mjs" ? dirname(import.meta.dirname) : import.meta.dirname;
+  const prefix = relative(process.cwd(), root);
+  if (queueName.test(directory)) {
+    if (!prefix) return `node ${directory}/worker.mjs`;
+    if (/^(?:report|invoice|forecast|csv-import|csv-batch)-worker$/.test(prefix)) {
+      return `node ${prefix}/${directory}/worker.mjs`;
+    }
+  }
+  return "node worker.mjs";
 }
 
 // A timeout can follow a successful commit. The loop doesn't know which ID ran.
@@ -141,7 +148,7 @@ ${worker} ${check}`;
   const limit = `Set N above ${timeoutMs} and up to 3600000 ms. Use whole milliseconds and allow for startup.`;
   if (action === "standalone") {
     // Older queues may lack checked pickups. Restarting the loop can run a different job.
-    const label = worker === "node worker.mjs" ? "" : directory.slice("first-job-".length);
+    const label = queueName.test(directory) ? directory.slice("first-job-".length) : "";
     const name = label ? `--name ${label} ` : "";
     return `${first}
 Only resume if this ID is the oldest pending request, no worker is active and you have approval to process the queue.
