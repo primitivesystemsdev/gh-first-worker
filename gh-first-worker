@@ -301,7 +301,8 @@ function inputPath(file) {
 
 // Keep trial options in the wrapper. The child sees only the temporary copy.
 function trialArgs([, spec, ...options]) {
-  const match = /^\.\/(?:[\w-](?:[\w. -]*[\w-])?\/)*[\w-][\w. -]*\.m?ts#([A-Za-z_$][\w$]*)$/.exec(spec);
+  // Keep (group) and [id] intact. Both trials open the literal file.
+  const match = /^\.\/(?:[\w-](?:[\w. -]*[\w-])?\/|\([\w-]+\)\/|\[[\w-]+\]\/)*[\w-][\w. -]*\.m?ts#([A-Za-z_$][\w$]*)$/.exec(spec);
   if (!match || /\/node_modules\/|\.d\.m?ts#/.test(spec)) return;
   let timeoutMs;
   if (options[0] === "--timeout-ms") {
@@ -510,11 +511,13 @@ function checkText(vendor, [, id, input, file, , label]) {
   const { join } = process.getBuiltinModule("node:path");
   const dir = label ? "first-job-" + label : "first-job";
   const worker = join(dir, "worker.mjs");
-  // v1.23.0 bundled this exact worker before the timeout advice changed.
-  // Its input checker is byte-identical to the current one.
-  const previous = "ceb040b46792af637dc24b22d0ace0141cb804000c97f5237be3dc7b80428c48";
+  // Existing installations keep their own workers. Both used the same input checker.
+  const previous = new Set([
+    "ceb040b46792af637dc24b22d0ace0141cb804000c97f5237be3dc7b80428c48", // v1.23.0
+    "a12fbf928980dc762a9aabd44c609f0a73dd3e71c42fb05d9c39cb9aaaac267a", // v1.31.0
+  ]);
   const source = readSource(worker);
-  if ((!source.equals(readFileSync(join(vendor, "function-worker.mjs"))) && hash("sha256", source) !== previous) ||
+  if ((!source.equals(readFileSync(join(vendor, "function-worker.mjs"))) && !previous.has(hash("sha256", source))) ||
       !readSource(join(dir, "check-job-input.mjs")).equals(readFileSync(join(vendor, "check-job-input.mjs")))) {
     return fail("The worker differs from this extension. Keep the original files. Do not rerun setup.", 1);
   }

@@ -29,6 +29,8 @@ function parseSpec(spec) {
   }
   const parts = file.slice(2).split("/");
   for (const part of parts) {
+    // A route group or parameter is a literal directory name, never a glob.
+    if (/^(?:\([A-Za-z0-9_-]+\)|\[[A-Za-z0-9_-]+\])$/.test(part)) continue;
     if (!/^[A-Za-z0-9_-][A-Za-z0-9_. -]*$/.test(part) || /[. ]$/.test(part) || part === "node_modules") {
       throw new Problem("Choose a file in this app using a relative path with simple names.");
     }
