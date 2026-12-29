@@ -116,7 +116,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker --init --from './src/report.mts#buildReport' --name LABEL [--separate-state]",
       `gh first-worker try-app '${spec}'`, "[--run-trusted [--timing] [--timeout-ms N]]", "calculationMs",
       `gh first-worker try '${spec}'`, "[--name LABEL] [--separate-state]", "Use the same --name for init and stage", "init creates first-job/",
-      "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
+      "gh first-worker inspect-trial RECORDS_DIRECTORY [--expect-review SHA256]", "This cannot verify the hosted result",
       "TERMINAL.md#read-the-original-records", "Check verifiedCostMicroUsd even on different",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
       "node first-job-v2/worker.mjs confirm demo-1 < sample.json",
@@ -137,6 +137,11 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["check-text", "a", "in.json", "a.csv", "--save"], ["check-text", "a", "in.json", "a.json"],
     ["inspect-trial"], ["inspect-trial", ""], ["inspect-trial", "--help"],
     ["inspect-trial", "records", "--use-credit"], ["inspect-trial", "records", "submit"],
+    ["inspect-trial", "records", "--expect-review"],
+    ...["", "a".repeat(63), "f".repeat(65), "A".repeat(64), "x".repeat(64), "a".repeat(64) + "\n"]
+      .map(value => ["inspect-trial", "records", "--expect-review", value]),
+    ["inspect-trial", "records", "--expect-review", "a".repeat(64), "--use-credit"],
+    ["inspect-trial", "records", "--expect-review", "a".repeat(64), "--expect-review", "a".repeat(64)],
     ["--where"], ["where", ""], ["where", "--demo=true"], ["where", "--demo", "--demo"],
     ["where", "--run-free-sample"], ["where", "--demo", "--init"], ["where", "--separate-state"],
     ["where", "--vscode"], ["where", "--wait"], ["where", "facts.json"], ["demo", "where"],
@@ -226,13 +231,13 @@ test("inspect-trial recovers only a bound local run ID, without an SDK or key", 
   const directory = temp(t);
   const { file, digest, plan, prepared, accepted, runId } = trialFixture(directory);
   const script = join(stubExtension(t), "gh-first-worker");
-  function inspect(row) {
+  function inspect(row, ...flags) {
     const db = new DatabaseSync(file);
     try { db.prepare("UPDATE trial SET body=?").run(JSON.stringify(row)); } finally { db.close(); }
     const before = readFileSync(file);
     // Grant only file reads. No vendor, child processes or file writes.
     const result = exec(process.execPath, [
-      "--permission", "--allow-fs-read=" + script, "--allow-fs-read=" + directory, script, "inspect-trial", directory,
+      "--permission", "--allow-fs-read=" + script, "--allow-fs-read=" + directory, script, "inspect-trial", directory, ...flags,
     ], directory);
     assert.deepEqual(readFileSync(file), before);
     assert.deepEqual(readdirSync(directory), ["trial.sqlite"]);
@@ -242,11 +247,34 @@ test("inspect-trial recovers only a bound local run ID, without an SDK or key", 
   for (const row of [prepared, unknown, { ...unknown, reconcileId: runId }, accepted]) {
     const result = inspect(row);
     assert.equal(result.status, row === accepted ? 0 : 1, result.stderr);
+    const checked = inspect(row, "--expect-review", prepared.reviewSha256);
+    assert.equal(checked.status, result.status, checked.stderr);
+    assert.equal(checked.stdout, result.stdout);
+    assert.equal(checked.stderr, "");
     assert.equal(result.stderr, "");
     assert.deepEqual(JSON.parse(result.stdout), {
       mode: "local", recordedStatus: row.status, hostedResult: "unverified", ...(row === accepted ? { runId } : {}),
     });
   }
+  // Another valid receipt for the same calculation, with a different approval.
+  const secondPlan = { ...plan, key: "22222222-2222-4333-8444-555555555555" };
+  const reviewSha256 = digest(secondPlan);
+  const secondId = "run_" + "5".repeat(32);
+  const second = { ...accepted, plan: secondPlan, reviewSha256, runId: secondId,
+    binding: digest([reviewSha256, secondId, accepted.createdAt]) };
+  const matched = inspect(second, "--expect-review", reviewSha256);
+  assert.equal(JSON.parse(succeeded(matched)).runId, secondId);
+  const wrong = inspect(second, "--expect-review", accepted.reviewSha256);
+  assert.equal(wrong.status, 1);
+  assert.equal(wrong.stdout, "");
+  assert.match(wrong.stderr, /review does not match.*Do not submit again/);
+  assert.doesNotMatch(wrong.stderr, /run_|[0-9a-f]{64}|private-report/);
+
+  const damaged = inspect({ ...second, binding: accepted.binding }, "--expect-review", reviewSha256);
+  assert.equal(damaged.status, 1);
+  assert.equal(damaged.stdout, "");
+  assert.match(damaged.stderr, /Could not inspect/);
+
   const other = { ...plan, owner: "uid-someone-else" };
   const invalid = { ...plan, scope: { ...plan.scope, maxAttempts: 2 } };
   for (const row of [

@@ -339,10 +339,12 @@ Stop and report. A match verifies only this sample’s saved answer locally. Hos
 
 ## Check a development preview or find a lost reply
 
-**Lost terminal reply.** Skip setup, deployment and submission. With permission, wait for the writer to stop. Run `gh first-worker inspect-trial "$records"` (v1.12.0+) against the original folder on the same machine and account. No backups. Keep files and IDs private. Never ask for keys in chat.
+**Lost terminal reply.** Skip setup, deployment and submission. Ask before reading. Wait for the writer to stop. Use the original private folder on the same machine and account. Keep files, paths, IDs, digests and keys out of chat.
 
-- Exit 1 (prepared, unknown or unreadable). If a submission was possible, check Runs in the original project.
-- Exit 0 recovers a local ID. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified helper and that project’s development Read key. Only `matched` confirms the answer. Check `verifiedCostMicroUsd` even on `different`. If absent, check Runs. Never count the hold as a charge.
+If `gh first-worker --help` lists `--expect-review`, use `gh first-worker inspect-trial "${records:?}" --expect-review "${reviewSha256:?}"` with the digest from approval notes, never the folder. Older CLI or no digest? `gh first-worker inspect-trial "$records"` (v1.12.0+) checks only the folder. Match the ID to your receipt or Runs.
+
+- Mismatch, error, `prepared` or `unknown`? Stop. Check Runs. Never bypass a mismatch.
+- Exit 0 gives a local ID. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/e0b5fa0a8a8b1bf0bf9e6069d314ea4f15500208/examples/bring-a-job/TERMINAL.md#read-the-original-records) with that path, verified helper and project’s development Read key. Only `matched` confirms the answer. Check `verifiedCostMicroUsd` even on `different`, then Runs if absent. Exclude holds.
 
 After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.28.0/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Use v1.27.1+ for the terminal helper and set `trial` to its verified path. Keep the exact `result-checked` output. For Next.js only, use `trial=''` with v1.15.0+.
 
