@@ -54,10 +54,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later. Add `--timing` on v1.27.0 to measure the calculation.
 - [Keep the Next.js app under `src/app/`](#nextjs-or-tanstack-start). Setup prints the worker import for each route with v1.27.3 or later.
 
-For a new install, use [v1.27.6](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.6).
+For a new install, use [v1.28.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.6
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.0
 gh first-worker --help
 ```
 
@@ -395,7 +395,7 @@ Expect `"mode":"review"`. This checks the input and prints the entry's SHA-256 w
 gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timing --timeout-ms 120000 < sample.json
 ```
 
-`calculationMs` measures elapsed time inside the function, including waits. Startup, loading the module and saving the result are separate. If the timesheet takes 4 ms locally but the request takes 9 seconds, measure the rest of the route. One run can’t tell you typical latency. Keep it inline if it fits under load and can stop on disconnect.
+`calculationMs` measures elapsed time inside the function, including waits. Startup, loading the module and saving the result are separate. If the timesheet takes 4 ms locally but the request takes 9 seconds, measure the rest of the route. One run can’t tell you typical latency. [Model two reports arriving together](#will-one-worker-be-enough) before choosing a worker count. Keep it inline if it fits under load and can stop on disconnect.
 
 Expect `"mode":"temporary"`, a change from `pending` to `succeeded` and your answer in `result`. For the timesheet, look for 2.5 hours. The command discards its queue. An interruption can leave a private `.first-worker-try-*` directory in the app. Keep it out of Git. To save a **new** job, [create a persistent worker](#use-your-own-function).
 
@@ -435,20 +435,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.27.6 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.28.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.27.6
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.28.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.27.6 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.28.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.27.6` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.28.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -478,7 +478,23 @@ Expect `cmp` to exit 0. Stop on any error. Review `skills-lock.json` before shar
 
 ## Will one worker be enough?
 
-Say you have six reports to finish within a minute of each request. Try up to four slots, each running one job at a time.
+**Have a report in your app?** [Review the function, imports and synthetic input](#try-a-report-with-local-imports) first. Check that `gh first-worker --help` lists `--trial-arrivals`. In Bash or Zsh, run this from the app package only if you trust the function and can safely run it twice. Each call runs with your permissions. Its result goes straight to the sizing command, which prints only the summary.
+
+```sh
+(
+  set -o pipefail
+  {
+    gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timing --timeout-ms 120000 < sample.json &&
+    gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timing --timeout-ms 120000 < sample.json
+  } | gh first-worker size 120000 2 --trial-arrivals 0,0
+)
+```
+
+The calls run one after the other. `0,0` models both arriving together. If each takes 90 seconds, one slot finishes the second report in 180 seconds. Two slots meet the 120-second deadline in the model. Check `firstOnTimeSlots` and `lateEvenWithoutWaiting`. The model rounds each calculation up to a whole millisecond, with a minimum of 1 ms. Startup, imports and saving the result take extra time.
+
+**Need the result after the caller exits?** If you already sent a request, [check its original ID and input](#recover-a-saved-request). The timing trials discard their queues. To save a new job, [set up a worker](#use-your-own-function) in the same app with `gh first-worker init './src/report.ts#buildReport'`. Keep the quotes so Zsh passes the `#` through with extended globbing. Use the same synthetic `sample.json` when you save the request. The worker will run the calculation again.
+
+**No report yet?** Say you have six reports to finish within a minute of each request. Try up to four slots, each running one job at a time.
 
 ```sh
 gh first-worker size 60000 4 --demo

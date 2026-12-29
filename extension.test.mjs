@@ -95,7 +95,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
   for (const args of [[], ["--help"]]) {
     const output = succeeded(run(cwd, args, extension));
     for (const text of [
-      "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init ${spec}`,
+      "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init '${spec}'`,
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
       "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
@@ -105,13 +105,13 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "fixed orders, payments and refunds in a separate queue", "node demo.mjs work-closed-month",
       "invoice-worker/first-job/", "forecast-worker/first-job/", "first-job/state/",
       "24.24+", "26.15.1+", "does not start work",
-      "gh first-worker check [./src/job.ts#report]", "does not evaluate", "does not prove",
+      "gh first-worker check ['./src/job.ts#report']", "does not evaluate", "does not prove",
       "gh first-worker where [--demo]", "gh first-worker where --demo", "existingQueueMeetsDeadline",
-      "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]", "gh first-worker size 60000 4 < timings.csv",
+      "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo | --trial-arrivals 0,0,...]", "gh first-worker size 60000 4 < timings.csv",
       "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
-      "gh first-worker --init --from ./src/report.mts#buildReport --name LABEL [--separate-state]",
-      "gh first-worker try-app", "[--run-trusted [--timing] [--timeout-ms N]]", "calculationMs",
-      "gh first-worker try", "[--name LABEL] [--separate-state]", "Use the same --name for init and stage", "init creates first-job/",
+      "gh first-worker --init --from './src/report.mts#buildReport' --name LABEL [--separate-state]",
+      `gh first-worker try-app '${spec}'`, "[--run-trusted [--timing] [--timeout-ms N]]", "calculationMs",
+      `gh first-worker try '${spec}'`, "[--name LABEL] [--separate-state]", "Use the same --name for init and stage", "init creates first-job/",
       "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
       "TERMINAL.md#read-the-original-records", "Check verifiedCostMicroUsd even on different",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
@@ -1177,6 +1177,9 @@ test("size rejects bad arguments without starting a child or echoing them", (t) 
     ["60000", "4", ""], ["60000", "4", "--demo", "--demo"], ["60000", "4", "--demo=true"], ["60000", "4", "--demo\n"],
     ["60000", "4", "--json"], ["60000", "4", "timings.csv"], ["86400001", "4"], ["100000000", "4"],
     ["60000", "65"], ["60000", "100"],
+    ["60000", "4", "--trial-arrivals"], ["60000", "4", "--trial-arrivals", "0,0", "--demo"],
+    ...["", "0,", "0,,1", "0,-1", "--demo", "synthetic-secret", "0,".repeat(128) + "0"]
+      .map(value => ["60000", "4", "--trial-arrivals", value]),
     ...bad.flatMap((value) => [[value, "4"], ["60000", value], [value, "4", "--demo"]]),
   ]) {
     const result = run(cwd, ["size", ...args], extension, "synthetic-secret\n");
@@ -1202,6 +1205,7 @@ writeFileSync("child.json", JSON.stringify({
     [["size", "1", "1"], ["--size", "1", "1"], timings],
     [["size", "86400000", "64"], ["--size", "86400000", "64"], timings],
     [["size", "60000", "4", "--demo"], ["--size", "60000", "4", "--demo"]],
+    [["size", "120000", "2", "--trial-arrivals", "0,0"], ["--size", "120000", "2", "--trial-arrivals", "0,0"], timings],
     [["invoice"], ["--init", "--example"]],
     [["invoice", "--vscode"], ["--init", "--example"]],
     [["forecast"], ["--init", "--forecast"]],
@@ -1274,6 +1278,31 @@ test("size simulates the demo and piped timings under CJS and ESM parents, witho
     assert.equal(tooLong.firstOnTimeSlots, null);
     assert.deepEqual(snapshot(parent), before);
   }
+});
+
+test("size accepts timed try-app output without printing the results or keeping a queue", (t) => {
+  const app = temp(t);
+  addReport(app, 'export function buildReport() { return "synthetic-secret"; }');
+  const before = snapshot(app);
+  const trial = () => succeeded(run(app, ["try-app", spec, "--run-trusted", "--timing"], root, "{}\n"));
+  const first = trial(), second = trial();
+  const args = ["size", "120000", "2", "--trial-arrivals", "0,0"];
+  const sized = run(app, args, root, first + second);
+  const report = JSON.parse(succeeded(sized));
+  const times = [first, second].map(line => Math.max(1, Math.ceil(JSON.parse(line).calculationMs)));
+  assert.equal(report.count, 2);
+  assert.equal(report.comparisons[0].maxTotalMs, times[0] + times[1]);
+  assert.equal(report.comparisons[1].maxTotalMs, Math.max(...times));
+  assert.doesNotMatch(sized.stdout + sized.stderr, /synthetic-secret/);
+  const incomplete = run(app, args, root, first);
+  assert.equal(incomplete.status, 2);
+  assert.equal(incomplete.stdout, "");
+  assert.equal(incomplete.stderr, "Provide exactly one trial record per arrival.\n");
+  const invalid = run(app, args, root, first + "synthetic-secret\n");
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, "");
+  assert.equal(invalid.stderr, "Pipe one complete line per successful gh first-worker try-app run with --run-trusted --timing.\n");
+  assert.deepEqual(snapshot(app), before);
 });
 
 test("size rejects invalid timings without echoing them or writing files", (t) => {

@@ -1,10 +1,12 @@
 # Where the worker comes from
 
-The setup and saved-worker files stay on `@primitivesystemsdev/first-worker` 0.57.0. Keeping the same worker lets you reopen existing queues. Of the 62 files under [first-worker](first-worker/), 58 match that archive.
+The setup and saved-worker files stay on `@primitivesystemsdev/first-worker` 0.57.0. Keeping the same worker lets you reopen existing queues. Of the 62 files under [first-worker](first-worker/), 57 match that archive.
 
 [check-preview.mjs](first-worker/examples/bring-a-job/check-preview.mjs) and the four [try-app](try-app/examples/) files match 0.61.1. The checker verifies the original saved answer bytes for a terminal trial.
 
-[check-entry.mjs](first-worker/examples/bring-a-job/check-entry.mjs), [stage.mjs](first-worker/examples/bring-a-job/stage.mjs) and [replay.mjs](first-worker/examples/bring-a-job/replay.mjs) match 0.61.3. Staging checks for runtime imports before creating a review folder. Comparison stops on a missing or ambiguous directory. All three packages share the same [license](first-worker/LICENSE).
+[check-entry.mjs](first-worker/examples/bring-a-job/check-entry.mjs), [stage.mjs](first-worker/examples/bring-a-job/stage.mjs) and [replay.mjs](first-worker/examples/bring-a-job/replay.mjs) match 0.61.3. Staging checks for runtime imports before creating a review folder. Comparison stops on a missing or ambiguous directory.
+
+[size.mjs](first-worker/worker-pilot/size.mjs) matches 0.62.0. It reads timings from `try-app` and models the arrival times you supply. All four packages share the same [license](first-worker/LICENSE).
 
 Use [gh-first-worker](../gh-first-worker) to check where a report can run, try a waiting worker, replay timings, check a function, create a project or compare a finished calculation with a local copy of a Primitive job. This subset omits the standalone CLI’s other modes, including its hosted demo. Some printed guides mention additional commands available through the full package.
 
@@ -12,7 +14,7 @@ For saved files, `check-text` also accepts the exact [v1.23.0 worker digest](htt
 
 ## Check against the packages
 
-Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz) and [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1 and `comparison` to 0.61.3. Check all three SHA-256 values and every included file in Bash.
+Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz) and [0.62.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.62.0.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3 and `sizing` to 0.62.0. Check all four SHA-256 values and every included file in Bash.
 
 ```bash
 (
@@ -20,18 +22,22 @@ set -eo pipefail
 test -n "$archive"
 test -n "$trial"
 test -n "$comparison"
+test -n "$sizing"
 printf '%s  %s\n' e0e2b9e2af85ea98603fa4ec66d3ed2d6a85b24f2b24e4fd768cadd2f1ccdb7b "$archive" | shasum -a 256 -c -
 printf '%s  %s\n' 938bdbf207c2b4f0c0efe561b8c9dc3df64257a0cd15efa0d150cd9ac05502ed "$trial" | shasum -a 256 -c -
 printf '%s  %s\n' 6f37b371a0066847b83a212de7d3a11429509f68eb419046b305cfc1401017a8 "$comparison" | shasum -a 256 -c -
+printf '%s  %s\n' 7cc1f1684c8329a89e80b74472bf20e0b5be6fbdee0ab2761c72f304820a110f "$sizing" | shasum -a 256 -c -
 shasum -a 256 -c vendor/SHA256SUMS
 tar -xOf "$trial" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$comparison" package/LICENSE | cmp - vendor/first-worker/LICENSE
+tar -xOf "$sizing" package/LICENSE | cmp - vendor/first-worker/LICENSE
 while read -r digest file; do
   case "$file" in
     vendor/first-worker/examples/bring-a-job/check-preview.mjs|vendor/try-app/*) source_archive="$trial" ;;
     vendor/first-worker/examples/bring-a-job/check-entry.mjs|\
     vendor/first-worker/examples/bring-a-job/stage.mjs|\
     vendor/first-worker/examples/bring-a-job/replay.mjs) source_archive="$comparison" ;;
+    vendor/first-worker/worker-pilot/size.mjs) source_archive="$sizing" ;;
     vendor/first-worker/*) source_archive="$archive" ;;
     *) exit 1 ;;
   esac
