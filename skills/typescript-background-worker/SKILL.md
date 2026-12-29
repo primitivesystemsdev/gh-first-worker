@@ -14,12 +14,12 @@ license: MIT
 - **New monthly CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
 - **Query against live PostgreSQL rows.** [Check the database and the original request first](#where-can-the-report-run). A new query needs a separate worker.
 - **New report with local imports.** [Try it in the app](#try-a-report-with-local-imports) after reviewing the dependencies.
-- **New candidate.** Nobody has queued work for this function. Follow the steps below.
+- **New job.** No request saved yet? Start below.
 - **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
 - **Existing month-end report in Next.js or TanStack Start.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
 - **Restored files.** If `requests.sqlite` or `first-export.sqlite` is missing, stop. Keep any `-journal`, `-wal` and `-shm` files and find a consistent backup. Upgrades leave existing workers unchanged.
 - **Existing local request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
-- **No change needed.** Keep fast work in the request when it can stop with the request. Keep a worker that meets the deadline.
+- **No change needed.** Keep fast, cancellable work inline. Keep a worker that meets the deadline.
 
 ## Check the tools
 
@@ -58,14 +58,15 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.27.2 (`9e839c5d`) | Guide for keeping reviewed trial input |
 | v1.27.3 (`b57da521`) | Worker imports for Next.js `src/app/` |
 | v1.27.4 (`ec5332c6`) | VS Code guide checks `editor-demo` |
-| v1.27.5 | Stage standalone files and compare a direct path |
+| v1.27.5 (`f35f019b`) | Stage standalone files and compare a direct path |
+| v1.27.6 | Check the answer and charge after a lost trial reply |
 
-Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.5 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
+Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.6 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.27.5 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.5) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
+If absent, offer the [v1.27.6 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.6) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.5
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.6
 ```
 
 ## Where can the report run?
@@ -315,9 +316,12 @@ Stop here and report the result. A match shows that the staged code returns the 
 
 ## Check a development preview or find a lost reply
 
-For a lost submission reply, skip setup and deployment. With v1.12.0 or later and permission to inspect the original private folder, wait for the writer to stop and run `gh first-worker inspect-trial "$records"` on the same machine and account. Never use a backup. Exit 0 only recovers a local run ID. Keep it private. Exit 1 means prepared, unknown or unreadable. Preserve the records and direct the operator to [read the original run](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md#read-the-original-records). Never request a key in chat or submit again.
+**Lost terminal reply.** Skip setup, deployment and submission. With permission, wait for the writer to stop. Run `gh first-worker inspect-trial "$records"` (v1.12.0+) against the original folder on the same machine and account. No backups. Keep files and IDs private. Never ask for keys in chat.
 
-After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.27.1/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Use v1.27.1+ for the terminal helper and set `trial` to its verified path. Keep the exact `result-checked` output. For Next.js only, use `trial=''` with v1.15.0+.
+- Exit 1 (prepared, unknown or unreadable). If a submission was possible, check Runs in the original project.
+- Exit 0 recovers a local ID. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified helper and that project’s development Read key. Only `matched` confirms the answer. Check `verifiedCostMicroUsd` even on `different`. If absent, check Runs. Never count the hold as a charge.
+
+After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.27.6/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Use v1.27.1+ for the terminal helper and set `trial` to its verified path. Keep the exact `result-checked` output. For Next.js only, use `trial=''` with v1.15.0+.
 
 ```sh
 : "${trial?Set trial to the helper path or an empty string for Next.js}" &&
