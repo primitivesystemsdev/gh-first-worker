@@ -226,7 +226,9 @@ inspect-trial at the original private records folder, without links or backups.
 It reads trial.sqlite offline with no key. Only the terminal trial creates it.
 Exit 0 recovers a locally recorded run ID. This cannot verify the hosted result.
 Exit 1 means prepared, unknown or unreadable. Never submit again to check.
-Use the terminal guide's read step to check an accepted run.
+Keep the run ID private. If accepted, check the answer and charge here:
+  https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#read-the-original-records
+Only matched confirms the answer. Check verifiedCostMicroUsd even on different.
 
 Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
 

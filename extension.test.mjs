@@ -113,6 +113,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker try-app", "[--run-trusted [--timing] [--timeout-ms N]]", "calculationMs",
       "gh first-worker try", "[--name LABEL] [--separate-state]", "Use the same --name for init and stage", "init creates first-job/",
       "gh first-worker inspect-trial RECORDS_DIRECTORY", "This cannot verify the hosted result",
+      "TERMINAL.md#read-the-original-records", "Check verifiedCostMicroUsd even on different",
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
       "node first-job-v2/worker.mjs confirm demo-1 < sample.json",
       "node first-job-v2/save-text.mjs demo-1 sample.json report.csv",

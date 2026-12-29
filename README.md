@@ -54,10 +54,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later. Add `--timing` on v1.27.0 to measure the calculation.
 - [Keep the Next.js app under `src/app/`](#nextjs-or-tanstack-start). Setup prints the worker import for each route with v1.27.3 or later.
 
-For a new install, use [v1.27.5](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.5).
+For a new install, use [v1.27.6](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.6).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.5
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.6
 gh first-worker --help
 ```
 
@@ -435,20 +435,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.27.5 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.27.6 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.27.5
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.27.6
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.27.5 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.27.6 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.27.5` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.27.6` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -790,7 +790,7 @@ Expect 180 reserved seconds for one attempt. The 18,000 micro-USD limit checks s
 
 Already tried to submit? [Read the original records](#recover-a-trial-id-after-a-lost-reply). If an upload reply is missing, check the active version before continuing.
 
-After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/a8b9932a18a685032ed76dc5d21a9ba7bf23312a/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
+After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
 
 For a terminal trial, use v1.27.1 or later. Earlier versions can accept a reformatted answer that the helper will reject. Keep your original worker and the exact `result-checked` output.
 
@@ -808,7 +808,7 @@ printf '%s, %s seconds, %s micro-USD of credit\n' "$job_name" "$job_seconds" "$j
 
 For the example expect `measure, 120 seconds, 18000 micro-USD of credit`. Check the job, timeout and estimate before continuing. The final flag allows up to 3600 seconds when `trial` names the terminal helper. The Next.js example stops at 120 seconds. On any error, stop.
 
-Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/a8b9932a18a685032ed76dc5d21a9ba7bf23312a/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
+Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
 
 ```sh
 cmp "$stage/comparison.json" "$records/comparison.json" &&
@@ -819,15 +819,18 @@ This checks the saved plan ID format, project, URL and development environment o
 
 ### Recover a trial ID after a lost reply
 
-Use this only with the [terminal helper](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md) and its original private records on the same machine and user account. Wait for the writer to stop. Set `records` to the original absolute path outside Git, without symlinks. Never use a backup to decide whether to submit.
+For a terminal trial, skip setup, deployment and submission. Wait for the writer to stop. On the same machine and user account, set `records` to the original private folder’s absolute path outside Git, without symlinks. Keep `trial.sqlite` and `result.json` together. Never use a backup to decide whether to submit.
 
 ```sh
 gh first-worker inspect-trial "$records"
 ```
 
-In v1.12.0 and later this reads the local ledger without a key, SDK or network connection. If it finds an accepted receipt, it prints the saved run ID and exits zero. Keep the ID private. The hosted result is still `unverified`.
+With v1.12.0 or later this reads the receipt offline without a key or SDK. Keep the files and run ID private. Never submit again to check.
 
-For `prepared`, `unknown` or unreadable records it exits 1. Keep the files. [Read the original run](https://github.com/primitivesystemsdev/examples/blob/ded779248d47419053f8e49f3ee4078be7e85056/examples/bring-a-job/TERMINAL.md#read-the-original-records) or check Runs in your project. Don't submit again to find out what happened.
+- **Exit 1** (`prepared`, `unknown` or unreadable). If you might have submitted, check Runs in the original project. Don’t guess a run ID.
+- **Exit 0** (`accepted`). You have a local run ID. The hosted answer is still `unverified`. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified terminal helper and a development Read key for the same project. Keep the original `records` path. If your reader omits the charge, follow the guide’s download step in a fresh folder and keep the old tools intact.
+
+Only `matched` confirms the saved answer. Check `verifiedCostMicroUsd` for the charge, even on `different` (exit 1). The review’s `maxCreditMicroUsd` is the reservation. A verified charge alone can’t confirm the answer. If the charge is missing, check the same run in Runs.
 
 ## Check a TypeScript function before setup
 
