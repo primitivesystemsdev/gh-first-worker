@@ -102,6 +102,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
       "node worker.mjs work-checked november 2026-11", "Older workers can use node worker.mjs work november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
+      "gh first-worker plan-next-report", "It reads names only",
       "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
       "gh first-worker postgres --report './bills.mts#buildReport'", "postgres-worker/README.md",
       "postgres-worker/", "never installs pg or connects to a database", "/api/reports in server/route.md",
@@ -147,6 +148,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["where", "--vscode"], ["where", "--wait"], ["where", "facts.json"], ["demo", "where"],
     ["invoice", "--run-free-sample"], ["invoice", "--separate-state"], ["invoice", "forecast"],
     ["--csv"], ["csv", "--check"], ["csv", "work-next"], ["csv", "--run-free-sample"], ["csv", "other-directory"],
+    ["plan-next-report", "--nextjs"], ["plan-next-report", "."], ["postgres", "--plan-next-report"],
     ["--postgres"], ["init", "--postgres"], ["where", "postgres"], ["postgres", "--demo"],
     ["--tanstack"], ["--nextjs", "postgres"], ["init", "--tanstack"], ["postgres", "--nextjs=true"],
     ["postgres", "--tanstack", "--tanstack"], ["postgres", "--nextjs", "--separate-state"],
@@ -682,6 +684,37 @@ test("postgres adds only the selected framework templates and leaves the app alo
     rmSync(project, { recursive: true });
     assert.deepEqual(snapshot(app), before);
   }
+});
+
+test("plan-next-report checks a new route without loading the app or creating a worker", (t) => {
+  const app = temp(t);
+  const plan = () => {
+    const before = snapshot(app);
+    const result = run(app, ["plan-next-report"]);
+    assert.deepEqual(snapshot(app), before);
+    return result;
+  };
+  writeFileSync(join(app, "package.json"), '{"private":true}');
+  const trap = "throw new Error('loaded app code');";
+  writeFileSync(join(app, "next.config.mjs"), trap);
+  mkdirSync(join(app, "src/app"), { recursive: true });
+  const free = succeeded(plan());
+  assert.match(free, /^PLAN_REPORTS\n/);
+  assert.ok(free.includes("src/app/reports/[[...path]]/route.ts"));
+
+  mkdirSync(join(app, "src/app/reports"));
+  writeFileSync(join(app, "src/app/reports/page.tsx"), trap);
+  const page = succeeded(plan());
+  assert.match(page, /^PLAN_API_REPORTS\n/);
+  assert.ok(page.includes("src/app/api/reports/[[...path]]/route.ts"));
+  assert.ok(page.includes('from "../../../../../postgres-worker/server/route.mjs"'));
+  assert.ok(page.includes("handleReportRequest(request, owner, pool, reportPath)"));
+
+  mkdirSync(join(app, "app"));
+  const refused = plan();
+  assert.equal(refused.status, 2);
+  assert.equal(refused.stdout, "");
+  assert.match(refused.stderr, /^REFUSED_APP_AMBIGUOUS\n/);
 });
 
 test("Next.js setup keeps a src/app dashboard and points both routes at the same worker", (t) => {
