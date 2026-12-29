@@ -54,10 +54,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later. Add `--timing` on v1.27.0 to measure the calculation.
 - [Keep the Next.js app under `src/app/`](#nextjs-or-tanstack-start). Setup prints the worker import for each route with v1.27.3 or later.
 
-For a new install, use [v1.28.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.1).
+For a new install, use [v1.28.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.2).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.2
 gh first-worker --help
 ```
 
@@ -239,7 +239,9 @@ For the app demo, use only the **From the ZIP** shell block in `postgres-worker/
 
 ## Save a CSV
 
-For a new export with sample data, start in a private directory on a local disk that supports hard links. With v1.13.0 or later, create the worker, then review [the files](vendor/first-worker/examples/first-export/) before running them.
+**Already requested a CSV?** [Check the original request](#check-a-saved-csv) before running setup. A new directory starts a separate queue, even with the same ID and month. From v1.28.2, setup checks the current directory for an existing CSV worker or queue files.
+
+For a new export with sample data, start in a private directory on a local disk that supports hard links. With v1.13.0 or later, create the worker, then review [the files](vendor/csv/examples/first-export/) before running them.
 
 ```sh
 gh first-worker csv
@@ -445,20 +447,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.28.1 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.28.2 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.28.1
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.28.2
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.28.1 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.28.2 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.28.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.28.2` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -593,6 +595,8 @@ Expect `{"count":3,"total":250}` and `{"pending":0,"completed":1}`. If you lose 
 For `postgres-worker/`, skip setup. Check the [original query](#run-your-own-postgresql-query) or the [month-end report](#check-orders-in-postgresql) on the same account, database and queue.
 
 For `first-export/`, [check the saved CSV](#check-a-saved-csv) instead.
+
+**Invoice timeout from the parent directory?** Workers created with v1.28.2 or later include `invoice-worker/` in the recovery commands. Check the receipt from that same parent directory with the original ID and input. Upgrading the extension leaves existing workers alone. For older workers, use the steps below.
 
 After a lost reply, open a terminal in the original app directory on the same disk. For the invoice sample that's `invoice-worker/`. Use the trusted worker that accepted the request. **If you don't know which one, stop.** Two folders can hold the same ID and input with different answers.
 

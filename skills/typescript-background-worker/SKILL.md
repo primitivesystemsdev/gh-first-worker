@@ -61,13 +61,14 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.27.6 (`702efe19`) | Check the answer and charge after a lost trial reply |
 | v1.28.0 | Size two arrivals from timed trials |
 | v1.28.1 | `--check-input` |
+| v1.28.2 | CSV setup checks and nested timeout commands |
 
-Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.28.1 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
+Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.28.2 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.28.1 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.1) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
+If absent, offer the [v1.28.2 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.2) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.2
 ```
 
 ## Where can the report run?

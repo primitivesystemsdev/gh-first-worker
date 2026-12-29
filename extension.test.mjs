@@ -1,5 +1,5 @@
 // Run from the repo root with node --test extension.test.mjs.
-// Needs vendor/first-worker, invoice-tasks.json and an executable gh-first-worker. Uses no network.
+// Needs vendor/, invoice-tasks.json and an executable gh-first-worker. Uses no network.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -50,8 +50,10 @@ function succeeded(result) {
 function stubExtension(t, source) {
   const directory = temp(t);
   cpSync(join(root, "gh-first-worker"), join(directory, "gh-first-worker"));
-  mkdirSync(dirname(join(directory, vendorEntry)), { recursive: true });
-  if (source !== undefined) writeFileSync(join(directory, vendorEntry), source);
+  for (const entry of [vendorEntry, "vendor/csv/examples/first-worker.mjs"]) {
+    mkdirSync(dirname(join(directory, entry)), { recursive: true });
+    if (source !== undefined) writeFileSync(join(directory, entry), source);
+  }
   return directory;
 }
 
@@ -402,6 +404,33 @@ test("never overwrites an existing directory", (t) => {
     assert.deepEqual(readdirSync(target), ["keep.txt"]);
     assert.equal(readFileSync(join(target, "keep.txt"), "utf8"), "original\n");
   }
+});
+
+test("csv refuses to start a second queue after a lost reply", t => {
+  const app = temp(t);
+  succeeded(run(app, ["csv"]));
+  const csv = join(app, "first-export");
+  const worker = (...args) => JSON.parse(succeeded(exec(process.execPath, ["worker.mjs", ...args], csv)));
+  const pending = worker("request", "november", "2026-11");
+  for (const cwd of [app, csv]) {
+    const retry = run(cwd, ["csv"]);
+    assert.equal(retry.status, 1);
+    assert.equal(retry.stdout, "");
+    assert.match(retry.stderr, /separate queue.*do not resubmit.*node worker\.mjs status ID/);
+    assert.equal(existsSync(join(csv, "first-export")), false);
+    assert.deepEqual(worker("status", "november"), pending);
+  }
+});
+
+test("csv leaves an incomplete restore alone", t => {
+  const app = temp(t);
+  writeFileSync(join(app, "first-export.sqlite-wal"), "keep");
+  const result = run(app, ["csv"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Stop.*matching database.*before opening/);
+  assert.doesNotMatch(result.stderr, /node worker/);
+  assert.deepEqual(readdirSync(app), ["first-export.sqlite-wal"]);
+  assert.equal(readFileSync(join(app, "first-export.sqlite-wal"), "utf8"), "keep");
 });
 
 test("csv recovers the original export without picking up another job or replacing a file", (t) => {
@@ -929,6 +958,33 @@ export function buildReport() { return 1; }
     assert.notEqual(exec(process.execPath, ["src/report.ts"], app).status, 0);
     assert.ok(existsSync(join(app, "imported")));
   }
+});
+
+test("timeout advice keeps the named queue inside its original app", (t) => {
+  const host = temp(t);
+  const nested = join(host, "report-worker");
+  mkdirSync(nested);
+  for (const app of [host, nested]) {
+    addReport(app, "export function buildReport(n: number) { return n * 2; }\n");
+    succeeded(run(app, ["init", spec, "--name", "v2"]));
+  }
+  const other = "first-job-v2/worker.mjs";
+  const worker = "report-worker/" + other;
+  const read = (file, action, input) =>
+    JSON.parse(succeeded(exec(process.execPath, [file, action, "same"], host, input)));
+  read(other, "request", "3");
+  read(worker, "request", "5");
+  const timeout = exec(process.execPath, [worker, "work-checked", "same", "--timeout-ms", "1"], host, "5");
+  assert.equal(timeout.status, 1);
+  assert.deepEqual(timeout.stderr.split("\n").filter(line => line.startsWith("node ")), [
+    "node " + worker + " confirm ID < original.json",
+    "node " + worker + " work-checked ID --timeout-ms N < original.json",
+  ]);
+  assert.equal(read(other, "confirm", "5").status, "conflict");
+  assert.equal(read(worker, "confirm", "5").status, "pending");
+  assert.equal(read(worker, "work-checked", "5").status, "succeeded");
+  assert.equal(read(worker, "result-checked", "5"), 10);
+  assert.equal(read(other, "confirm", "3").status, "pending");
 });
 
 test("save a finished string from the original worker, even when both queues share an ID", (t) => {
