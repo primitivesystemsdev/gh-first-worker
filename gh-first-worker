@@ -16,11 +16,11 @@ const usage = `Usage:
   gh first-worker csv
   gh first-worker postgres [--tanstack | --nextjs]
   gh first-worker postgres --report './bills.mts#buildReport'
-  gh first-worker init ./src/report.ts#buildReport [--name LABEL] [--separate-state]
-  gh first-worker --init --from ./src/report.mts#buildReport --name LABEL [--separate-state]
-  gh first-worker check [./src/job.ts#report]
+  gh first-worker init './src/report.ts#buildReport' [--name LABEL] [--separate-state]
+  gh first-worker --init --from './src/report.mts#buildReport' --name LABEL [--separate-state]
+  gh first-worker check ['./src/job.ts#report']
   gh first-worker check-text ID INPUT.json OUTPUT.csv [--name LABEL]
-  gh first-worker size DEADLINE_MS MAX_SLOTS [--demo]
+  gh first-worker size DEADLINE_MS MAX_SLOTS [--demo | --trial-arrivals 0,0,...]
   gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
   gh first-worker compare DIRECTORY [--timeout-seconds N] < sample.json
   gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]
@@ -172,6 +172,11 @@ For example, 5000,30000 is a job that arrived at 5 s and ran for 30 s.
 DEADLINE_MS (1-86400000) includes queue wait. MAX_SLOTS (1-64) is the most
 jobs to try running at once. If firstOnTimeSlots is 1, one job at a time was
 enough for these timings. Use --demo for six sample reports instead of stdin.
+Or pipe one successful try-app --run-trusted --timing line per arrival.
+  gh first-worker size 120000 2 --trial-arrivals 0,0
+Use 1 to 128 ordered arrival times in ms (0-86400000), separated by commas.
+Here both reports arrive together. Only calculationMs contributes to run
+time. The summary leaves out the results. Keep the pipe local.
 
 Use stage and compare to try a finished report as a self-contained Primitive job.
 They need no npm install or account, and upload nothing. Neither uses a sandbox.
@@ -350,7 +355,10 @@ function vendorArgs(args) {
     return;
   }
   if (command === "size") {
-    const valid = (args.length === 3 || (args.length === 4 && args[3] === "--demo")) &&
+    // Only accept the numeric list here. The sizing module checks order and bounds.
+    const trials = args.length === 5 && args[3] === "--trial-arrivals" &&
+      /^(?:\d{1,8},){0,127}\d{1,8}$/.test(args[4]);
+    const valid = (args.length === 3 || (args.length === 4 && args[3] === "--demo") || trials) &&
       /^[1-9]\d{0,7}$/.test(args[1]) && Number(args[1]) <= 86_400_000 &&
       /^[1-9]\d?$/.test(args[2]) && Number(args[2]) <= 64;
     return valid ? ["--size", ...args.slice(1)] : undefined;
@@ -914,15 +922,23 @@ function main(args) {
   const guide = args[0] === "stage" ? stageGuide :
     args[0] === "forecast" ? forecastGuide :
     args[0] === "postgres" && args[1] === "--nextjs" ? nextGuide : undefined;
+  const trialSizing = args[0] === "size" && args[3] === "--trial-arrivals";
   // The where and size demos ignore stdin. Only custom inputs need it.
   const readsStdin = args[0] === "stage" || args[0] === "compare" ||
-    (args[0] === "where" && args.length === 1) || (args[0] === "size" && args.length === 3);
+    (args[0] === "where" && args.length === 1) || (args[0] === "size" && args[3] !== "--demo");
   // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
     env: {},
     // The terminal walkthrough uses demo-1. An editor user will save editor-demo.
-    stdio: [readsStdin ? "inherit" : "ignore", vscode ? "ignore" : guide ? "pipe" : "inherit", "inherit"],
+    stdio: [readsStdin ? "inherit" : "ignore", vscode ? "ignore" : guide ? "pipe" : "inherit", trialSizing ? "pipe" : "inherit"],
   });
+  if (trialSizing && child.stderr?.length) {
+    const badRecord = "Each trial must be one complete successful timed --try-function record on its own line.\n";
+    if (child.status === 2 && child.stderr.toString("utf8") === badRecord) {
+      return fail("Pipe one complete line per successful gh first-worker try-app run with --run-trusted --timing.", 2);
+    }
+    process.stderr.write(child.stderr);
+  }
   if (guide && child.stdout) {
     process.stdout.write(child.status === 0 ? guide(child.stdout.toString("utf8")) : child.stdout);
   }

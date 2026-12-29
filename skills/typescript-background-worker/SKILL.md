@@ -58,14 +58,15 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.27.3 (`b57da521`) | Worker imports for Next.js `src/app/` |
 | v1.27.4 (`ec5332c6`) | VS Code guide checks `editor-demo` |
 | v1.27.5 (`f35f019b`) | Stage standalone files and compare a direct path |
-| v1.27.6 | Check the answer and charge after a lost trial reply |
+| v1.27.6 (`702efe19`) | Check the answer and charge after a lost trial reply |
+| v1.28.0 | Size two arrivals from timed trials |
 
-Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.27.6 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
+Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.28.0 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.27.6 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.27.6) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
+If absent, offer the [v1.28.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.0) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.27.6
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.0
 ```
 
 ## Where can the report run?
@@ -136,7 +137,9 @@ gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timeout-ms
 
 Expect `"mode":"temporary"`, `"after":"succeeded"` and the agreed result. Stop on errors or uncertainty. Never use this trial to recover a job. It removes its own temporary queue. Keep any interrupted `.first-worker-try-*` directory private. For a new saved request, [keep a worker if asked](#keep-a-worker-if-asked).
 
-With `--timing`, `calculationMs` includes waits inside the function. It excludes startup, imports and saving the answer. A fast calculation inside a slow request is a reason to measure the rest of the route before adding a worker. One sample can’t tell you how it performs under load.
+`calculationMs` includes waits in the function. It excludes startup, imports and saving. If the call is fast, time the rest of the request first.
+
+For two customers, v1.28.0 can [model both arrivals](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.28.0/README.md#will-one-worker-be-enough). Use saved timings or ask before two new trials. This estimates demand. Test under load.
 
 ## Review the function
 
@@ -320,7 +323,7 @@ Stop here and report the result. A match shows that the staged code returns the 
 - Exit 1 (prepared, unknown or unreadable). If a submission was possible, check Runs in the original project.
 - Exit 0 recovers a local ID. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified helper and that project’s development Read key. Only `matched` confirms the answer. Check `verifiedCostMicroUsd` even on `different`. If absent, check Runs. Never count the hold as a charge.
 
-After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.27.6/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Use v1.27.1+ for the terminal helper and set `trial` to its verified path. Keep the exact `result-checked` output. For Next.js only, use `trial=''` with v1.15.0+.
+After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.28.0/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Use v1.27.1+ for the terminal helper and set `trial` to its verified path. Keep the exact `result-checked` output. For Next.js only, use `trial=''` with v1.15.0+.
 
 ```sh
 : "${trial?Set trial to the helper path or an empty string for Next.js}" &&
