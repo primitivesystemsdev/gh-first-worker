@@ -11,6 +11,7 @@ const usage = `Usage:
   gh first-worker try './src/report.ts#buildReport' [--timeout-ms N] < sample.json
   gh first-worker try './src/report.ts#buildReport' [--timeout-ms N] --input-file sample.json
   gh first-worker try-app './src/report.ts#buildReport' [--run-trusted [--timing] [--timeout-ms N]] < sample.json
+  gh first-worker --check-input < sample.json
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker csv
@@ -57,6 +58,10 @@ the reply, then finds and finishes the job from other processes. It runs offline
 in a new temporary directory, removes it and prints one line of JSON.
   --wait  starts a worker first, then saves job wait-1 from another process
           once the worker is ready. The worker finishes that job and exits.
+
+If try-app rejects the sample, pipe the original synthetic JSON to
+--check-input. It checks up to 256 KiB without running app code or saving
+a job. Look for "ok":true or an error code such as duplicate.
 
 try-app keeps relative imports in your app. With no flags it checks the
 entry path and synthetic JSON and prints an entry-only digest. No app code runs.
@@ -345,6 +350,7 @@ function vendorArgs(args) {
       /^\.\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.mts#[A-Za-z_$][\w$]*$/.test(args[2])) {
     return ["--init", "--postgres", "--report", args[2]];
   }
+  if (args.length === 1 && command === "--check-input") return ["--check-input"];
   if (args.length === 1 && command === "check") return ["--check-entry"];
   if (args.length === 2 && command === "check" && /^\.\/[^#]+\.(ts|mts)#[A-Za-z_$][\w$]*$/.test(args[1])) {
     return ["--check-entry", args[1]];
@@ -924,7 +930,7 @@ function main(args) {
     args[0] === "postgres" && args[1] === "--nextjs" ? nextGuide : undefined;
   const trialSizing = args[0] === "size" && args[3] === "--trial-arrivals";
   // The where and size demos ignore stdin. Only custom inputs need it.
-  const readsStdin = args[0] === "stage" || args[0] === "compare" ||
+  const readsStdin = args[0] === "--check-input" || args[0] === "stage" || args[0] === "compare" ||
     (args[0] === "where" && args.length === 1) || (args[0] === "size" && args[3] !== "--demo");
   // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
@@ -944,7 +950,7 @@ function main(args) {
   }
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
-    if (args[0] === "check") return fail(`The check did not finish (${reason}).`, 1);
+    if (args[0] === "check" || args[0] === "--check-input") return fail(`The check did not finish (${reason}).`, 1);
     if (args[0] === "where") return fail(`The placement check did not finish (${reason}).`, 1);
     if (args[0] === "size") return fail(`The simulation did not finish (${reason}).`, 1);
     if (args[0] === "compare") return fail(`The comparison did not finish (${reason}).`, 1);

@@ -54,10 +54,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later. Add `--timing` on v1.27.0 to measure the calculation.
 - [Keep the Next.js app under `src/app/`](#nextjs-or-tanstack-start). Setup prints the worker import for each route with v1.27.3 or later.
 
-For a new install, use [v1.28.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.0).
+For a new install, use [v1.28.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.1).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.1
 gh first-worker --help
 ```
 
@@ -389,7 +389,15 @@ Start with a synthetic `sample.json` whose answer you know, such as `[30,45,75]`
 gh first-worker try-app './src/report.ts#buildReport' < sample.json
 ```
 
-Expect `"mode":"review"`. This checks the input and prints the entry's SHA-256 without evaluating your code. It doesn't check types, exports or imports. A change to a helper leaves this digest unchanged. Review the entry and every dependency before continuing. If the sample fails validation, correct it and repeat the review. The `--check-input` hint refers to the standalone npm CLI.
+Expect `"mode":"review"`. This checks the input and prints the entry's SHA-256 without evaluating your code. It doesn't check types, exports or imports. A change to a helper leaves this digest unchanged. Review the entry and every dependency before continuing.
+
+If the sample fails validation, check the original synthetic JSON before parsing it. This needs v1.28.1 or later. Look for `--check-input` in `gh first-worker --help`.
+
+```sh
+gh first-worker --check-input < sample.json
+```
+
+For example, `{"minutes":150,"minutes":75}` gives `duplicate` at line 1, column 16. Parsing it first can hide the repeated field. Check which value the source intended, fix the sample and repeat the review. The check runs no app code and saves nothing. An `"ok":true` result doesn't check your function's schema.
 
 **The next command executes the current files with your permissions.** Use a pure calculation without logs, secrets or external effects. Keep the source and sample unchanged. Give a 90-second report two minutes including worker startup. Use `--timing` on v1.27.0 or later. On v1.26.0, leave it out.
 
@@ -437,20 +445,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.28.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.28.1 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.28.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.28.1
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.28.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.28.1 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.28.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.28.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 

@@ -60,22 +60,23 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.27.5 (`f35f019b`) | Stage standalone files and compare a direct path |
 | v1.27.6 (`702efe19`) | Check the answer and charge after a lost trial reply |
 | v1.28.0 | Size two arrivals from timed trials |
+| v1.28.1 | `--check-input` |
 
-Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.28.0 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
+Ask before using GitHub to match a short ID to a full commit, e.g. `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.28.1 --jq .sha`. If unsure of source or version, show the entry and stop. Never remove or replace an extension unless asked.
 
-If absent, offer the [v1.28.0 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.0) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
+If absent, offer the [v1.28.1 source](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.28.1) for review. Ask before downloading. Installation needs Git and GitHub. Leave sign-in to the developer. No npm install or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.28.1
 ```
 
 ## Where can the report run?
 
-If a report must finish after the tab closes, ask whether it needs live data and whether the app and worker share private, persistent local disk. Keep a queue that meets the deadline. Ask about missing facts before suggesting a host.
+Before suggesting a host, ask if the job needs live data and if both processes share private, persistent local disk. Keep a queue that meets the deadline.
 
-[Check the extension](#check-the-tools) first. Keep older installs and skip this command there. With v1.9.0 or later, offer `gh first-worker where --demo` for a synthetic report. Expect `local_worker` for the sample. Ask before running commands.
+[Check the extension](#check-the-tools). On v1.9.0 or later, offer `gh first-worker where --demo`. Expect `local_worker`. Ask before running commands.
 
-For the actual decision, review the seven answers in `gh first-worker --help` with the developer. Pipe only those answers to `gh first-worker where`. Never include code or records. Use [the field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#where-should-a-report-run) with permission to contact GitHub.
+Review the seven `gh first-worker --help` answers together. Pipe only those to `gh first-worker where`. Never include code or records. See [field definitions](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#where-should-a-report-run) with permission to contact GitHub.
 
 Explain the reason and next check. For `compare_hosted`, compare a worker polling the app database with a standalone Primitive job. Stop after the comparison unless the developer asks to proceed. Uploading code or data needs separate approval.
 
@@ -121,11 +122,13 @@ The demo starts a worker before saving one synthetic invoice in another process.
 
 ## Try a report with local imports
 
-For new work on v1.26.0 or later, check that help lists `try-app`. Use it instead of the single-file steps below for a pure report that imports a helper. Work from the app package with a regular `.ts` or `.mts` entry and one synthetic JSON sample. Use explicit extensions Node can load. Ask before reading files or running commands.
+For a new pure report with local imports, check v1.26.0+ help for `try-app`. In the app package use a regular `.ts` or `.mts` entry, explicit extensions Node can load and one synthetic JSON sample. Ask before reading files or running commands.
 
 ```sh
 gh first-worker try-app './src/report.ts#buildReport' < sample.json
 ```
+
+Rejected sample? On v1.28.1 or later, ask to run `gh first-worker --check-input < sample.json` before parsing. Ask the owner which value a repeated field should have. Fix the sample and repeat the review.
 
 Expect `"mode":"review"`. Only the entry is hashed. Types, imports and exports remain unchecked. Review every file that can run, including top-level code. Require trusted, repeatable code without logging, secrets or external effects. Show the developer the sample, expected answer, command and timeout. Get explicit approval before running the current code once with local permissions.
 
