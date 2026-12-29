@@ -790,7 +790,7 @@ Expect 180 reserved seconds for one attempt. The 18,000 micro-USD limit checks s
 
 Already tried to submit? [Read the original records](#recover-a-trial-id-after-a-lost-reply). If an upload reply is missing, check the active version before continuing.
 
-After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
+After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
 
 For a terminal trial, use v1.27.1 or later. Earlier versions can accept a reformatted answer that the helper will reject. Keep your original worker and the exact `result-checked` output.
 
@@ -808,7 +808,7 @@ printf '%s, %s seconds, %s micro-USD of credit\n' "$job_name" "$job_seconds" "$j
 
 For the example expect `measure, 120 seconds, 18000 micro-USD of credit`. Check the job, timeout and estimate before continuing. The final flag allows up to 3600 seconds when `trial` names the terminal helper. The Next.js example stops at 120 seconds. On any error, stop.
 
-Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
+Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
 
 ```sh
 cmp "$stage/comparison.json" "$records/comparison.json" &&
@@ -828,7 +828,7 @@ gh first-worker inspect-trial "$records"
 With v1.12.0 or later this reads the receipt offline without a key or SDK. Keep the files and run ID private. Never submit again to check.
 
 - **Exit 1** (`prepared`, `unknown` or unreadable). If you might have submitted, check Runs in the original project. Don’t guess a run ID.
-- **Exit 0** (`accepted`). You have a local run ID. The hosted answer is still `unverified`. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified terminal helper and a development Read key for the same project. Keep the original `records` path. If your reader omits the charge, follow the guide’s download step in a fresh folder and keep the old tools intact.
+- **Exit 0** (`accepted`). You have a local run ID. The hosted answer is still `unverified`. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified terminal helper and a development Read key for the same project. Keep the original `records` path. If your reader omits the charge, follow the guide’s download step in a fresh folder and keep the old tools intact.
 
 Only `matched` confirms the saved answer. Check `verifiedCostMicroUsd` for the charge, even on `different` (exit 1). The review’s `maxCreditMicroUsd` is the reservation. A verified charge alone can’t confirm the answer. If the charge is missing, check the same run in Runs.
 
