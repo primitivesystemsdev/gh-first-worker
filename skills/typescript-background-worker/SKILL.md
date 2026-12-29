@@ -8,17 +8,16 @@ license: MIT
 
 ## Pick the path
 
-- **Stock forecast.** [Check the original forecast](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.2/README.md#check-a-stock-forecast) before setup. In the original `forecast-worker/`, use `node route-demo.mjs read` for `route-demo-1` or `node first-job/worker.mjs confirm demo-1 < sample.json` for the terminal sample. Stop if the ID, input or folder is uncertain. Never save again or run a worker to check.
-- **First report, no worker chosen.** [Check where it can run](#where-can-the-report-run) before considering setup.
-- **CSV from a TypeScript function.** [Try a sample file and verify the saved CSV](#save-a-csv-from-a-function) without shell redirection.
-- **New monthly CSV sample on one persistent disk.** With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry. [Review the November example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv) before running it. For a saved export, [check the original file](#check-an-existing-job) instead.
-- **Query against live PostgreSQL rows.** [Check the database and the original request first](#where-can-the-report-run). A new query needs a separate worker.
-- **New report with local imports.** [Try it in the app](#try-a-report-with-local-imports) after reviewing the dependencies.
-- **New job.** No request saved yet? Start below.
-- **Lost hosted reply.** [Check the original terminal records](#check-a-development-preview-or-find-a-lost-reply). Never submit again to recover an ID.
-- **Existing month-end report in Next.js or TanStack Start.** In the original app, restore the same account, ID and month. Use `orderReport(id, month).confirm()` before looking up the ID alone. Never repeat `saveOnce()` to recover a reply.
-- **Restored files.** If `requests.sqlite` or `first-export.sqlite` is missing, stop. Keep any `-journal`, `-wal` and `-shm` files and find a consistent backup. Upgrades leave existing workers unchanged.
-- **Existing local request or lost reply.** [Read the original receipt](#check-an-existing-job) first. Ask which folder saved it before reading. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
+- **Saved stock forecast.** [Check it first](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.25.2/README.md#check-a-stock-forecast). In the original `forecast-worker/`, use `node route-demo.mjs read` for `route-demo-1` or `node first-job/worker.mjs confirm demo-1 < sample.json` for the terminal sample. Stop if the ID, input or folder is uncertain. Never save or run a worker to check.
+- **First report.** [Where can it run?](#where-can-the-report-run)
+- **TypeScript to CSV.** [Test a sample and verify the file](#save-a-csv-from-a-function) without redirection.
+- **Monthly CSV on persistent disk.** For a saved export, [check the file](#check-an-existing-job). Otherwise [review the example](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.13.0/README.md#save-a-csv). With v1.13.0+ and permission, run `gh first-worker csv` in a private folder with no `first-export/` entry.
+- **Live PostgreSQL data.** [Check the database and original request](#where-can-the-report-run). Use a separate worker for new queries.
+- **Local imports.** Review dependencies and [try it in the app](#try-a-report-with-local-imports).
+- **Lost hosted reply.** [Read the original records](#check-a-development-preview-or-find-a-lost-reply). Never resubmit to recover an ID.
+- **Next.js or TanStack month-end report.** In the same app and account, use `orderReport(id, month).confirm()` with the original ID and month before checking the ID alone. Never repeat `saveOnce()` to check.
+- **Restored files.** Missing `requests.sqlite` or `first-export.sqlite`? Stop. Keep any `-journal`, `-wal` and `-shm` files and find a consistent backup. Upgrades leave existing workers alone.
+- **Local request.** [Read the original receipt](#check-an-existing-job). Ask which folder saved it. Never guess between `first-job/` and `first-job-v2/`. Skip setup, submission and demos.
 - **No change needed.** Keep fast, cancellable work inline. Keep a worker that meets the deadline.
 
 ## Check the tools
@@ -319,7 +318,7 @@ Stop here and report the result. A match shows that the staged code returns the 
 **Lost terminal reply.** Skip setup, deployment and submission. With permission, wait for the writer to stop. Run `gh first-worker inspect-trial "$records"` (v1.12.0+) against the original folder on the same machine and account. No backups. Keep files and IDs private. Never ask for keys in chat.
 
 - Exit 1 (prepared, unknown or unreadable). If a submission was possible, check Runs in the original project.
-- Exit 0 recovers a local ID. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/584603196e431185ba590f1e30b059a1bc8ad0ae/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified helper and that project’s development Read key. Only `matched` confirms the answer. Check `verifiedCostMicroUsd` even on `different`. If absent, check Runs. Never count the hold as a charge.
+- Exit 0 recovers a local ID. [Read the original records](https://github.com/primitivesystemsdev/examples/blob/934e74b9f399bc004ae8b55825928480c5abffaf/examples/bring-a-job/TERMINAL.md#read-the-original-records) with the verified helper and that project’s development Read key. Only `matched` confirms the answer. Check `verifiedCostMicroUsd` even on `different`. If absent, check Runs. Never count the hold as a charge.
 
 After a local match, ask before opening the [settings walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/v1.27.6/README.md#check-the-trial-settings). If an upload reply is missing, check the active version first. Keep the original stage, input, saved answer and both offline previews. With permission, use the walkthrough’s variables and the operator’s own credit limit. Use v1.27.1+ for the terminal helper and set `trial` to its verified path. Keep the exact `result-checked` output. For Next.js only, use `trial=''` with v1.15.0+.
 
