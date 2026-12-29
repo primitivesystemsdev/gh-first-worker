@@ -95,6 +95,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
   for (const args of [[], ["--help"]]) {
     const output = succeeded(run(cwd, args, extension));
     for (const text of [
+      "gh first-worker --check-input < sample.json",
       "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init '${spec}'`,
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
@@ -169,6 +170,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["try-app", spec, "--run-trusted", "--timing", "--timing"],
     ["try-app", spec, "--run-trusted", "--timing", "--timeout-ms", "0"],
     ["try-app", spec, "--run-trusted", "--timing", "--input-file", "a"],
+    ["--check-input", "sample.json"], ["--check-input", "--save", "sample.json"], ["--check-input", "--run-trusted"],
     ["--check-entry"], ["--check-entry", spec], ["check\n"], ["check", ""], ["check", "--help"],
     ["check", "--check-entry"], ["check", "--separate-state"], ["check", spec + "\n"], ["check", spec, spec],
     ["check", spec, "--json"], ["check", spec, ""], ["check", "./src/report.ts"], ["check", "./src/report.ts#"],
@@ -348,6 +350,7 @@ test("reports setup and check failures", (t) => {
     [killed, 1, /Setup did not finish \(SIGKILL\)/],
     ['console.error("check failed"); process.exitCode = 7;', 7, /check failed/, "check"],
     [killed, 1, /The check did not finish \(SIGKILL\)/, "check"],
+    [killed, 1, /The check did not finish \(SIGKILL\)/, "--check-input"],
   ]) {
     const result = run(cwd, [command], stubExtension(t, source));
     assert.equal(result.status, status);
@@ -1192,7 +1195,7 @@ test("size rejects bad arguments without starting a child or echoing them", (t) 
   assert.deepEqual(readdirSync(cwd), []);
 });
 
-test("where and size pass stdin only for custom inputs and always use an empty environment", (t) => {
+test("--check-input, where and size pass stdin only for custom inputs and always use an empty environment", (t) => {
   const extension = stubEditorExtension(t, `${stubProject(t)}
 import { readFileSync } from "node:fs";
 writeFileSync("child.json", JSON.stringify({
@@ -1200,6 +1203,7 @@ writeFileSync("child.json", JSON.stringify({
 }));`);
   const timings = "0,100\n10,100\n";
   for (const [args, expected, input = ""] of [
+    [["--check-input"], ["--check-input"], timings],
     [["where"], ["--where"], timings],
     [["where", "--demo"], ["--where", "--demo"]],
     [["size", "1", "1"], ["--size", "1", "1"], timings],
@@ -1566,6 +1570,30 @@ function tryFailed(result, { parent }, label) {
   assert.doesNotMatch(result.stderr, /synthetic-|\n\s+at /, label);
   assert.ok(!result.stderr.includes(parent), label);
 }
+
+test("the try-app input hint diagnoses the original bytes without running the report", t => {
+  const app = temp(t);
+  addReport(app, 'throw Error("do not run"); export function buildReport() {}');
+  const initial = snapshot(app);
+  const bad = '{"minutes":150,"minutes":75}';
+  const trial = run(app, ["try-app", spec], root, bad);
+  assert.equal(trial.status, 1);
+  assert.match(trial.stderr, /Use --check-input/);
+  const check = input => run(app, ["--check-input"], root, input);
+  const rejected = check(bad);
+  assert.equal(rejected.status, 1);
+  assert.equal(rejected.stderr, "");
+  assert.doesNotMatch(rejected.stdout, /minutes|150|75/);
+  const { ok, error } = JSON.parse(rejected.stdout);
+  assert.equal(ok, false);
+  assert.deepEqual([error.code, error.line, error.column], ["duplicate", 1, 16]);
+  const corrected = '{"minutes":150}\n';
+  const result = JSON.parse(succeeded(check(corrected)));
+  assert.equal(result.ok, true);
+  assert.equal(result.fileBytes, Buffer.byteLength(corrected));
+  assert.equal(JSON.parse(succeeded(run(app, ["try-app", spec], root, corrected))).mode, "review");
+  assert.deepEqual(snapshot(app), initial);
+});
 
 test("try-app reviews the entry first, then resolves a local import without picking up an existing job", t => {
   const app = temp(t);
