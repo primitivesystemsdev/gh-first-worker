@@ -1391,6 +1391,29 @@ test("size accepts timed try-app output without printing the results or keeping 
   assert.deepEqual(snapshot(app), before);
 });
 
+test("size the same CSV twice only after checking the expected rows", (t) => {
+  const app = temp(t);
+  cpSync(join(root, "examples/slow-requests"), app, { recursive: true });
+  const sample = readFileSync(join(app, "sample.json"), "utf8");
+  const trial = input => run(app, ["try-app", "./check.mts#checkReport", "--run-trusted", "--timing"], root, input);
+  const before = snapshot(app);
+  const pair = succeeded(trial(sample)) + succeeded(trial(sample));
+  for (const line of pair.trimEnd().split("\n")) assert.equal(JSON.parse(line).result, true);
+  const sized = run(app, ["size", "120000", "2", "--trial-arrivals", "0,0"], root, pair);
+  assert.equal(JSON.parse(succeeded(sized)).count, 2);
+  assert.deepEqual(snapshot(app), before);
+
+  // Add a qualifying row, then change one digit without changing the CSV length.
+  for (const wrong of ["[90,225,201,335]", "[90,226,200,335]"]) {
+    const result = trial(wrong);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /temporary calculation failed/);
+    assert.doesNotMatch(result.stderr, /request,ms|calculationMs/);
+    assert.deepEqual(snapshot(app), before);
+  }
+});
+
 test("size rejects invalid timings without echoing them or writing files", (t) => {
   const cwd = temp(t);
   for (const input of [

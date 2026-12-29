@@ -497,6 +497,8 @@ Expect `cmp` to exit 0. Stop on any error. Review `skills-lock.json` before shar
 
 ## Will one worker be enough?
 
+**Timing the same CSV twice?** [Check the expected rows before sizing](#time-the-same-csv-twice).
+
 **Have a report in your app?** [Review the function, imports and synthetic input](#try-a-report-with-local-imports) first. Check that `gh first-worker --help` lists `--trial-arrivals`. In Bash or Zsh, run this from the app package only if you trust the function and can safely run it twice. Each call runs with your permissions. Its result goes straight to the sizing command, which prints only the summary.
 
 ```sh
@@ -532,6 +534,25 @@ The second report takes 55 seconds including the wait on one slot. Two slots mee
 For a longer trace, run `gh first-worker size 45000 2 < timings.csv`. Use elapsed arrival time and run time in whole milliseconds, sorted by arrival. Leave out queue wait from run time. Use only those two numbers per row, no header or customer data. Keep it under 256 KiB and at most 10,000 rows.
 
 [Check the assumptions](https://github.com/primitivesystemsdev/examples/blob/fb45144eec3a28daaca860682dd626c4e725a45d/docs/how-many-background-workers.md#before-you-add-workers) before adding capacity. This assumes an empty queue, instant startup and unchanged run times. Load-test with real contention. Keep a single worker on the example SQLite queue.
+
+### Time the same CSV twice
+
+The [sample timings](examples/slow-requests/sample.json) are 90, 225, 200 and 335 ms. The [report](examples/slow-requests/report.mts) should include only requests 2 and 4, which took **more than** 200 ms. The sizing command can compare different reports, so [check the CSV](examples/slow-requests/check.mts) inside each timed call.
+
+Review the three files and copy them together into a new private directory. From there, use Bash or Zsh with [v1.29.0](#install). Each trial executes the report with your permissions. Use only trusted calculations and synthetic input.
+
+```sh
+(
+  set -o pipefail
+  for run in 1 2; do
+    gh first-worker try-app './check.mts#checkReport' --run-trusted --timing --timeout-ms 120000 < sample.json || exit 1
+  done | gh first-worker size 120000 2 --trial-arrivals 0,0
+)
+```
+
+Expect `"count":2`. Each timing includes the CSV comparison. The checker returns `true` so the sizing command receives no CSV data. To see a failure, change `> 200` to `>= 200` in the copy of `report.mts`. The first trial should fail and you should get no estimate. Restore `> 200` before continuing.
+
+For your own report, change the import and call in `check.mts`. Write the expected CSV independently, including the final newline. Use a fresh synthetic sample you can check by hand.
 
 ## Try a worker in VS Code
 
