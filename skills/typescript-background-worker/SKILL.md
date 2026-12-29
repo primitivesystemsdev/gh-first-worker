@@ -87,31 +87,31 @@ Explain why and what to check. For `compare_hosted`, compare polling the app dat
 
 Already sent a PostgreSQL report? Skip setup. Confirm the original ID and input on the same account, database and queue. For `--report`, use the app’s authenticated `confirm(pool, { owner, id, input })` path. Never change paths or submit again to check.
 
-**Own query on live rows.** If both processes reach one PostgreSQL primary, check for v1.25.1+ and `postgres --report` in help. With approval, from a private folder with no `postgres-worker/`, use `gh first-worker postgres --report './bills.mts#buildReport'` with the developer's reviewed, self-contained module and export. Setup only copies files. Stop and review `postgres-worker/README.md` and the saved copy. Loading runs top-level code. Skip monthly templates.
+**Own query on live rows.** Require one PostgreSQL primary for both processes, v1.25.1+ and `postgres --report` in help. With approval, from a private folder with no `postgres-worker/`, use `gh first-worker postgres --report './bills.mts#buildReport'` with the developer’s reviewed, self-contained module and export. Setup only copies files. Stop and review `postgres-worker/README.md` and the saved copy. Loading runs top-level code. Skip monthly templates.
 
-For the [Next.js overdue bills example](https://github.com/primitivesystemsdev/examples/blob/87eb60ac64c47c136470b936711100a8bfb60eb0/examples/next-postgres/bills/README.md), keep the generated worker at the app root. The actions require a saved `YYYY-MM-DD` cutoff and a numeric count. After a lost reply, use only `checkBills(id)` on the original approved statement.
+For the [Next.js overdue bills example](https://github.com/primitivesystemsdev/examples/blob/87eb60ac64c47c136470b936711100a8bfb60eb0/examples/next-postgres/bills/README.md), keep the worker at app root. Actions need a saved `YYYY-MM-DD` cutoff and a numeric count. Lost reply? Use only `checkBills(id)` on the original approved statement.
 
-For `database_queue`, ask if the app and worker can reach the same PostgreSQL primary. If so, check that `gh first-worker --help` lists `postgres`. Skip it on older versions. With approval, choose one setup.
+For `database_queue`, confirm app and worker share a PostgreSQL primary and `gh first-worker --help` lists `postgres`. Otherwise skip. With approval choose one.
 
 - For a [Next.js 16 app with `app/` or `src/app/`](https://github.com/primitivesystemsdev/examples/blob/ade6ee557c8b85df53ae5c99b7c29c8910f79c9a/examples/next-postgres/README.md#add-one-app-router-route), use `gh first-worker postgres --nextjs`.
 - For a [TanStack Start app with `src/routes/`](https://github.com/primitivesystemsdev/examples/blob/503fce7264a70ebcbb3bd9dbe4972d5ca449b528/examples/tanstack-postgres/README.md), use `gh first-worker postgres --tanstack`.
 - For the standalone demo, run `gh first-worker postgres` in a fresh private folder.
 
-The app options require v1.14.0+ and a matching flag in help. Run only from the app root with no `postgres-worker/` entry. Use the generated templates and skip the linked guide’s npm setup command. Leave the templates inactive until the developer reviews route conflicts, server-side authorization and trusted origin checks.
+App flags require v1.14.0+ and a help entry. Run only at app root with no `postgres-worker/` entry. Skip the linked npm setup. Keep generated templates inactive until the developer reviews route conflicts, server-side authorization and trusted origin checks.
 
-If `/reports` is taken, use v1.17.0+ for a fresh setup only. Check that `/api/reports` and its children are free. Follow **Keep an existing reports page** in `postgres-worker/server/route.md`. Pass the app client’s `reportPath` to the handler. Stop if the export is missing.
+If `/reports` is taken, require fresh setup on v1.17.0+. Check `/api/reports` and its children are free. Follow **Keep an existing reports page** in `postgres-worker/server/route.md`. Pass the app client’s `reportPath` to the handler. Stop if the export is missing.
 
-**Using Next.js with `src/app/`?** Stop if both layouts exist. Keep `postgres-worker/` at the package root. Use `src/app/` and `src/lib/`. Never create a root `app/`. Use the final worker import printed by v1.27.3 or later. For older output, choose one route first, then add one extra `../` only to the worker import.
+**Using Next.js with `src/app/`?** Stop if both layouts exist. Keep `postgres-worker/` at the package root. Use `src/app/` and `src/lib/`. Never create a root `app/`. Use the final worker import from v1.27.3+. For older output choose one route, then add one `../` only to the worker import.
 
-Review `postgres-worker/server/README.md` and the generated files. Offer `node --test postgres-worker/server/route.test.mjs` for an offline route check. Stop there. Installing `pg` and running the report against a disposable local PostgreSQL 17 database are separate decisions.
+Review `postgres-worker/server/README.md` and the generated files. Offer `node --test postgres-worker/server/route.test.mjs` offline. Stop. Installing `pg` and testing on disposable local PostgreSQL 17 are separate decisions.
 
-Before adapting the query, check the values returned by the driver. Each amount must be a safe integer in cents. A `bigint[]` column can return strings. The v1.12.2 template rejects these. An older copy may have counted two installments as a single number. Check existing totals against the original orders. Leave existing code and results intact unless the developer approves a change.
+Before adapting SQL, require safe integer cents from the driver. A `bigint[]` column may yield strings. The v1.12.2 template rejects them. Older copies may merge installments. Verify totals against original orders. Keep code and results intact unless the developer approves a change.
 
-For the app demo, use only the **From the ZIP** shell block for the driver, then set up the test database through `demo-orders.sql` only. Save and check in the app. Leave the box unchecked to read after a lost reply. Next.js uses **Check report** with `next-november`. TanStack Start uses **Check** with `november`. Both examples use `2026-11`. The terminal demo bypasses app authorization and uses `november`. Its success can hide a pending Next.js request. For the live query, run `node demo.mjs work` in `postgres-worker/server/` only when the app confirms the demo is pending and it’s the only job waiting.
+For app demos use only **From the ZIP** for the driver, then initialize the test database via `demo-orders.sql` only. Save and check in the app. Lost reply? Read with the box unchecked. Next.js uses **Check report** with `next-november`. TanStack Start uses **Check** with `november`. Both use `2026-11`. The terminal bypasses app authorization and uses `november`. Success there can mask a pending Next.js request. Run `node demo.mjs work` in `postgres-worker/server/` only if the app confirms the demo is the sole pending job.
 
-For the disposable terminal demo only, follow the generated guide if the developer asks to run the report. From `postgres-worker/server/`, run `node demo.mjs confirm` after submission. Only start a worker on `pending`. Use `node demo.mjs work` for live orders. It reads them in one query.
+For the disposable terminal demo only, follow the generated guide on request. In `postgres-worker/server/`, run `node demo.mjs confirm` after submission. Start only on `pending`. Use `node demo.mjs work` to read live orders in one query.
 
-For a longer report, check whether the generated guide includes `node demo.mjs work-closed-month`. Each page sees its own snapshot. Offer this command only when the orders, payments and refunds are fixed and the request is confirmed as `pending` in a separate queue for that mode. Check the result in the app. Only the standalone terminal demo uses `node demo.mjs status`.
+For longer reports check the generated guide for `node demo.mjs work-closed-month`. Each page gets its own snapshot. Require fixed orders, payments and refunds plus confirmed `pending` in a dedicated queue for that mode. Check in-app. Only the terminal demo uses `node demo.mjs status`.
 
 ## Try a waiting worker first
 
@@ -121,19 +121,19 @@ If there is no saved job, offer this optional demo before asking for the develop
 gh first-worker demo --wait
 ```
 
-The demo starts a worker before saving one synthetic invoice in another process. Expect `"workerReadyBeforeRequest":true`, `"after":"succeeded"` and a total of 250. Its temporary queue cannot check a saved request. Ask before any retry. The operator decides separately whether to create and start a persistent worker. The [walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/c5898314fbe5a21f2b78366edaea517e7485e34d/README.md#start-the-worker-before-the-request) uses the oldest job in the queue and stops after one job or an idle minute.
+The worker starts before another process saves a synthetic invoice. Expect `"workerReadyBeforeRequest":true`, `"after":"succeeded"` and a total of 250. Temporary queues cannot check saved requests. Ask before retries. Persistent setup and startup need separate operator approval. The [walkthrough](https://github.com/primitivesystemsdev/gh-first-worker/blob/c5898314fbe5a21f2b78366edaea517e7485e34d/README.md#start-the-worker-before-the-request) uses the oldest job in the queue and stops after one job or an idle minute.
 
 ## Try a report with local imports
 
-For a new pure report with local imports, check v1.26.0+ help for `try-app`. In the app package use a regular `.ts` or `.mts` entry, explicit extensions Node can load and one synthetic JSON sample. Ask before reading files or running commands.
+For new pure reports check v1.26.0+ help for `try-app`. In the app package use a regular `.ts` or `.mts` entry, explicit extensions Node can load and one synthetic JSON sample. Ask before reading files or running commands.
 
 ```sh
 gh first-worker try-app './src/report.ts#buildReport' < sample.json
 ```
 
-Rejected sample? On v1.28.1 or later, ask to run `gh first-worker --check-input < sample.json` before parsing. Ask the owner which value a repeated field should have. Fix the sample and repeat the review.
+Rejected sample? On v1.28.1 or later, ask to run `gh first-worker --check-input < sample.json` before parsing. Ask the owner to resolve duplicate fields. Fix and review the sample again.
 
-Expect `"mode":"review"`. Only the entry is hashed. Types, imports and exports remain unchecked. Review every file that can run, including top-level code. Require trusted, repeatable code without logging, secrets or external effects. Show the developer the sample, expected answer, command and timeout. Get explicit approval before running the current code once with local permissions.
+Expect `"mode":"review"`. Only the entry is hashed. Types, imports and exports go unchecked. Review all runnable files including top-level code. Require trusted, repeatable code without logging, secrets or external effects. Show the sample, expected answer, command and timeout. Require explicit approval to run current code once with local permissions.
 
 If timing would help, check for v1.27.0 or later and `--timing` in the help. Include `--timing` right after `--run-trusted` in the command you show for approval. It measures the same call.
 
@@ -312,7 +312,7 @@ Before staging, confirm all of these.
 - The source, worker and original `sample.json` are unchanged. The function is a repeatable calculation in one `.ts` or `.mts` file. Use a JSON object or a list of numbers or matching flat records. For lists of strings or booleans, require v1.16.0 or later and keep the original bytes. Each list needs 1–1,000 values of one type. Strings must be 1–100 UTF-16 code units. The result fits in 64 KiB.
 - `review` does not exist, even as a symlink. If it does, leave it alone and stop.
 
-For a named worker, check the `stage` usage line in `gh first-worker --help`. If `--name` is missing, stop. Never drop the name. Despite an outdated setup note in v1.8.0, `stage` accepts `--name`. Starting in v1.16.0, `init` also accepts `--name LABEL` for a new worker. Never initialize to recover an existing request. Omit `--name` for `compare`.
+For named workers check `stage` in `gh first-worker --help`. Stop if `--name` is missing. Never drop the name. Despite stale v1.8.0 notes, `stage` accepts `--name`. On v1.16.0+, `init` accepts `--name LABEL` for a new worker. Never initialize to recover an existing request. Omit `--name` for `compare`.
 
 Review the source, selected `worker.mjs` and input together. Ask before creating a private `review/`. Staging runs that worker's `confirm` locally and copies the calculation without running it. Choose **one** command from the app root.
 
@@ -321,7 +321,7 @@ Review the source, selected `worker.mjs` and input together. Ask before creating
 | `first-job/` | v1.6.0 | `gh first-worker stage demo-1 measure review < sample.json` |
 | `first-job-v2/` | v1.8.0 | `gh first-worker stage demo-1 measure review --name v2 < sample.json` |
 
-Stop if staging fails or reports the wrong folder. Otherwise read `review/package.json`, `review/comparison.json` and all three files under `review/jobs/`. Keep it out of Git. The same `compare` command checks the staged copy against its digest without opening either queue. Show the developer what you found and ask before the next command, which runs the staged code with local permissions and no sandbox.
+Stop on staging failure or wrong folder. Read `review/package.json`, `review/comparison.json` and all three files under `review/jobs/`. Keep review files out of Git. `compare` checks the staged digest without opening either queue. Show the developer your findings and ask before running staged code with local permissions and no sandbox.
 
 ```sh
 gh first-worker compare review < sample.json
@@ -333,9 +333,9 @@ Expect exactly this output.
 {"mode":"local","matchesSavedResult":true,"job":"measure"}
 ```
 
-The comparison stays local. It never deploys the job. In v1.17.0+, check the JSON for `hostedTrialIssue` even on exit 0. If present, stop before building or uploading. The local answer matched, but a null result or a file reference cannot be verified by this trial. Keep the original result and worker intact.
+Comparison stays local without deployment. On v1.17.0+ check JSON for `hostedTrialIssue` even on exit 0. If present, stop before building or uploading. The local answer matched, but this trial cannot verify nulls or file references. Preserve the result and worker.
 
-Stop here and report the result. A match shows that the staged code returns the saved answer for this sample on this machine. It does not test a hosted run or the app's access control. If the developer wants to continue, offer the [serverless preview guide](https://github.com/primitivesystemsdev/examples/blob/ac934b0f76a28ca259d6515a854e907b6d9fcb95/docs/first-worker.md#take-the-finished-calculation-to-a-serverless-app). A preview needs separate approval.
+Stop and report. A match verifies only this sample’s saved answer locally. Hosting and app access controls remain untested. On request offer the [serverless preview guide](https://github.com/primitivesystemsdev/examples/blob/ac934b0f76a28ca259d6515a854e907b6d9fcb95/docs/first-worker.md#take-the-finished-calculation-to-a-serverless-app). A preview needs separate approval.
 
 ## Check a development preview or find a lost reply
 
