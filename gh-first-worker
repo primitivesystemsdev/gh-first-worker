@@ -15,6 +15,7 @@ const usage = `Usage:
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker csv
+  gh first-worker plan-next-report
   gh first-worker postgres [--tanstack | --nextjs]
   gh first-worker postgres --report './bills.mts#buildReport'
   gh first-worker init './src/report.ts#buildReport' [--name LABEL] [--separate-state]
@@ -45,6 +46,10 @@ and customer data.
 Read path, reason, nextCheck and guide in the JSON result.
 For database_queue with PostgreSQL, use postgres for the monthly sample
 or postgres --report for a query you supply.
+
+Before postgres --nextjs, run plan-next-report from the Next.js 16 app
+package. It reads names only. Review the route and imports before setup.
+On REFUSED_*, stop. Keep the original route and database for saved reports.
 
 Does a 90-second stock forecast fit a 10-second request? Simulate one run:
   printf '0,90000\\n' | gh first-worker size 10000 1
@@ -877,7 +882,8 @@ function main(args) {
   }
   const appTrial = args[0] === "try-app" ? appTrialArgs(args) : undefined;
   const trial = args[0] === "try" ? trialArgs(args) : undefined;
-  const childArgs = args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
+  const planNext = args.length === 1 && args[0] === "plan-next-report";
+  const childArgs = planNext ? [] : args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args[1] && !args[1].startsWith("-") &&
     (args.length === 2 || (args.length === 4 && args[2] === "--expect-review" && /^[0-9a-f]{64}$/.test(args[3])));
   const verifyText = args[0] === "check-text" &&
@@ -903,7 +909,8 @@ function main(args) {
   // Resolve from this file, never from cwd. gh links locally installed extensions.
   const extension = dirname(realpathSync(process.argv[1]));
   const bundle = args[0] === "csv" ? "csv" : "first-worker";
-  const entry = join(extension, "vendor", bundle, "examples", "first-worker.mjs");
+  const entry = join(extension, "vendor", bundle, "examples",
+    planNext ? "next-postgres/plan-route.mjs" : "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
   if (appTrial) return tryApp(join(extension, "vendor", "try-app", "examples", "try-function.mjs"), appTrial);
   if (verifyText) {
@@ -968,6 +975,7 @@ function main(args) {
   if (child.status === null) {
     const reason = child.error ? child.error.code : child.signal;
     if (args[0] === "check" || args[0] === "--check-input") return fail(`The check did not finish (${reason}).`, 1);
+    if (planNext) return fail(`The route check did not finish (${reason}).`, 1);
     if (args[0] === "where") return fail(`The placement check did not finish (${reason}).`, 1);
     if (args[0] === "size") return fail(`The simulation did not finish (${reason}).`, 1);
     if (args[0] === "compare") return fail(`The comparison did not finish (${reason}).`, 1);

@@ -68,13 +68,14 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.31.0 | `inspect-trial --expect-review` |
 | v1.32.0 | Next.js route group paths |
 | v1.32.1 | TS4111 fix for report clients |
+| v1.33.0 | `plan-next-report` |
 
-Ask before checking a tag against a short ID with `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.32.1 --jq .sha`. Source or version unclear? Show the entry and stop. Never remove or replace an extension unless asked.
+Ask before matching a tag to a short ID via `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.33.0 --jq .sha`. Unclear source or version? Show entry and stop. Never remove or replace an extension unless asked.
 
-If missing, offer [v1.32.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.32.1) for review. Ask before downloading. Requires Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
+If missing, show [v1.33.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.33.0) for review. Ask before download. Needs Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.32.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.33.0
 ```
 
 ## Where can the report run?
@@ -97,7 +98,7 @@ For the [Next.js overdue bills example](https://github.com/primitivesystemsdev/e
 
 For `database_queue`, confirm app and worker share a PostgreSQL primary and `gh first-worker --help` lists `postgres`. Otherwise skip. With approval choose one.
 
-- For a [Next.js 16 app with `app/` or `src/app/`](https://github.com/primitivesystemsdev/examples/blob/820d57e6342726bfbb3ffa1d43e3a173ff75825b/examples/next-postgres/README.md#add-one-app-router-route), use `gh first-worker postgres --nextjs`.
+- [Next.js 16 TypeScript](https://github.com/primitivesystemsdev/examples/blob/820d57e6342726bfbb3ffa1d43e3a173ff75825b/examples/next-postgres/README.md#add-one-app-router-route). If listed, run `gh first-worker plan-next-report` in the app package first. Stop on `REFUSED_*`. Review before `gh first-worker postgres --nextjs`.
 - For a [TanStack Start app with `src/routes/`](https://github.com/primitivesystemsdev/examples/blob/503fce7264a70ebcbb3bd9dbe4972d5ca449b528/examples/tanstack-postgres/README.md), use `gh first-worker postgres --tanstack`.
 - For the standalone demo, run `gh first-worker postgres` in a fresh private folder.
 
@@ -105,7 +106,7 @@ App flags require v1.14.0+ and a help entry. Run only at app root with no `postg
 
 If `/reports` is taken, require fresh setup on v1.17.0+. Check `/api/reports` and its children are free. Follow **Keep an existing reports page** in `postgres-worker/server/route.md`. Pass the app client’s `reportPath` to the handler. Stop if the export is missing.
 
-**Using Next.js with `src/app/`?** Stop if both layouts exist. Keep `postgres-worker/` at the package root. Use `src/app/` and `src/lib/`. Never create a root `app/`. Use the final worker import from v1.27.3+. For older output choose one route, then add one `../` only to the worker import.
+**Using Next.js with `src/app/`?** Keep `postgres-worker/` at package root. Use `src/lib/`. Stop if root `app/` exists. Never create it. Printed imports are final. Before v1.27.3 choose the route, then add one `../` only to the worker import.
 
 Review `postgres-worker/server/README.md` and the generated files. Offer `node --test postgres-worker/server/route.test.mjs` offline. Stop. Installing `pg` and testing on disposable local PostgreSQL 17 are separate decisions.
 
