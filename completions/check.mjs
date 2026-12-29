@@ -9,7 +9,7 @@ const spec = JSON.parse(read("./gh-first-worker.yaml"));
 const positions = {
   init: [[], ["--name", "--separate-state"]],
   postgres: [["--nextjs", "--report", "--tanstack"]],
-  size: [[], [], ["--demo", "--trial-arrivals"]],
+  size: [[], [], ["--demo", "--timing-log", "--trial-arrivals"]],
 };
 const commands = ["check", "csv", "forecast", "init", "invoice", "postgres", "size", "try-app", "where"];
 assert.deepEqual(spec.commands.map(c => c.name), commands);

@@ -21,7 +21,7 @@ const usage = `Usage:
   gh first-worker --init --from './src/report.mts#buildReport' --name LABEL [--separate-state]
   gh first-worker check ['./src/job.ts#report']
   gh first-worker check-text ID INPUT.json OUTPUT.csv [--name LABEL]
-  gh first-worker size DEADLINE_MS MAX_SLOTS [--demo | --trial-arrivals 0,0,...]
+  gh first-worker size DEADLINE_MS MAX_SLOTS [--demo | --trial-arrivals 0,0,... | --timing-log]
   gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
   gh first-worker compare DIRECTORY [--timeout-seconds N] < sample.json
   gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]
@@ -179,6 +179,9 @@ For example, 5000,30000 is a job that arrived at 5 s and ran for 30 s.
 DEADLINE_MS (1-86400000) includes queue wait. MAX_SLOTS (1-64) is the most
 jobs to try running at once. If firstOnTimeSlots is 1, one job at a time was
 enough for these timings. Use --demo for six sample reports instead of stdin.
+  gh first-worker size 45000 2 --timing-log < timings.ndjson
+Use one completed attempt per line with only arrivedAtMs, startedAtMs and
+finishedAtMs on one clock. Compare observed delays with the modeled queue.
 Or pipe one successful try-app --run-trusted --timing line per arrival.
   gh first-worker size 120000 2 --trial-arrivals 0,0
 Use 1 to 128 ordered arrival times in ms (0-86400000), separated by commas.
@@ -366,7 +369,7 @@ function vendorArgs(args) {
     // Only accept the numeric list here. The sizing module checks order and bounds.
     const trials = args.length === 5 && args[3] === "--trial-arrivals" &&
       /^(?:\d{1,8},){0,127}\d{1,8}$/.test(args[4]);
-    const valid = (args.length === 3 || (args.length === 4 && args[3] === "--demo") || trials) &&
+    const valid = (args.length === 3 || (args.length === 4 && ["--demo", "--timing-log"].includes(args[3])) || trials) &&
       /^[1-9]\d{0,7}$/.test(args[1]) && Number(args[1]) <= 86_400_000 &&
       /^[1-9]\d?$/.test(args[2]) && Number(args[2]) <= 64;
     return valid ? ["--size", ...args.slice(1)] : undefined;

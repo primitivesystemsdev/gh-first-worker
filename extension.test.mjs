@@ -111,7 +111,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "24.24+", "26.15.1+", "does not start work",
       "gh first-worker check ['./src/job.ts#report']", "does not evaluate", "does not prove",
       "gh first-worker where [--demo]", "gh first-worker where --demo", "existingQueueMeetsDeadline",
-      "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo | --trial-arrivals 0,0,...]", "gh first-worker size 60000 4 < timings.csv",
+      "gh first-worker size DEADLINE_MS MAX_SLOTS [--demo | --trial-arrivals 0,0,... | --timing-log]", "gh first-worker size 60000 4 < timings.csv",
       "arrivalMs,runMs", "only simulates", "starts no workers", "gh first-worker demo",
       "gh first-worker --init --from './src/report.mts#buildReport' --name LABEL [--separate-state]",
       `gh first-worker try-app '${spec}'`, "[--run-trusted [--timing] [--timeout-ms N]]", "calculationMs",
@@ -1262,6 +1262,7 @@ test("size rejects bad arguments without starting a child or echoing them", (t) 
     ["60000", "4", ""], ["60000", "4", "--demo", "--demo"], ["60000", "4", "--demo=true"], ["60000", "4", "--demo\n"],
     ["60000", "4", "--json"], ["60000", "4", "timings.csv"], ["86400001", "4"], ["100000000", "4"],
     ["60000", "65"], ["60000", "100"],
+    ["60000", "4", "--timing-log", "--demo"], ["60000", "4", "--timing-log", "timings.ndjson"],
     ["60000", "4", "--trial-arrivals"], ["60000", "4", "--trial-arrivals", "0,0", "--demo"],
     ...["", "0,", "0,,1", "0,-1", "--demo", "synthetic-secret", "0,".repeat(128) + "0"]
       .map(value => ["60000", "4", "--trial-arrivals", value]),
@@ -1291,6 +1292,7 @@ writeFileSync("child.json", JSON.stringify({
     [["size", "1", "1"], ["--size", "1", "1"], timings],
     [["size", "86400000", "64"], ["--size", "86400000", "64"], timings],
     [["size", "60000", "4", "--demo"], ["--size", "60000", "4", "--demo"]],
+    [["size", "45000", "2", "--timing-log"], ["--size", "45000", "2", "--timing-log"], timings],
     [["size", "120000", "2", "--trial-arrivals", "0,0"], ["--size", "120000", "2", "--trial-arrivals", "0,0"], timings],
     [["invoice"], ["--init", "--example"]],
     [["invoice", "--vscode"], ["--init", "--example"]],
@@ -1364,6 +1366,27 @@ test("size simulates the demo and piped timings under CJS and ESM parents, witho
     assert.equal(tooLong.firstOnTimeSlots, null);
     assert.deepEqual(snapshot(parent), before);
   }
+});
+
+test("size replays completed attempts in arrival order without charging the recorded wait twice", (t) => {
+  const cwd = temp(t);
+  const args = ["size", "45000", "2", "--timing-log"];
+  const log = `{"arrivedAtMs":1800000005000,"startedAtMs":1800000017000,"finishedAtMs":1800000032000}
+{"arrivedAtMs":1800000000000,"startedAtMs":1800000000000,"finishedAtMs":1800000040000}
+`;
+  const output = succeeded(run(cwd, args, root, log));
+  const summary = JSON.parse(output);
+  assert.deepEqual(summary.observed, { maxWaitMs: 12000, maxTotalMs: 40000, lastFinishMs: 40000 });
+  assert.equal(summary.firstOnTimeSlots, 2);
+  assert.deepEqual(summary.comparisons.map(c => [c.late, c.maxTotalMs]), [[1, 50000], [0, 40000]]);
+  assert.doesNotMatch(output, /1800000005000/);
+
+  const bad = run(cwd, args, root, log + '["synthetic-secret"]\n');
+  assert.equal(bad.status, 2);
+  assert.equal(bad.stdout, "");
+  assert.match(bad.stderr, /row 3/);
+  assert.doesNotMatch(bad.stderr, /synthetic-secret/);
+  assert.deepEqual(readdirSync(cwd), []);
 });
 
 test("size accepts timed try-app output without printing the results or keeping a queue", (t) => {

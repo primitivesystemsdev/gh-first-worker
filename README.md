@@ -54,10 +54,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Try a report with local imports](#try-a-report-with-local-imports) with `try-app` in v1.26.0 or later. Add `--timing` on v1.27.0 to measure the calculation.
 - [Keep the Next.js app under `src/app/`](#nextjs-or-tanstack-start). Setup prints the worker import for each route with v1.27.3 or later.
 
-For a new install, use [v1.29.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.29.0).
+For a new install, first verify the [v1.30.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.30.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.29.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.30.0
 gh first-worker --help
 ```
 
@@ -454,20 +454,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.29.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.30.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.29.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.30.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.29.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.30.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.29.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.30.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request.
 
@@ -496,6 +496,8 @@ test -n "$checkout" && test -f "$checkout/skills/typescript-background-worker/SK
 Expect `cmp` to exit 0. Stop on any error. Review `skills-lock.json` before sharing it. It records a local path. `gh skill list` shows this copy as unpinned. The skills CLI may save your answer to the optional prompt in `~/.agents/.skill-lock.json`.
 
 ## Will one worker be enough?
+
+**Have start and finish times already?** [Replay a timing log](#replay-a-timing-log) without running the report again.
 
 **Timing the same CSV twice?** [Check the expected rows before sizing](#time-the-same-csv-twice).
 
@@ -535,11 +537,26 @@ For a longer trace, run `gh first-worker size 45000 2 < timings.csv`. Use elapse
 
 [Check the assumptions](https://github.com/primitivesystemsdev/examples/blob/fb45144eec3a28daaca860682dd626c4e725a45d/docs/how-many-background-workers.md#before-you-add-workers) before adding capacity. This assumes an empty queue, instant startup and unchanged run times. Load-test with real contention. Keep a single worker on the example SQLite queue.
 
+### Replay a timing log
+
+Two reports arrive five seconds apart. Both customers get their results within 45 seconds. Would one worker have been enough? Use v1.30.0 or later. Check that `gh first-worker --help` lists `--timing-log`, then run this in Bash or Zsh. The shorter report finished first.
+
+```sh
+gh first-worker size 45000 2 --timing-log <<'NDJSON'
+{"arrivedAtMs":1800000005000,"startedAtMs":1800000017000,"finishedAtMs":1800000032000}
+{"arrivedAtMs":1800000000000,"startedAtMs":1800000000000,"finishedAtMs":1800000040000}
+NDJSON
+```
+
+Look for `"firstOnTimeSlots":2`. The longest actual wait was 12 seconds (`observed.maxWaitMs` is 12000). The second report ran for 15 seconds. With one slot it would wait 35 seconds and finish 50 seconds after its request. Two slots bring the longest total down to 40 seconds.
+
+For your own reports, run `gh first-worker size 45000 2 --timing-log < timings.ndjson` locally. Keep only the three fields above, one completed attempt per line, in whole nonnegative milliseconds on the same clock. Start must be at or after arrival and finish after start. Equal arrivals keep file order. Use at most 10,000 lines and 2 MiB. Missing or unfinished work can make the estimate too low.
+
 ### Time the same CSV twice
 
 The [sample timings](examples/slow-requests/sample.json) are 90, 225, 200 and 335 ms. The [report](examples/slow-requests/report.mts) should include only requests 2 and 4, which took **more than** 200 ms. The sizing command can compare different reports, so [check the CSV](examples/slow-requests/check.mts) inside each timed call.
 
-Review the three files and copy them together into a new private directory. From there, use Bash or Zsh with [v1.29.0](#install). Each trial executes the report with your permissions. Use only trusted calculations and synthetic input.
+Review the three files and copy them together into a new private directory. From there, use Bash or Zsh with [v1.29.0 or later](#install). Each trial executes the report with your permissions. Use only trusted calculations and synthetic input.
 
 ```sh
 (
