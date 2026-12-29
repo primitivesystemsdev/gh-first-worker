@@ -63,6 +63,8 @@ gh first-worker --help
 
 The download needs GitHub. After that, setup and the SQLite examples work offline without npm or a Primitive account. Running the PostgreSQL report also requires `pg` and a database.
 
+Already use Carapace with `gh`? [Add tab completion for report commands](completions/README.md).
+
 ## Where should a report run?
 
 Say a stock forecast takes 90 seconds. You have 10 seconds left in the HTTP request. Replay one arrival at time zero, with no queue ahead of it.

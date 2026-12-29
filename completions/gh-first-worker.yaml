@@ -1,0 +1,40 @@
+{
+  "name": "gh-first-worker",
+  "description": "Choose and try a background worker locally",
+  "commands": [
+    {"name": "check", "description": "Check whether a TypeScript export can run on its own"},
+    {"name": "csv", "description": "Create a local SQLite CSV export example"},
+    {"name": "forecast", "description": "Create a stock forecast example with an HTTP handler"},
+    {
+      "name": "init",
+      "description": "Create a SQLite worker for a named function",
+      "parsing": "disabled",
+      "completion": {"positional": [[], [
+        "--name\tUse a new label for a separate worker",
+        "--separate-state\tKeep the SQLite queue in a state/ subdirectory"
+      ]]}
+    },
+    {"name": "invoice", "description": "Create a TypeScript invoice worker and sample input"},
+    {
+      "name": "postgres",
+      "description": "Create a PostgreSQL report worker for separate machines",
+      "parsing": "disabled",
+      "completion": {"positional": [[
+        "--nextjs\tInclude a Next.js App Router example",
+        "--report\tUse your own TypeScript query",
+        "--tanstack\tInclude a TanStack Start example"
+      ]]}
+    },
+    {
+      "name": "size",
+      "description": "Model a deadline in milliseconds and a maximum slot count",
+      "parsing": "disabled",
+      "completion": {"positional": [[], [], [
+        "--demo\tReplay six sample reports",
+        "--trial-arrivals\tSupply one arrival time in ms per timed trial"
+      ]]}
+    },
+    {"name": "try-app", "description": "Review an app entry and JSON input before running it"},
+    {"name": "where", "description": "Choose where a report should run", "flags": {"--demo": "Use a sample report"}}
+  ]
+}
