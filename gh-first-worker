@@ -23,6 +23,7 @@ const usage = `Usage:
   gh first-worker init './src/report.ts#buildReport' [--name LABEL] [--separate-state]
   gh first-worker --init --from './src/report.mts#buildReport' --name LABEL [--separate-state]
   gh first-worker check ['./src/job.ts#report']
+  gh first-worker confirm ID INPUT.json (--default | --name LABEL)
   gh first-worker check-text ID INPUT.json OUTPUT.csv [--name LABEL]
   gh first-worker size DEADLINE_MS MAX_SLOTS [--demo | --trial-arrivals 0,0,... | --timing-log]
   gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
@@ -160,10 +161,16 @@ After success, compare an existing copy with the saved bytes.
   node save-csv.mjs --check november 2026-11 november.csv
 
 Lost a reply? Check the original worker, disk, ID and input. For example,
-from the app root, if first-job-v2/ saved demo-1, read its receipt with
+from the trusted app root, if first-job-v2/ saved demo-1, read its receipt with
+  gh first-worker confirm demo-1 sample.json --name v2
+Use --default only for first-job/. This checks the worker and input without
+running your function. Read status even on exit 0: pending is not permission
+to start work, succeeded means a result is saved. Stop on conflict (exit 1)
+or error. Do not submit again or guess the folder. Queues can reuse IDs.
+
+Older extensions without confirm can use the reviewed worker directly:
   node first-job-v2/worker.mjs confirm demo-1 < sample.json
-Do not submit again or guess the folder. Stop on error or conflict even
-with exit code 0. The same ID and input can exist in both queues.
+The direct command can report conflict with exit code 0.
 
 If that v2 job succeeded and returned CSV text, use its own save-text.mjs
 when present. From the app root, choose a new filename and run
@@ -586,8 +593,11 @@ function readSource(file) {
   }
 }
 
-// Use the original queue's checked reader even if its save-text predates --check.
-function checkText(vendor, [, id, input, file, , label]) {
+// Both reads require a known worker and checker in the selected trusted folder.
+function checkSaved(vendor, args) {
+  const [command, id, input, file] = args;
+  const confirm = command === "confirm";
+  const label = args.at(-2) === "--name" ? args.at(-1) : undefined;
   const { spawnSync } = process.getBuiltinModule("node:child_process");
   const { hash } = process.getBuiltinModule("node:crypto");
   const { readFileSync } = process.getBuiltinModule("node:fs");
@@ -605,13 +615,23 @@ function checkText(vendor, [, id, input, file, , label]) {
     return fail("The worker differs from this extension. Keep the original files. Do not rerun setup.", 1);
   }
   readSource(join(dir, "job.json")); // Require a bounded, regular file without symbolic links.
-  const result = spawnSync(process.execPath, [worker, "result-checked", id], {
+  const result = spawnSync(process.execPath, [worker, confirm ? "confirm" : "result-checked", id], {
     input: readSource(input), env: {}, timeout: 10_000, maxBuffer: 262_145,
   });
   if (result.error || result.status !== 0) {
+    if (confirm) return fail("Cannot confirm the original receipt. Check the folder, ID and input. Do not submit again.", 1);
     return fail("Cannot confirm a finished result. Check the original worker, ID and input. Do not submit again.", 1);
   }
-  const text = JSON.parse(result.stdout.toString("utf8"));
+  const value = JSON.parse(result.stdout.toString("utf8"));
+  if (confirm) {
+    if (value?.id !== id || !["pending", "succeeded", "conflict"].includes(value.status)) {
+      return fail("Unexpected receipt. Stop and keep the original queue. Do not submit again.", 1);
+    }
+    console.log(JSON.stringify({ worker: dir, id, status: value.status }));
+    if (value.status === "conflict") return fail("Input or job definition differs. Do not submit again.", 1);
+    return;
+  }
+  const text = value;
   if (typeof text !== "string" || !text.isWellFormed()) {
     return fail("The saved result is not valid text. No file was changed.", 1);
   }
@@ -966,12 +986,14 @@ function main(args) {
   const childArgs = planNext ? args.slice(1) : args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args[1] && !args[1].startsWith("-") &&
     (args.length === 2 || (args.length === 4 && args[2] === "--expect-review" && /^[0-9a-f]{64}$/.test(args[3])));
-  const verifyText = args[0] === "check-text" &&
+  const receiptArgs = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(args[1]) && inputPath(args[2]);
+  const confirm = args[0] === "confirm" && receiptArgs &&
+    ((args.length === 4 && args[3] === "--default") ||
+     (args.length === 5 && args[3] === "--name" && workerLabel.test(args[4])));
+  const verifyText = args[0] === "check-text" && receiptArgs &&
     (args.length === 4 || (args.length === 6 && args[4] === "--name" && workerLabel.test(args[5]))) &&
-    /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(args[1]) &&
-    inputPath(args[2]) &&
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,123}\.(csv|txt)$/.test(args[3]);
-  if (!childArgs && !fitApp && !appTrial && !inspect && !verifyText) return fail(`Unsupported arguments.\n\n${usage}`, 2);
+  if (!childArgs && !fitApp && !appTrial && !inspect && !confirm && !verifyText) return fail(`Unsupported arguments.\n\n${usage}`, 2);
   if (!supportedNode(process.versions.node)) {
     return fail(`Use Node 24.24+ on 24.x or 26.15.1+ on 26.x. You are running ${process.version}.`, 1);
   }
@@ -994,8 +1016,9 @@ function main(args) {
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
   if (fitApp) return fitNextApp(entry);
   if (appTrial) return tryApp(join(extension, "vendor", "try-app", "examples", "try-function.mjs"), appTrial);
-  if (verifyText) {
-    try { return checkText(dirname(entry), args); } catch {
+  if (confirm || verifyText) {
+    try { return checkSaved(dirname(entry), args); } catch {
+      if (confirm) return fail("Could not check the original receipt. Keep the files. Do not resubmit.", 1);
       return fail("Could not verify the file. Check the original directory and use regular files. Do not resubmit.", 1);
     }
   }

@@ -123,6 +123,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL]",
       "node first-job-v2/worker.mjs confirm demo-1 < sample.json",
       "node first-job-v2/save-text.mjs demo-1 sample.json report.csv",
+      "gh first-worker confirm ID INPUT.json (--default | --name LABEL)",
+      "gh first-worker confirm demo-1 sample.json --name v2",
       "gh first-worker check-text ID INPUT.json OUTPUT.csv [--name LABEL]",
       "gh first-worker check-text demo-1 sample.json report.csv --name v2",
       "Do not submit again or guess the folder", "never the queue. Omit --name.", "hostedTrialIssue",
@@ -133,6 +135,9 @@ test("help and bad syntax start no child and write nothing", (t) => {
   }
   for (const args of [
     [""], ["-h"], ["--help", "invoice"], ["--init"], ["--json"], ["--run-free-sample"],
+    ["confirm"], ["confirm", "id", "in.json"], ["confirm", "id", "in.json", "--name"],
+    ["confirm", "id", "in.json", "--name", "../v2"], ["confirm", "id", "../in.json", "--default"],
+    ["confirm", "id", "in.json", "--default", "--name", "v2"], ["confirm", "-id", "in.json", "--default"],
     ["check-text"], ["check-text", "demo-1", "in.json"], ["check-text", "-id", "in.json", "a.csv"],
     ["check-text", "a", "../in.json", "a.csv"], ["check-text", "a", "in.json", "../a.csv"],
     ["check-text", "a", "in.json", "a.csv", "--name"], ["check-text", "a", "in.json", "a.csv", "--name", "../v2"],
@@ -1218,6 +1223,52 @@ test("timeout advice keeps the named queue inside its original app", (t) => {
   assert.equal(read(worker, "work-checked", "5").status, "succeeded");
   assert.equal(read(worker, "result-checked", "5"), 10);
   assert.equal(read(other, "confirm", "3").status, "pending");
+});
+
+test("confirm requires the original queue and distinguishes pending, success and conflict", (t) => {
+  const app = temp(t);
+  addReport(app, 'export function buildReport() { return "private result"; }');
+  const input = '[1]\n';
+  const sample = join(app, "input.json");
+  writeFileSync(sample, input);
+  const check = (...flags) => {
+    const before = snapshot(app);
+    const result = run(app, ["confirm", "same", "input.json", ...flags]);
+    assert.deepEqual(snapshot(app), before);
+    assert.doesNotMatch(result.stderr + result.stdout, /private (?:result|worker|calculation)|\[1\]/);
+    if (result.status !== 0 && result.stdout) assert.equal(JSON.parse(result.stdout).status, "conflict");
+    return result;
+  };
+  const named = ["--name", "v2"];
+  succeeded(run(app, ["init", spec]));
+  assert.equal(check("--default").status, 1); // No SQLite file yet.
+  const act = (dir, action) =>
+    succeeded(exec(process.execPath, [dir + "/worker.mjs", action, "same"], app, input));
+  act("first-job", "request");
+  act("first-job", "work-checked");
+  assert.equal(check(...named).status, 1); // Never fall back to the completed request.
+  succeeded(run(app, ["init", spec, ...named, "--separate-state"]));
+  succeeded(exec(process.execPath, ["first-job-v2/worker.mjs", "prepare-state"], app));
+  act("first-job-v2", "request");
+  writeFileSync(join(app, "src/report.ts"), 'throw Error("private calculation");');
+  assert.equal(check().status, 2);
+  assert.deepEqual(JSON.parse(succeeded(check("--default"))),
+    { worker: "first-job", id: "same", status: "succeeded" });
+  assert.deepEqual(JSON.parse(succeeded(check(...named))),
+    { worker: "first-job-v2", id: "same", status: "pending" });
+  writeFileSync(sample, input.trim());
+  const conflict = check(...named);
+  assert.equal(conflict.status, 1);
+  assert.deepEqual(JSON.parse(conflict.stdout), { worker: "first-job-v2", id: "same", status: "conflict" });
+  writeFileSync(sample, input);
+  const dir = join(app, "first-job-v2");
+  const checker = join(dir, "check-job-input.mjs");
+  const original = readFileSync(checker);
+  writeFileSync(checker, original + "\n");
+  assert.match(check(...named).stderr, /worker differs/);
+  writeFileSync(checker, original);
+  writeFileSync(join(dir, "worker.mjs"), 'console.log("private worker");');
+  assert.match(check(...named).stderr, /worker differs/);
 });
 
 test("save a finished string from the original worker, even when both queues share an ID", (t) => {

@@ -59,11 +59,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - Use v1.33.0 or later for `gh first-worker plan-next-report`.
 - [Fit the Next.js templates to your app](#nextjs-or-tanstack-start) with `--fit-app` on v1.34.0 or later.
 - Read one route review with `gh first-worker plan-next-report --json` on v1.35.0 or later.
+- [Check a saved request](#recover-a-saved-request) with `gh first-worker confirm` on v1.36.0 or later.
 
-For a new install, first verify the [v1.35.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.35.0).
+For a new install, first verify the [v1.36.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.36.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.35.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.36.0
 gh first-worker --help
 ```
 
@@ -509,20 +510,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.35.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.36.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.35.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.36.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.35.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.36.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.35.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.36.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request. For [route groups](#check-a-function-in-a-nextjs-route-group), keep the literal brackets and parentheses.
 
@@ -700,7 +701,15 @@ For `first-export/`, [check the saved CSV](#check-a-saved-csv) instead.
 
 After a lost reply, open a terminal in the original app directory on the same disk. For the invoice sample that's `invoice-worker/`. Use the trusted worker that accepted the request. **If you don't know which one, stop.** Two folders can hold the same ID and input with different answers.
 
-For `demo-1` and the original bytes in `sample.json`, choose one read. Use your actual ID and file for your own job.
+If `gh first-worker --help` lists `gh first-worker confirm ID`, choose **one** queue. For example, if `first-job-v2/` accepted the request, run this from the app root with the actual ID and original input file.
+
+```sh
+gh first-worker confirm demo-1 sample.json --name v2
+```
+
+For `first-job/`, use `--default` instead of `--name v2`. This checks the worker and input checker against known copies, then reads the receipt without importing the calculation. Only the folder, ID and status are printed as JSON. Both `pending` and `succeeded` exit 0. Neither authorizes pickup. A `conflict` exits 1. Stop on any error or conflict, even if another queue has the same ID.
+
+**Older extension without this command?** Review the original worker and use one direct read with your own ID and input file.
 
 | Worker that took the request | Check the receipt without running the job |
 | --- | --- |
@@ -709,7 +718,7 @@ For `demo-1` and the original bytes in `sample.json`, choose one read. Use your 
 
 - On `succeeded`, replace `confirm` with `result-checked` in the same command to read the answer.
 - On `pending`, another worker may be running. Check before approving any pickup.
-- On an error, unknown receipt or `conflict`, stop. A conflict exits with code 0. Don't resubmit or switch folders.
+- On an error, unknown receipt or `conflict`, stop. The direct Node command reports conflicts with exit code 0. Don't resubmit or switch folders.
 
 ### Save the text your function returned
 

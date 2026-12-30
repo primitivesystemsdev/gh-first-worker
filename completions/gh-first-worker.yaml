@@ -3,6 +3,15 @@
   "description": "Choose and try a background worker locally",
   "commands": [
     {"name": "check", "description": "Check whether a TypeScript export can run on its own"},
+    {
+      "name": "confirm",
+      "description": "Check the original receipt without starting a job",
+      "parsing": "disabled",
+      "completion": {"positional": [[], [], [
+        "--default\tCheck first-job only",
+        "--name\tUse the original worker label"
+      ]]}
+    },
     {"name": "csv", "description": "Create a local SQLite CSV export example"},
     {"name": "forecast", "description": "Create a stock forecast example with an HTTP handler"},
     {
