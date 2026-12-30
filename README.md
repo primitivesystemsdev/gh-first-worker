@@ -929,7 +929,7 @@ Expect 180 reserved seconds for one attempt. The 18,000 micro-USD limit checks s
 
 Already tried to submit? [Read the original records](#recover-a-trial-id-after-a-lost-reply). If an upload reply is missing, check the active version before continuing.
 
-After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/e0b5fa0a8a8b1bf0bf9e6069d314ea4f15500208/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Stop after `result-checked` and keep both printed hashes.
+After a local match and both offline previews, follow [the terminal guide through Save the answer](https://github.com/primitivesystemsdev/examples/blob/0c74e6cad665ad3282c6379816f591fbaaf98f22/examples/bring-a-job/TERMINAL.md#get-the-terminal-helper). Keep the original worker, request ID and input. Choose a credit limit. For Next.js set `trial=''` and skip the helper download. Finish the block that saves `result.json` and keep both printed hashes. Stop on any error.
 
 For a terminal trial, use v1.27.1 or later. Earlier versions can accept a reformatted answer that the helper will reject. Keep your original worker and the exact `result-checked` output.
 
@@ -947,7 +947,7 @@ printf '%s, %s seconds, %s micro-USD of credit\n' "$job_name" "$job_seconds" "$j
 
 For the example expect `measure, 120 seconds, 18000 micro-USD of credit`. Check the job, timeout and estimate before continuing. The final flag allows up to 3600 seconds when `trial` names the terminal helper. The Next.js example stops at 120 seconds. On any error, stop.
 
-Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/e0b5fa0a8a8b1bf0bf9e6069d314ea4f15500208/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
+Only with permission, follow the [upload profile steps](https://github.com/primitivesystemsdev/examples/blob/0c74e6cad665ad3282c6379816f591fbaaf98f22/examples/bring-a-job/TERMINAL.md#check-the-destination-before-you-deploy) and save a fresh development preview in `$records/preview.json`. The default login lacks deploy permission. Confirm the project ID in Settings. With v1.12.0 or later, check the destination before upload.
 
 ```sh
 cmp "$stage/comparison.json" "$records/comparison.json" &&
