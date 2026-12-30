@@ -16,6 +16,7 @@ const usage = `Usage:
   gh first-worker forecast
   gh first-worker csv
   gh first-worker plan-next-report
+  gh first-worker plan-next-report --json
   gh first-worker postgres [--tanstack | --nextjs]
   gh first-worker postgres --nextjs --fit-app
   gh first-worker postgres --report './bills.mts#buildReport'
@@ -50,6 +51,7 @@ or postgres --report for a query you supply.
 
 Before postgres --nextjs, run plan-next-report from the Next.js 16 app
 package. It reads names only. Review the route and imports before setup.
+Add --json for one review record. Even a successful plan requires you to stop.
 On REFUSED_*, stop. Keep the original route and database for saved reports.
 For a new worker, postgres --nextjs --fit-app checks again and fits the
 inactive templates to app/ or src/app/ and /reports or /api/reports.
@@ -959,8 +961,9 @@ function main(args) {
   const appTrial = args[0] === "try-app" ? appTrialArgs(args) : undefined;
   const trial = args[0] === "try" ? trialArgs(args) : undefined;
   const fitApp = args.length === 3 && args[0] === "postgres" && args[1] === "--nextjs" && args[2] === "--fit-app";
-  const planNext = args.length === 1 && args[0] === "plan-next-report";
-  const childArgs = planNext ? [] : args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
+  const planNext = args[0] === "plan-next-report" &&
+    (args.length === 1 || (args.length === 2 && args[1] === "--json"));
+  const childArgs = planNext ? args.slice(1) : args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args[1] && !args[1].startsWith("-") &&
     (args.length === 2 || (args.length === 4 && args[2] === "--expect-review" && /^[0-9a-f]{64}$/.test(args[3])));
   const verifyText = args[0] === "check-text" &&

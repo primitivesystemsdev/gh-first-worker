@@ -6,7 +6,7 @@ The [saved worker](first-worker/examples/function-worker.mjs) and [app trial](tr
 
 The [PostgreSQL client](first-worker/examples/next-postgres/client.ts) for Next.js and TanStack Start matches 0.69.1. It uses bracket access for JSON fields so apps can keep `noPropertyAccessFromIndexSignature` enabled.
 
-The [Next.js route planner](first-worker/examples/next-postgres/plan-route.mjs) comes from 0.71.0. It fits the three inactive templates only for `postgres --nextjs --fit-app`. Both unchanged worker copies and the PostgreSQL client still come from the 0.70.0 archive.
+The [Next.js route planner](first-worker/examples/next-postgres/plan-route.mjs) comes from 0.73.0. It fits the three inactive templates only for `postgres --nextjs --fit-app`. Both unchanged worker copies and the PostgreSQL client still come from the 0.70.0 archive.
 
 [check-preview.mjs](first-worker/examples/bring-a-job/check-preview.mjs) and the three remaining [try-app](try-app/examples/) files match 0.61.1. The checker verifies the original saved answer bytes for a terminal trial.
 
@@ -22,7 +22,7 @@ For saved files, `check-text` also accepts the exact [v1.31.0 worker digest](htt
 
 ## Check against the packages
 
-Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz), [0.68.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.68.0.tgz), [0.70.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.70.0.tgz) and [0.63.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.63.0.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3, `sizing` to 0.68.0, `routes` to 0.70.0 and `csv` to 0.63.0. Set `fit` to the absolute path of [0.71.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.71.0.tgz). Check all seven SHA-256 values and every included file in Bash.
+Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz), [0.68.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.68.0.tgz), [0.70.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.70.0.tgz) and [0.63.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.63.0.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3, `sizing` to 0.68.0, `routes` to 0.70.0 and `csv` to 0.63.0. Set `fit` to the absolute path of [0.73.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.73.0.tgz). Check all seven SHA-256 values and every included file in Bash.
 
 ```bash
 (
@@ -40,7 +40,7 @@ printf '%s  %s\n' 6f37b371a0066847b83a212de7d3a11429509f68eb419046b305cfc1401017
 printf '%s  %s\n' 5380375268413d94c6aad0afae10bf2e1af6b9b4621febed0c123c86bc0f7860 "$sizing" | shasum -a 256 -c -
 printf '%s  %s\n' b6bad7897694b1b22b7ac9468d39a814ff43359aa9ac434eadf156fce3c8414b "$csv" | shasum -a 256 -c -
 printf '%s  %s\n' 4d0a17be34fd17303a42e471ac3d44dd20537034f332c5aa03ffc7e935c88167 "$routes" | shasum -a 256 -c -
-printf '%s  %s\n' 84c7e5b8af81c2f8efd98404bf5ae1ded9d8c2e649f912b78cf02c55564def7a "$fit" | shasum -a 256 -c -
+printf '%s  %s\n' 4bd25fa18a3133ff5654106516e2abefd3eebe4922010b2386c42f76455fe479 "$fit" | shasum -a 256 -c -
 shasum -a 256 -c vendor/SHA256SUMS
 tar -xOf "$fit" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$routes" package/LICENSE | cmp - vendor/first-worker/LICENSE
