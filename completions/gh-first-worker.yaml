@@ -21,7 +21,7 @@
       "description": "Create a PostgreSQL report worker for separate machines",
       "parsing": "disabled",
       "completion": {"positional": [[
-        "--nextjs\tInclude a Next.js App Router example",
+        "--nextjs\tInclude Next.js templates. Append --fit-app to fit the app layout",
         "--report\tUse your own TypeScript query",
         "--tanstack\tInclude a TanStack Start example"
       ]]}

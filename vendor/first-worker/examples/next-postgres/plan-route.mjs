@@ -1,4 +1,5 @@
 // For an existing Next.js package. Inspect names only, without loading project code.
+import { hash } from "node:crypto";
 import { opendirSync, readdirSync } from "node:fs";
 
 class Refusal extends Error {
@@ -80,7 +81,7 @@ function checkAppRoutes(routes, app) {
   }
 }
 
-function plan() {
+function layout() {
   const root = list(".");
   if (!has(root, "package.json", "file")) {
     refuse("NOT_PACKAGE_ROOT", "No package.json here. Run this from the package that contains Next.js.");
@@ -152,23 +153,41 @@ function plan() {
   const moved = mount === "api/reports";
   const toLib = "../".repeat(mount.split("/").length + 2);
   const toRoot = base ? `../${toLib}` : toLib;
+  const imports = [
+    `import { authorizedReportOwner, pool, reportOrigin } from "${toLib}lib/report-access";`,
+    `import { handleReportRequest } from "${toRoot}postgres-worker/server/route.mjs";`,
+  ];
+  if (moved) imports.push(`import { reportPath } from "${toLib}lib/order-report";`);
+  return {
+    worker, imports,
+    route: `${app}/${mount}/[[...path]]/route.ts`,
+    panel: `${app}/NovemberReport.tsx`,
+    client: `${base}lib/order-report.ts`,
+    access: `${base}lib/report-access.ts`,
+    reportPath: `/${mount}`,
+  };
+}
+
+const movedCall = "return handleReportRequest(request, owner, pool, reportPath);";
+
+function plan() {
+  const { worker, imports, route, panel, client, access, reportPath } = layout();
+  const moved = reportPath === "/api/reports";
   return [
     moved ? "PLAN_API_REPORTS" : "PLAN_REPORTS",
     "Names only. Nothing written. Check configuration and existing clients before copying.",
     "",
     `Worker  postgres-worker/ (${worker ? "found, review and keep it" : "missing, add it first"})`,
-    `Route   ${app}/${mount}/[[...path]]/route.ts`,
-    `Panel   ${app}/NovemberReport.tsx`,
-    `Client  ${base}lib/order-report.ts`,
-    `Access  ${base}lib/report-access.ts`,
+    `Route   ${route}`,
+    `Panel   ${panel}`,
+    `Client  ${client}`,
+    `Access  ${access}`,
     "",
     "Final route imports (keep the session, permission and origin checks)",
-    `  import { authorizedReportOwner, pool, reportOrigin } from "${toLib}lib/report-access";`,
-    `  import { handleReportRequest } from "${toRoot}postgres-worker/server/route.mjs";`,
+    ...imports.map(line => `  ${line}`),
     ...(moved ? [
-      `  import { reportPath } from "${toLib}lib/order-report";`,
       "Inside the handler, after the access checks",
-      "  return handleReportRequest(request, owner, pool, reportPath);",
+      `  ${movedCall}`,
       'Set reportPath in the client to "/api/reports". Stop if the client lacks that export.',
     ] : ['Keep the default client path "/reports".']),
     "",
@@ -178,16 +197,58 @@ function plan() {
   ].join("\n");
 }
 
+function refusalMessage(error) {
+  return error instanceof Refusal
+    ? `REFUSED_${error.code}\n${error.message}`
+    : "REFUSED_UNEXPECTED\nThe layout could not be checked.";
+}
+
+// Review the three sources and the substitutions together when a template changes.
+const templateDigests = {
+  "route.ts": "3219cf8c1f0778b8e56a0ab632c91b9bc0aa61616774eb54e357fb3bd5d53644",
+  "client.ts": "85cf49084c995a1881c05302d39fe7658702f4bb740d68a2df31ed70fd5bcea6",
+  "NovemberReport.tsx": "d483d528a37d65c9204572b574d0ecc1d2ab3742d024516e21235ce0f000a2e3",
+};
+
+function checkedTemplates(templates) {
+  const drift = () => refuse("TEMPLATE_DRIFT", "Expected the original Next.js route, client and panel templates.");
+  if (!templates || ![Object.prototype, null].includes(Object.getPrototypeOf(templates)) ||
+      Reflect.ownKeys(templates).length !== Object.keys(templateDigests).length) drift();
+  const copy = {};
+  for (const [name, digest] of Object.entries(templateDigests)) {
+    const text = Object.getOwnPropertyDescriptor(templates, name)?.value;
+    if (typeof text !== "string" || hash("sha256", text) !== digest) drift();
+    copy[name] = text;
+  }
+  return copy;
+}
+
+// Fit inactive copies only. The app supplies its own session and permission checks.
+export function fitNextReport(templates) {
+  try {
+    const { worker, imports, ...paths } = layout();
+    if (worker) refuse("WORKER_EXISTS", "Keep the existing postgres-worker and its saved requests.");
+    const fitted = checkedTemplates(templates);
+    const route = fitted["route.ts"];
+    const header = [`// ${paths.route}`, ...imports].join("\n");
+    fitted["route.ts"] = header + route.slice(route.indexOf("\n\n"));
+    if (paths.reportPath === "/api/reports") {
+      fitted["route.ts"] = fitted["route.ts"].replace("return handleReportRequest(request, owner, pool);", movedCall);
+      fitted["client.ts"] = fitted["client.ts"].replace(' = "/reports";', ' = "/api/reports";');
+    }
+    return { ok: true, templates: fitted, ...paths };
+  } catch (error) {
+    return { ok: false, message: refusalMessage(error) };
+  }
+}
+
 export function runNextReportPlan(args = []) {
   try {
     if (args.length) refuse("USAGE", "Run this from the app package root with no arguments.");
     process.stdout.write(plan());
     return 0;
   } catch (error) {
-    const known = error instanceof Refusal;
-    const code = known ? error.code : "UNEXPECTED";
-    const reason = known ? error.message : "The layout could not be checked.";
-    process.stderr.write(`REFUSED_${code}\n${reason}\nNo plan was made. Review the layout by hand. Nothing was written.\n`);
+    process.stderr.write(`${refusalMessage(error)}\nNo plan was made. Review the layout by hand. Nothing was written.\n`);
     return 2;
   }
 }
