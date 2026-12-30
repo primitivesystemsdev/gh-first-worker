@@ -159,7 +159,8 @@ function layout() {
   ];
   if (moved) imports.push(`import { reportPath } from "${toLib}lib/order-report";`);
   return {
-    worker, imports,
+    worker, imports, app,
+    code: moved ? "PLAN_API_REPORTS" : "PLAN_REPORTS",
     route: `${app}/${mount}/[[...path]]/route.ts`,
     panel: `${app}/NovemberReport.tsx`,
     client: `${base}lib/order-report.ts`,
@@ -169,12 +170,13 @@ function layout() {
 }
 
 const movedCall = "return handleReportRequest(request, owner, pool, reportPath);";
+const configReview = "Check basePath, trailingSlash, pageExtensions, redirects, rewrites and middleware or proxy.";
 
 function plan() {
-  const { worker, imports, route, panel, client, access, reportPath } = layout();
+  const { worker, imports, code, route, panel, client, access, reportPath } = layout();
   const moved = reportPath === "/api/reports";
   return [
-    moved ? "PLAN_API_REPORTS" : "PLAN_REPORTS",
+    code,
     "Names only. Nothing written. Check configuration and existing clients before copying.",
     "",
     `Worker  postgres-worker/ (${worker ? "found, review and keep it" : "missing, add it first"})`,
@@ -191,16 +193,56 @@ function plan() {
       'Set reportPath in the client to "/api/reports". Stop if the client lacks that export.',
     ] : ['Keep the default client path "/reports".']),
     "",
-    "Check basePath, trailingSlash, pageExtensions, redirects, rewrites and middleware or proxy.",
+    configReview,
     "Keep the original path and database for saved reports.",
     "",
   ].join("\n");
 }
 
-function refusalMessage(error) {
+function refusal(error) {
   return error instanceof Refusal
-    ? `REFUSED_${error.code}\n${error.message}`
-    : "REFUSED_UNEXPECTED\nThe layout could not be checked.";
+    ? { code: `REFUSED_${error.code}`, message: error.message }
+    : { code: "REFUSED_UNEXPECTED", message: "The layout could not be checked." };
+}
+
+function refusalMessage(error) {
+  const { code, message } = refusal(error);
+  return `${code}\n${message}`;
+}
+
+// Return data for the CLI's JSON record. A known layout is still not approval to set up.
+function describeNextReport(changedDirectory) {
+  const base = {
+    schemaVersion: 1,
+    stop: true,
+    setupAuthorized: false,
+    recovery: "Keep any original worker, database and report path. " +
+      "After a lost reply, confirm the saved request there and do not submit again.",
+  };
+  try {
+    if (changedDirectory) refuse("WORKSPACE", "npm changed directories. Use the app package root with workspaces disabled.");
+    const { worker, imports, app, code, ...paths } = layout();
+    const moved = paths.reportPath === "/api/reports";
+    return {
+      ...base, ok: true, code,
+      layout: app,
+      workerStatus: worker ? "existing" : "missing",
+      nextStep: worker ? "REVIEW_EXISTING_WORKER" : "REVIEW_BEFORE_SETUP",
+      ...paths,
+      routeImports: imports,
+      passReportPath: moved,
+      review: [
+        "The report app and worker must use the same PostgreSQL primary and access checks.",
+        configReview,
+        ...(moved ? ["Stop if the client does not export reportPath."] : []),
+      ],
+    };
+  } catch (error) {
+    return {
+      ...base, ok: false, ...refusal(error),
+      layout: null, workerStatus: "unknown", nextStep: "REVIEW_BY_HAND",
+    };
+  }
 }
 
 // Review the three sources and the substitutions together when a template changes.
@@ -226,7 +268,7 @@ function checkedTemplates(templates) {
 // Fit inactive copies only. The app supplies its own session and permission checks.
 export function fitNextReport(templates) {
   try {
-    const { worker, imports, ...paths } = layout();
+    const { worker, imports, app, code, ...paths } = layout();
     if (worker) refuse("WORKER_EXISTS", "Keep the existing postgres-worker and its saved requests.");
     const fitted = checkedTemplates(templates);
     const route = fitted["route.ts"];
@@ -242,9 +284,14 @@ export function fitNextReport(templates) {
   }
 }
 
-export function runNextReportPlan(args = []) {
+export function runNextReportPlan(args = [], { changedDirectory = false } = {}) {
+  if (args.length === 1 && args[0] === "--json") {
+    const result = describeNextReport(changedDirectory);
+    process.stdout.write(JSON.stringify(result) + "\n");
+    return result.ok ? 0 : 2;
+  }
   try {
-    if (args.length) refuse("USAGE", "Run this from the app package root with no arguments.");
+    if (args.length) refuse("USAGE", "Run this from the app package root with no arguments or just --json.");
     process.stdout.write(plan());
     return 0;
   } catch (error) {

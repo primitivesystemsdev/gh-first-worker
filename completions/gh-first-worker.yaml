@@ -15,7 +15,12 @@
       ]]}
     },
     {"name": "invoice", "description": "Create a TypeScript invoice worker and sample input"},
-    {"name": "plan-next-report", "description": "Check Next.js report paths before creating a worker"},
+    {
+      "name": "plan-next-report",
+      "description": "Check Next.js report paths before creating a worker",
+      "parsing": "disabled",
+      "completion": {"positional": [["--json\tRead the route plan as one JSON review record"]]}
+    },
     {
       "name": "postgres",
       "description": "Create a PostgreSQL report worker for separate machines",

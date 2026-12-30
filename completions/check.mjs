@@ -8,6 +8,7 @@ const spec = JSON.parse(read("./gh-first-worker.yaml"));
 // Only literal suggestions. Empty positions leave the caller's own values alone.
 const positions = {
   init: [[], ["--name", "--separate-state"]],
+  "plan-next-report": [["--json"]],
   postgres: [["--nextjs", "--report", "--tanstack"]],
   size: [[], [], ["--demo", "--timing-log", "--trial-arrivals"]],
 };

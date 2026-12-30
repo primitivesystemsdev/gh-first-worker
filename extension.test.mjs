@@ -103,6 +103,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "node worker.mjs work-checked november 2026-11", "Older workers can use node worker.mjs work november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
       "gh first-worker plan-next-report", "It reads names only", "gh first-worker postgres --nextjs --fit-app",
+      "gh first-worker plan-next-report --json",
       "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
       "gh first-worker postgres --report './bills.mts#buildReport'", "postgres-worker/README.md",
       "postgres-worker/", "never installs pg or connects to a database", "/api/reports in server/route.md",
@@ -149,6 +150,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["invoice", "--run-free-sample"], ["invoice", "--separate-state"], ["invoice", "forecast"],
     ["--csv"], ["csv", "--check"], ["csv", "work-next"], ["csv", "--run-free-sample"], ["csv", "other-directory"],
     ["plan-next-report", "--nextjs"], ["plan-next-report", "."], ["postgres", "--plan-next-report"],
+    ["plan-next-report", "--json", "--fit-app"], ["plan-next-report", "--json", "--json"],
+    ["--json", "plan-next-report"], ["plan-next-report", "--json=true"], ["postgres", "--nextjs", "--json"],
     ["--postgres"], ["init", "--postgres"], ["where", "postgres"], ["postgres", "--demo"],
     ["--tanstack"], ["--nextjs", "postgres"], ["init", "--tanstack"], ["postgres", "--nextjs=true"],
     ["postgres", "--tanstack", "--tanstack"], ["postgres", "--nextjs", "--separate-state"],
@@ -718,6 +721,54 @@ test("plan-next-report checks a new route without loading the app or creating a 
   assert.equal(refused.status, 2);
   assert.equal(refused.stdout, "");
   assert.match(refused.stderr, /^REFUSED_APP_AMBIGUOUS\n/);
+});
+
+test("plan-next-report --json reports only the current package and never authorizes setup", (t) => {
+  const app = temp(t);
+  const command = ["plan-next-report", "--json"];
+  const inspect = (status) => {
+    const before = snapshot(app);
+    const result = run(app, command, root, "ignored stdin");
+    assert.deepEqual(snapshot(app), before);
+    assert.equal(result.status, status, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.doesNotMatch(result.stdout, /private-tenant|synthetic/);
+    const record = JSON.parse(result.stdout);
+    assert.equal(record.schemaVersion, 1);
+    assert.equal(record.ok, status === 0);
+    assert.equal(record.stop, true);
+    assert.equal(record.setupAuthorized, false);
+    assert.match(record.recovery, /do not submit again/i);
+    return record;
+  };
+
+  writeFileSync(join(app, "package.json"), "{}");
+  mkdirSync(join(app, "src/app/private-tenant"), { recursive: true });
+  writeFileSync(join(app, "next.config.mjs"), "throw Error('loaded app code')");
+  const fresh = inspect(0);
+  assert.equal(fresh.code, "PLAN_REPORTS");
+  assert.equal(fresh.layout, "src/app");
+  assert.equal(fresh.workerStatus, "missing");
+  assert.equal(fresh.nextStep, "REVIEW_BEFORE_SETUP");
+
+  mkdirSync(join(app, "src/app/reports"));
+  writeFileSync(join(app, "src/app/reports/page.tsx"), "throw Error('loaded page')");
+  mkdirSync(join(app, "postgres-worker/server"), { recursive: true });
+  writeFileSync(join(app, "postgres-worker/server/route.mjs"), "throw Error('loaded worker')");
+  writeFileSync(join(app, "postgres-worker/check-job-input.mjs"), "");
+  const page = inspect(0);
+  assert.equal(page.code, "PLAN_API_REPORTS");
+  assert.equal(page.reportPath, "/api/reports");
+  assert.equal(page.workerStatus, "existing");
+  assert.equal(page.nextStep, "REVIEW_EXISTING_WORKER");
+
+  mkdirSync(join(app, "app"));
+  const refused = inspect(2);
+  assert.equal(refused.code, "REFUSED_APP_AMBIGUOUS");
+  assert.equal(refused.layout, null);
+  assert.equal(refused.workerStatus, "unknown");
+  assert.equal(refused.nextStep, "REVIEW_BY_HAND");
+  assert.equal("route" in refused, false);
 });
 
 const fitArgs = ["postgres", "--nextjs", "--fit-app"];
