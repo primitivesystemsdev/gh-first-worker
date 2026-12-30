@@ -102,7 +102,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
       "node worker.mjs work-checked november 2026-11", "Older workers can use node worker.mjs work november",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
-      "gh first-worker plan-next-report", "It reads names only",
+      "gh first-worker plan-next-report", "It reads names only", "gh first-worker postgres --nextjs --fit-app",
       "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
       "gh first-worker postgres --report './bills.mts#buildReport'", "postgres-worker/README.md",
       "postgres-worker/", "never installs pg or connects to a database", "/api/reports in server/route.md",
@@ -152,6 +152,9 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["--postgres"], ["init", "--postgres"], ["where", "postgres"], ["postgres", "--demo"],
     ["--tanstack"], ["--nextjs", "postgres"], ["init", "--tanstack"], ["postgres", "--nextjs=true"],
     ["postgres", "--tanstack", "--tanstack"], ["postgres", "--nextjs", "--separate-state"],
+    ["--fit-app"], ["postgres", "--fit-app"], ["postgres", "--fit-app", "--nextjs"],
+    ["postgres", "--tanstack", "--fit-app"], ["plan-next-report", "--fit-app"],
+    ["postgres", "--nextjs", "--fit-app", "--fit-app"], ["postgres", "--nextjs", "--fit-app", "--separate-state"],
     ["postgres", "--tanstack", "--nextjs"], ["postgres", "--nextjs", "--tanstack"],
     ["postgres", "work"], ["postgres", "work-closed-month"], ["work-closed-month"],
     ["postgres", "--report"], ["postgres", "--report", "--nextjs"], ["postgres", "--report", spec],
@@ -715,6 +718,94 @@ test("plan-next-report checks a new route without loading the app or creating a 
   assert.equal(refused.status, 2);
   assert.equal(refused.stdout, "");
   assert.match(refused.stderr, /^REFUSED_APP_AMBIGUOUS\n/);
+});
+
+const fitArgs = ["postgres", "--nextjs", "--fit-app"];
+
+test("postgres --nextjs --fit-app fits only new inactive files and keeps the original page", (t) => {
+  for (const moved of [false, true]) {
+    const cwd = temp(t);
+    const app = moved ? "src/app" : "app";
+    const mount = moved ? "/api/reports" : "/reports";
+    mkdirSync(join(cwd, app), { recursive: true });
+    writeFileSync(join(cwd, "package.json"), "{}");
+    writeFileSync(join(cwd, "next.config.mjs"), "throw Error('app code ran')");
+    if (moved) {
+      mkdirSync(join(cwd, app, "reports"));
+      writeFileSync(join(cwd, app, "reports/page.tsx"), "existing page");
+    }
+    const before = snapshot(cwd);
+    const output = succeeded(run(cwd, fitArgs));
+    const route = app + mount + "/[[...path]]/route.ts";
+    const lib = moved ? "src/lib/" : "lib/";
+    for (const text of [route, app + "/NovemberReport.tsx", lib + "order-report.ts", lib + "report-access.ts",
+      "https://github.com/primitivesystemsdev/examples/blob/622cf6ce66734eadaa80f57eabc036e1dc14bde5/examples/next-postgres/README.md#connect-report-access",
+      "No app route was added", "original ID and month", "basePath", "reportOrigin", "authorizedReportOwner"]) {
+      assert.ok(output.includes(text), text);
+    }
+    assert.doesNotMatch(output, /work-closed-month|demo\.mjs submit|Reserve \/reports/);
+    const worker = join(cwd, "postgres-worker");
+    const dest = join(worker, "nextjs");
+    assert.equal(lstatSync(dest).mode & 0o777, 0o700);
+    assert.deepEqual(readdirSync(dest).sort(), ["NovemberReport.tsx.template", "client.ts.template", "route.ts.template"]);
+    const template = name => readFileSync(join(dest, name + ".template"), "utf8");
+    for (const name of readdirSync(dest)) assert.equal(lstatSync(join(dest, name)).mode & 0o777, 0o600);
+    const match = template("route.ts").match(/import \{ handleReportRequest \} from "([^"]+)"/);
+    assert.equal(resolve(cwd, dirname(route), match[1]), join(worker, "server/route.mjs"));
+    assert.ok(template("client.ts").includes(` = "${mount}";`));
+    assert.equal(template("route.ts").includes("handleReportRequest(request, owner, pool, reportPath)"), moved);
+    const saved = snapshot(cwd);
+    const retry = run(cwd, fitArgs);
+    assert.equal(retry.status, 2);
+    assert.match(retry.stderr, /^REFUSED_WORKER_EXISTS\n/);
+    assert.equal(retry.stdout, "");
+    assert.deepEqual(snapshot(cwd), saved);
+    rmSync(worker, { recursive: true });
+    assert.deepEqual(snapshot(cwd), before);
+  }
+});
+
+test("fitted setup stops before installation on a route conflict or worker link", (t) => {
+  const cwd = temp(t);
+  writeFileSync(join(cwd, "package.json"), "{}");
+  mkdirSync(join(cwd, "app/api/reports"), { recursive: true });
+  const refuse = code => {
+    const before = snapshot(cwd);
+    const result = run(cwd, fitArgs);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr.split("\n")[0], code);
+    assert.deepEqual(snapshot(cwd), before);
+  };
+  refuse("REFUSED_OCCUPIED");
+  rmSync(join(cwd, "app/api"), { recursive: true });
+  const other = temp(t);
+  symlinkSync(other, join(cwd, "postgres-worker"), "dir");
+  refuse("REFUSED_LINK");
+  assert.deepEqual(readdirSync(other), []);
+});
+
+test("fitted setup reports an incomplete install and never follows a substituted destination", (t) => {
+  const cwd = temp(t);
+  const other = temp(t);
+  mkdirSync(join(cwd, "app"));
+  writeFileSync(join(cwd, "package.json"), "{}");
+  const extension = temp(t);
+  cpSync(join(root, "gh-first-worker"), join(extension, "gh-first-worker"));
+  cpSync(join(root, "vendor/first-worker"), join(extension, "vendor/first-worker"), { recursive: true });
+  writeFileSync(join(extension, vendorEntry), `
+    import { symlinkSync } from "node:fs";
+    import assert from "node:assert/strict";
+    assert.deepEqual(process.argv.slice(2), ["--init", "--postgres"]);
+    assert.equal(process.env.GH_TOKEN, undefined);
+    symlinkSync(${JSON.stringify(other)}, "postgres-worker", "dir");
+  `);
+  const result = run(cwd, fitArgs, extension);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, "");
+  assert.match(result.stderr, /inactive templates are incomplete/);
+  assert.ok(lstatSync(join(cwd, "postgres-worker")).isSymbolicLink());
+  assert.deepEqual(readdirSync(other), []);
 });
 
 test("Next.js setup keeps a src/app dashboard and points both routes at the same worker", (t) => {

@@ -6,7 +6,7 @@ The [saved worker](first-worker/examples/function-worker.mjs) and [app trial](tr
 
 The [PostgreSQL client](first-worker/examples/next-postgres/client.ts) for Next.js and TanStack Start matches 0.69.1. It uses bracket access for JSON fields so apps can keep `noPropertyAccessFromIndexSignature` enabled.
 
-The [Next.js route planner](first-worker/examples/next-postgres/plan-route.mjs) comes from 0.70.0. Its archive also supplies both unchanged worker copies and the unchanged PostgreSQL client.
+The [Next.js route planner](first-worker/examples/next-postgres/plan-route.mjs) comes from 0.71.0. It fits the three inactive templates only for `postgres --nextjs --fit-app`. Both unchanged worker copies and the PostgreSQL client still come from the 0.70.0 archive.
 
 [check-preview.mjs](first-worker/examples/bring-a-job/check-preview.mjs) and the three remaining [try-app](try-app/examples/) files match 0.61.1. The checker verifies the original saved answer bytes for a terminal trial.
 
@@ -14,7 +14,7 @@ The [Next.js route planner](first-worker/examples/next-postgres/plan-route.mjs) 
 
 [size.mjs](first-worker/worker-pilot/size.mjs) and [log-trace.mjs](first-worker/worker-pilot/log-trace.mjs) match 0.68.0. They replay CSV timings, timed `try-app` results or completed attempts from a local timing log.
 
-[serve.mjs](first-worker/examples/own-function/serve.mjs) and the 12 [CSV setup](csv/) files match 0.63.0. The timeout instructions in new workers keep the path to a nested example. CSV setup checks for an existing starter or SQLite files before creating another directory. New CSV workers check the approved month with `work-checked ID YYYY-MM` before calculating or replaying a report. All six packages share the same [license](first-worker/LICENSE).
+[serve.mjs](first-worker/examples/own-function/serve.mjs) and the 12 [CSV setup](csv/) files match 0.63.0. The timeout instructions in new workers keep the path to a nested example. CSV setup checks for an existing starter or SQLite files before creating another directory. New CSV workers check the approved month with `work-checked ID YYYY-MM` before calculating or replaying a report. All seven packages share the same [license](first-worker/LICENSE).
 
 Use [gh-first-worker](../gh-first-worker) to check where a report can run, try a waiting worker, replay timings, check a function, create a project or compare a finished calculation with a local copy of a Primitive job. This subset omits the standalone CLI’s other modes, including its hosted demo. Some printed guides mention additional commands available through the full package.
 
@@ -22,7 +22,7 @@ For saved files, `check-text` also accepts the exact [v1.31.0 worker digest](htt
 
 ## Check against the packages
 
-Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz), [0.68.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.68.0.tgz), [0.70.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.70.0.tgz) and [0.63.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.63.0.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3, `sizing` to 0.68.0, `routes` to 0.70.0 and `csv` to 0.63.0. Check all six SHA-256 values and every included file in Bash.
+Use the reviewed archives or download [0.57.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.57.0.tgz), [0.61.1](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.1.tgz), [0.61.3](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.61.3.tgz), [0.68.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.68.0.tgz), [0.70.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.70.0.tgz) and [0.63.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.63.0.tgz) into a new temporary directory. From this repository's root, set `archive` to the absolute path of the 0.57.0 tarball, `trial` to 0.61.1, `comparison` to 0.61.3, `sizing` to 0.68.0, `routes` to 0.70.0 and `csv` to 0.63.0. Set `fit` to the absolute path of [0.71.0](https://registry.npmjs.org/@primitivesystemsdev/first-worker/-/first-worker-0.71.0.tgz). Check all seven SHA-256 values and every included file in Bash.
 
 ```bash
 (
@@ -33,13 +33,16 @@ test -n "$comparison"
 test -n "$sizing"
 test -n "$csv"
 test -n "$routes"
+test -n "$fit"
 printf '%s  %s\n' e0e2b9e2af85ea98603fa4ec66d3ed2d6a85b24f2b24e4fd768cadd2f1ccdb7b "$archive" | shasum -a 256 -c -
 printf '%s  %s\n' 938bdbf207c2b4f0c0efe561b8c9dc3df64257a0cd15efa0d150cd9ac05502ed "$trial" | shasum -a 256 -c -
 printf '%s  %s\n' 6f37b371a0066847b83a212de7d3a11429509f68eb419046b305cfc1401017a8 "$comparison" | shasum -a 256 -c -
 printf '%s  %s\n' 5380375268413d94c6aad0afae10bf2e1af6b9b4621febed0c123c86bc0f7860 "$sizing" | shasum -a 256 -c -
 printf '%s  %s\n' b6bad7897694b1b22b7ac9468d39a814ff43359aa9ac434eadf156fce3c8414b "$csv" | shasum -a 256 -c -
 printf '%s  %s\n' 4d0a17be34fd17303a42e471ac3d44dd20537034f332c5aa03ffc7e935c88167 "$routes" | shasum -a 256 -c -
+printf '%s  %s\n' 84c7e5b8af81c2f8efd98404bf5ae1ded9d8c2e649f912b78cf02c55564def7a "$fit" | shasum -a 256 -c -
 shasum -a 256 -c vendor/SHA256SUMS
+tar -xOf "$fit" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$routes" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$trial" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$comparison" package/LICENSE | cmp - vendor/first-worker/LICENSE
@@ -47,7 +50,8 @@ tar -xOf "$sizing" package/LICENSE | cmp - vendor/first-worker/LICENSE
 tar -xOf "$csv" package/LICENSE | cmp - vendor/first-worker/LICENSE
 while read -r digest file; do
   case "$file" in
-    vendor/first-worker/examples/next-postgres/client.ts|vendor/first-worker/examples/next-postgres/plan-route.mjs) source_archive="$routes" ;;
+    vendor/first-worker/examples/next-postgres/plan-route.mjs) source_archive="$fit" ;;
+    vendor/first-worker/examples/next-postgres/client.ts) source_archive="$routes" ;;
     vendor/first-worker/examples/function-worker.mjs|vendor/try-app/examples/function-worker.mjs) source_archive="$routes" ;;
     vendor/first-worker/examples/bring-a-job/check-preview.mjs|vendor/try-app/*) source_archive="$trial" ;;
     vendor/first-worker/examples/bring-a-job/check-entry.mjs|\

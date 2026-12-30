@@ -36,6 +36,11 @@ for (const cmd of spec.commands) {
       return flag;
     }));
     assert.deepEqual(positional, positions[name]);
+    // A second positional flag would also be offered after --report or --tanstack.
+    if (name === "postgres") {
+      assert.ok(lines.some(line => line.trim() === "gh first-worker postgres --nextjs --fit-app"));
+      assert.ok(fields.completion.positional[0].some(item => item.startsWith("--nextjs\t") && item.includes("--fit-app")));
+    }
     assert.deepEqual(fields, { parsing: "disabled", completion: { positional: fields.completion.positional } });
   } else if (name === "where") {
     description(fields.flags["--demo"]);

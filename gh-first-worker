@@ -17,6 +17,7 @@ const usage = `Usage:
   gh first-worker csv
   gh first-worker plan-next-report
   gh first-worker postgres [--tanstack | --nextjs]
+  gh first-worker postgres --nextjs --fit-app
   gh first-worker postgres --report './bills.mts#buildReport'
   gh first-worker init './src/report.ts#buildReport' [--name LABEL] [--separate-state]
   gh first-worker --init --from './src/report.mts#buildReport' --name LABEL [--separate-state]
@@ -50,6 +51,9 @@ or postgres --report for a query you supply.
 Before postgres --nextjs, run plan-next-report from the Next.js 16 app
 package. It reads names only. Review the route and imports before setup.
 On REFUSED_*, stop. Keep the original route and database for saved reports.
+For a new worker, postgres --nextjs --fit-app checks again and fits the
+inactive templates to app/ or src/app/ and /reports or /api/reports.
+Review rewrites and access checks before placing any files.
 
 Does a 90-second stock forecast fit a 10-second request? Simulate one run:
   printf '0,90000\\n' | gh first-worker size 10000 1
@@ -345,6 +349,78 @@ async function tryApp(entry, { spec, trusted, timing, timeoutMs }) {
   } catch {
     fail("Could not complete the app trial. Check the extension files before trying again.", 1);
   }
+}
+
+// Only this mode fits the inactive templates. Keep the original installer for
+// the base worker and never invoke it when the names-only planner refuses.
+async function fitNextApp(entry) {
+  const { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } = process.getBuiltinModule("node:fs");
+  const { join, dirname } = process.getBuiltinModule("node:path");
+  const { pathToFileURL } = process.getBuiltinModule("node:url");
+  const { spawnSync } = process.getBuiltinModule("node:child_process");
+  const folder = "postgres-worker";
+  const names = ["route.ts", "client.ts", "NovemberReport.tsx"];
+  let fit;
+  try {
+    const examples = dirname(entry);
+    const bundle = dirname(examples);
+    const next = join(examples, "next-postgres");
+    const server = join(examples, "postgres-worker");
+    const service = join(examples, "postgres-service");
+    for (const dir of [dirname(bundle), bundle, examples, next, server, service]) {
+      if (!lstatSync(dir).isDirectory()) throw Error();
+    }
+    const planner = join(next, "plan-route.mjs");
+    for (const file of [entry, planner, join(bundle, "LICENSE"), join(examples, "check-job-input.mjs"),
+      ...names.map(name => join(next, name)), ...[server, service].flatMap(dir => readdirSync(dir).map(name => join(dir, name)))]) {
+      if (!lstatSync(file).isFile()) throw Error();
+    }
+    const { fitNextReport } = await import(pathToFileURL(planner).href);
+    fit = fitNextReport(Object.fromEntries(names.map(name => [name, readFileSync(join(next, name), "utf8")])));
+    if (!fit.ok) return fail(fit.message.trimEnd(), 2);
+    if (lstatSync(folder, { throwIfNoEntry: false })) return fail("Keep the existing postgres-worker. Nothing was written.", 2);
+  } catch {
+    return fail("Could not check the app and extension files. Nothing was written.", 1);
+  }
+
+  // The installer uses exclusive mkdir. Silence its standalone submission steps.
+  const child = spawnSync(process.execPath, [entry, "--init", "--postgres"], { env: {}, stdio: "ignore" });
+  if (child.status !== 0) return fail("Setup did not finish. Inspect postgres-worker/ for partial files before retrying.", 1);
+  try {
+    if (!lstatSync(folder).isDirectory() || !lstatSync(join(folder, "server")).isDirectory() ||
+        !lstatSync(join(folder, "server/route.mjs")).isFile()) throw Error();
+    const dest = join(folder, "nextjs");
+    mkdirSync(dest, { mode: 0o700 });
+    for (const name of names) {
+      writeFileSync(join(dest, name + ".template"), fit.templates[name], { flag: "wx", mode: 0o600 });
+    }
+  } catch {
+    return fail("Worker setup ran but the inactive templates are incomplete. Inspect postgres-worker/ before use. Nothing was removed.", 1);
+  }
+
+  console.log(`Created postgres-worker/ with inactive templates for ${fit.reportPath}. No app route was added.
+Review basePath, trailingSlash, pageExtensions, redirects, rewrites and middleware or proxy.
+Keep existing files. Quote the route path in a shell.
+  postgres-worker/nextjs/route.ts.template -> ${fit.route}
+  postgres-worker/nextjs/client.ts.template -> ${fit.client}
+  postgres-worker/nextjs/NovemberReport.tsx.template -> ${fit.panel}
+
+Write ${fit.access} on the server. Export:
+  authorizedReportOwner  Check session, membership and permission on every request,
+                         including reads. Return a stable account and user key or null.
+                         Never take the owner from the browser.
+  reportOrigin           Trusted public origin without a trailing slash. Never use Host.
+                         Keep the POST origin check.
+  pool                   Server-side pg.Pool on the worker's primary database.
+
+Check offline with node --test postgres-worker/server/route.test.mjs
+Connect report access before copying templates
+  https://github.com/primitivesystemsdev/examples/blob/622cf6ce66734eadaa80f57eabc036e1dc14bde5/examples/next-postgres/README.md#connect-report-access
+Use pg and @types/pg. In postgres-worker/server/README.md use the "From the ZIP"
+shell block for the driver. Set up a disposable PostgreSQL 17 database through
+demo-orders.sql. Stop there. Submit only from the app. Run the worker separately.
+Lost a reply? Keep the original route and database. As the same user, leave the
+box unchecked and choose Check report with the original ID and month.`);
 }
 
 // Return the only argument lists the vendored CLI can receive, or undefined.
@@ -882,6 +958,7 @@ function main(args) {
   }
   const appTrial = args[0] === "try-app" ? appTrialArgs(args) : undefined;
   const trial = args[0] === "try" ? trialArgs(args) : undefined;
+  const fitApp = args.length === 3 && args[0] === "postgres" && args[1] === "--nextjs" && args[2] === "--fit-app";
   const planNext = args.length === 1 && args[0] === "plan-next-report";
   const childArgs = planNext ? [] : args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args[1] && !args[1].startsWith("-") &&
@@ -891,7 +968,7 @@ function main(args) {
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(args[1]) &&
     inputPath(args[2]) &&
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,123}\.(csv|txt)$/.test(args[3]);
-  if (!childArgs && !appTrial && !inspect && !verifyText) return fail(`Unsupported arguments.\n\n${usage}`, 2);
+  if (!childArgs && !fitApp && !appTrial && !inspect && !verifyText) return fail(`Unsupported arguments.\n\n${usage}`, 2);
   if (!supportedNode(process.versions.node)) {
     return fail(`Use Node 24.24+ on 24.x or 26.15.1+ on 26.x. You are running ${process.version}.`, 1);
   }
@@ -912,6 +989,7 @@ function main(args) {
   const entry = join(extension, "vendor", bundle, "examples",
     planNext ? "next-postgres/plan-route.mjs" : "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
+  if (fitApp) return fitNextApp(entry);
   if (appTrial) return tryApp(join(extension, "vendor", "try-app", "examples", "try-function.mjs"), appTrial);
   if (verifyText) {
     try { return checkText(dirname(entry), args); } catch {
