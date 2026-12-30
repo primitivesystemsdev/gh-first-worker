@@ -7,12 +7,13 @@ const spec = JSON.parse(read("./gh-first-worker.yaml"));
 
 // Only literal suggestions. Empty positions leave the caller's own values alone.
 const positions = {
+  confirm: [[], [], ["--default", "--name"]],
   init: [[], ["--name", "--separate-state"]],
   "plan-next-report": [["--json"]],
   postgres: [["--nextjs", "--report", "--tanstack"]],
   size: [[], [], ["--demo", "--timing-log", "--trial-arrivals"]],
 };
-const commands = ["check", "csv", "forecast", "init", "invoice", "plan-next-report", "postgres", "size", "try-app", "where"];
+const commands = ["check", "confirm", "csv", "forecast", "init", "invoice", "plan-next-report", "postgres", "size", "try-app", "where"];
 assert.deepEqual(spec.commands.map(c => c.name), commands);
 assert.equal(spec.name, "gh-first-worker");
 assert.deepEqual(Object.keys(spec).sort(), ["commands", "description", "name"]);
