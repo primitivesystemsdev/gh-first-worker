@@ -60,11 +60,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Fit the Next.js templates to your app](#nextjs-or-tanstack-start) with `--fit-app` on v1.34.0 or later.
 - Read one route review with `gh first-worker plan-next-report --json` on v1.35.0 or later.
 - [Check a saved request](#recover-a-saved-request) with `gh first-worker confirm` on v1.36.0 or later.
+- [Check an existing stage](#did-staging-finish) with `gh first-worker check-stage` on v1.37.0 or later.
 
-For a new install, first verify the [v1.36.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.36.0).
+For a new install, first verify the [v1.37.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.37.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.36.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.37.0
 gh first-worker --help
 ```
 
@@ -510,20 +511,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.36.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.37.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.36.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.37.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.36.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.37.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.36.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.37.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request. For [route groups](#check-a-function-in-a-nextjs-route-group), keep the literal brackets and parentheses.
 
@@ -747,6 +748,8 @@ Keep the file out of Git. Review untrusted CSV as plain text before opening it i
 
 Will your report give the same answer as a self-contained Primitive job? With [v1.6.0 or later](#install), `stage` copies a completed local job into a new folder. `compare` runs that copy on your machine and checks the answer. Neither command uploads anything or installs npm packages.
 
+**Already tried to stage?** [Check the existing review](#did-staging-finish) before creating anything else.
+
 Already have a result from `first-job-v2/`? [Select the named worker](#use-your-own-report) and skip the default example below.
 
 Create the invoice sample in a new private directory. If you finished `demo-1` in [two terminals](#try-an-invoice-in-two-terminals), return to that `invoice-worker/` and skip to `stage`.
@@ -778,7 +781,17 @@ gh first-worker stage demo-1 measure review < sample.json &&
 cat review/package.json review/comparison.json review/jobs/*
 ```
 
-Stop if staging fails. **Read every staged file before the next command.** It runs the staged TypeScript with your permissions, also without a sandbox.
+### Did staging finish?
+
+If you missed the reply, wait for staging to stop. If `gh first-worker --help` lists `check-stage`, check the existing directory from the original trusted app. Use the same ID, job name, folder, input bytes and any `--name` and `--timeout-seconds` options.
+
+```sh
+gh first-worker check-stage demo-1 measure review < sample.json
+```
+
+This runs the original worker's `confirm` and checks all five files without running the staged code or creating a copy. A match verifies the contents only. It can't tell which request created them or check imports. If staging failed or a needed check is unavailable or fails, keep the files and stop.
+
+**Read every staged file before comparing.** The next command runs the staged TypeScript with your permissions, also without a sandbox.
 
 ```sh
 gh first-worker compare review < sample.json
@@ -803,7 +816,7 @@ If your report imports a helper at runtime, keep the original code and queue tog
 
 - [Confirm the original worker](#recover-a-saved-request) before you stage. The example above selects `first-job/`. A temporary `gh first-worker try` run leaves no result to stage.
 - For an existing `first-job-v2/`, check that the `stage` usage line in `gh first-worker --help` shows `--name`. If it doesn't, stop. Use `gh first-worker stage demo-1 measure review --name v2 < sample.json` **instead of** the default command. Check that it reports `first-job-v2/`.
-- Review the files, then use `gh first-worker compare review < sample.json` for either choice. Give it the direct path to the folder you reviewed and the original bytes, even for a list. It checks the staged copy against the saved digest. A match can't tell you whether you chose the intended queue. Only `stage` accepts `--name`.
+- Review the files, then use `gh first-worker compare review < sample.json` for either choice. Give it the direct path to the folder you reviewed and the original bytes, even for a list. It checks the staged copy against the saved digest. A match can't tell you whether you chose the intended queue. Keep `--name` for `stage` and `check-stage`. Omit it for `compare`.
 - Keep the calculation in one self-contained `.ts` or `.mts` file. Use `.mts` in a CommonJS app. Use a plain JSON object or a list of numbers or matching flat records. With v1.16.0 or later you can also use short strings or booleans in lists. Keep one type per list, with 1–1,000 entries and 1–100 UTF-16 code units per string. The saved answer can be up to 64 KiB.
 - For more than the default 30 seconds, put `--timeout-seconds N` last in both commands. Use the same whole number from 30 to 3600 each time.
 - Keep the staged folder private and out of Git.

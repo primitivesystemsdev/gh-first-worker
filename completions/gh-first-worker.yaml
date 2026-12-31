@@ -4,6 +4,15 @@
   "commands": [
     {"name": "check", "description": "Check whether a TypeScript export can run on its own"},
     {
+      "name": "check-stage",
+      "description": "Check five files against the original completed job",
+      "parsing": "disabled",
+      "completion": {"positional": [[], [], [], [
+        "--name\tUse the original worker label",
+        "--timeout-seconds\tUse the reviewed timeout in seconds"
+      ]]}
+    },
+    {
       "name": "confirm",
       "description": "Check the original receipt without starting a job",
       "parsing": "disabled",
@@ -48,6 +57,15 @@
         "--demo\tReplay six sample reports",
         "--timing-log\tReplay completed attempts from NDJSON on stdin",
         "--trial-arrivals\tSupply one arrival time in ms per timed trial"
+      ]]}
+    },
+    {
+      "name": "stage",
+      "description": "Copy a completed job into a new review folder",
+      "parsing": "disabled",
+      "completion": {"positional": [[], [], [], [
+        "--name\tUse the original worker label",
+        "--timeout-seconds\tUse the reviewed timeout in seconds"
       ]]}
     },
     {"name": "try-app", "description": "Review an app entry and JSON input before running it"},

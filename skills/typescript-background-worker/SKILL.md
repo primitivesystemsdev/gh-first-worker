@@ -72,13 +72,14 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.34.0 | `postgres --nextjs --fit-app` |
 | v1.35.0 | `plan-next-report --json` |
 | v1.36.0 | `confirm ID INPUT.json` |
+| v1.37.0 | `check-stage` |
 
-Ask before matching a tag to a short ID via `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.36.0 --jq .sha`. Unclear source or version? Show entry and stop. Never remove or replace an extension unless asked.
+Ask before checking a tag against a short ID with `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.37.0 --jq .sha`. Show unclear entries and stop. Never remove or replace unless asked.
 
-If missing, show [v1.36.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.36.0) for review. Ask before download. Needs Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
+If missing, show [v1.37.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.37.0) for review. Ask before download. Needs Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.36.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.37.0
 ```
 
 ## Where can the report run?
@@ -311,25 +312,26 @@ gh first-worker check-text report-1 sample.json slow.csv --name latency
 
 ## Try a finished report as a Primitive job
 
-Use this only if the developer wants to test the calculation locally before choosing a host for a serverless app. A tiny calculation can stay in the request, and infrastructure that already works can stay in place.
+Try the calculation locally before choosing a serverless host. Keep quick work inline. Reuse a queue that fits.
 
-Before staging, confirm all of these.
+Before staging or checking a copy, verify these points.
 
-- The operator identified the original worker and disk. `first-job/` and `first-job-v2/` can both hold `demo-1` with identical input and different answers. **Stop if the folder is uncertain.**
-- [Confirm](#check-an-existing-job) shows `succeeded` for the reviewed synthetic sample in that queue. The temporary `try-1` left no saved result.
-- The source, worker and original `sample.json` are unchanged. The function is a repeatable calculation in one `.ts` or `.mts` file. Use a JSON object or a list of numbers or matching flat records. For lists of strings or booleans, require v1.16.0 or later and keep the original bytes. Each list needs 1–1,000 values of one type. Strings must be 1–100 UTF-16 code units. The result fits in 64 KiB.
-- `review` does not exist, even as a symlink. If it does, leave it alone and stop.
+- The operator knows the original disk and worker. Both `first-job/` and `first-job-v2/` may have `demo-1` with identical input and different answers. Stop if unsure.
+- [Confirm](#check-an-existing-job) shows `succeeded` in that queue for the synthetic sample. Temporary `try-1` saves nothing.
+- Keep the original worker, source and input bytes. Use a repeatable calculation in one `.ts` or `.mts` file with a JSON object or 1–1,000 numbers, matching flat records, strings or booleans of one type. Strings and booleans need v1.16.0+. Use 1–100 UTF-16 code units per string. Result limit 64 KiB.
 
-For named workers check `stage` in `gh first-worker --help`. Stop if `--name` is missing. Never drop the name. Despite stale v1.8.0 notes, `stage` accepts `--name`. On v1.16.0+, `init` accepts `--name LABEL` for a new worker. Never initialize to recover an existing request. Omit `--name` for `compare`.
+**Lost the staging reply?** Wait for writes to stop. Ask before reading. On v1.37.0+, change only `stage` to `check-stage` in the same command. Keep the label and timeout. It runs the trusted worker's `confirm`, never staged code. Stop on older versions or mismatch. A match checks contents only. Skip staging and review the five files.
 
-Review the source, selected `worker.mjs` and input together. Ask before creating a private `review/`. Staging runs that worker's `confirm` locally and copies the calculation without running it. Choose **one** command from the app root.
+Keep `--name` for named workers during staging and checks. Stop if `gh first-worker --help` lacks it. Omit it for `compare`. Never initialize for recovery.
+
+**New stage only.** Review source, `worker.mjs` and input. Ask before creating a private `review/`. Stop if it exists, even as a link. Staging runs `confirm` and copies the calculation without running it. From the app root choose one.
 
 | Confirmed folder | Minimum extension | Command for this example |
 | --- | --- | --- |
 | `first-job/` | v1.6.0 | `gh first-worker stage demo-1 measure review < sample.json` |
 | `first-job-v2/` | v1.8.0 | `gh first-worker stage demo-1 measure review --name v2 < sample.json` |
 
-Stop on staging failure or wrong folder. Read `review/package.json`, `review/comparison.json` and all three files under `review/jobs/`. Keep review files out of Git. `compare` checks the staged digest without opening either queue. Show the developer your findings and ask before running staged code with local permissions and no sandbox.
+Stop on error or wrong folder. Read `review/package.json`, `review/comparison.json` and all three files in `review/jobs/`. Keep them out of Git. `compare` checks the staged digest without opening queues. Share findings and ask before running staged code unsandboxed with local permissions.
 
 ```sh
 gh first-worker compare review < sample.json

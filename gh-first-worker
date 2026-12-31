@@ -27,6 +27,7 @@ const usage = `Usage:
   gh first-worker check-text ID INPUT.json OUTPUT.csv [--name LABEL]
   gh first-worker size DEADLINE_MS MAX_SLOTS [--demo | --trial-arrivals 0,0,... | --timing-log]
   gh first-worker stage COMPLETED_ID JOB_NAME NEW_DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
+  gh first-worker check-stage COMPLETED_ID JOB_NAME DIRECTORY [--name LABEL] [--timeout-seconds N] < sample.json
   gh first-worker compare DIRECTORY [--timeout-seconds N] < sample.json
   gh first-worker check-preview DIRECTORY VALIDATE_JSON PREVIEW_JSON [--timeout-seconds N] [--max-credit-micro-usd LIMIT [--development-project ID]]
   gh first-worker trial-settings SCRATCH RECORDS INPUT_FILE --max-credit-micro-usd LIMIT [--terminal]
@@ -212,7 +213,11 @@ Use trusted offline code and the original synthetic sample.json, byte for byte.
   stage    From the app root, choose first-job/ by default or use --name v2
            for first-job-v2/. This runs the selected worker.mjs confirm, then
            copies the calculation and a trial schema to a new private folder.
-           If interrupted, stop and inspect the partial folder before retrying.
+  check-stage  Lost the staging reply? Wait for stage to stop. Use the same
+           arguments and original input with check-stage. It runs the trusted
+           worker's confirm and checks all five files without running staged
+           code or writing a new copy. Stop on any mismatch. A match alone
+           cannot identify who created the folder. Review the files before use.
   compare  Review every staged file first. It runs the staged TypeScript with
            your permissions and checks the input, revision and saved answer.
            It reads the staged files, never the queue. Omit --name.
@@ -272,6 +277,7 @@ Needs macOS or Linux, and Node 24.24+ on 24.x or 26.15.1+ on 26.x.`;
 // Commands for trying a Primitive job locally, with their number of positional arguments.
 const jobCommands = new Map([
   ["stage", { flag: "--stage-job", count: 3 }],
+  ["check-stage", { flag: "--check-stage", count: 3 }],
   ["compare", { flag: "--compare-job", count: 1 }],
   ["check-preview", { flag: "--check-preview", count: 3 }],
   ["trial-settings", { flag: "--trial-settings", count: 3 }],
@@ -291,7 +297,7 @@ function jobArgs({ flag, count }, values) {
       option === "--max-credit-micro-usd" && validLimit(limit);
     return valid ? [flag, ...values] : undefined;
   }
-  if (flag === "--stage-job" && options[0] === "--name") {
+  if ((flag === "--stage-job" || flag === "--check-stage") && options[0] === "--name") {
     if (options.length < 2 || !workerLabel.test(options[1])) return;
     options.splice(0, 2);
   }
@@ -1011,8 +1017,10 @@ function main(args) {
   // Resolve from this file, never from cwd. gh links locally installed extensions.
   const extension = dirname(realpathSync(process.argv[1]));
   const bundle = args[0] === "csv" ? "csv" : "first-worker";
+  // The bundled stage module supports this read directly. Its CLI predates the flag.
+  const checkStage = args[0] === "check-stage";
   const entry = join(extension, "vendor", bundle, "examples",
-    planNext ? "next-postgres/plan-route.mjs" : "first-worker.mjs");
+    planNext ? "next-postgres/plan-route.mjs" : checkStage ? "bring-a-job/stage.mjs" : "first-worker.mjs");
   if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
   if (fitApp) return fitNextApp(entry);
   if (appTrial) return tryApp(join(extension, "vendor", "try-app", "examples", "try-function.mjs"), appTrial);
@@ -1058,7 +1066,7 @@ function main(args) {
     args[0] === "postgres" && args[1] === "--nextjs" ? nextGuide : undefined;
   const trialSizing = args[0] === "size" && args[3] === "--trial-arrivals";
   // The where and size demos ignore stdin. Only custom inputs need it.
-  const readsStdin = args[0] === "--check-input" || args[0] === "stage" || args[0] === "compare" ||
+  const readsStdin = args[0] === "--check-input" || args[0] === "stage" || checkStage || args[0] === "compare" ||
     (args[0] === "where" && args.length === 1) || (args[0] === "size" && args[3] !== "--demo");
   // The child keeps cwd but gets no tokens, NODE_OPTIONS or other settings.
   const child = spawnSync(process.execPath, [entry, ...childArgs], {
@@ -1082,12 +1090,13 @@ function main(args) {
     if (planNext) return fail(`The route check did not finish (${reason}).`, 1);
     if (args[0] === "where") return fail(`The placement check did not finish (${reason}).`, 1);
     if (args[0] === "size") return fail(`The simulation did not finish (${reason}).`, 1);
+    if (checkStage) return fail("The staging check did not finish. Keep the original files and stop.", 1);
     if (args[0] === "compare") return fail(`The comparison did not finish (${reason}).`, 1);
     if (args[0] === "check-preview") return fail(`The preview check did not finish (${reason}).`, 1);
     if (args[0] === "trial-settings") return fail(`The trial settings check did not finish (${reason}).`, 1);
     if (args[0] === "stage") {
       return fail(`Staging did not finish (${reason}). The new folder may be missing or incomplete. ` +
-        "Do not use it. Inspect it, then stage again with an unused folder name.", 1);
+        "Keep it. Run check-stage with the same arguments and input before using it.", 1);
     }
     return fail(`Setup did not finish (${reason}). Inspect any partial files before retrying.`, 1);
   }
