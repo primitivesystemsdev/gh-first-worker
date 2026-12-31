@@ -95,6 +95,12 @@ test("stage, compare and check a completed invoice", t => {
 
   const contents = () => ["comparison.json", "package.json", ...jobFiles].map(file => readFileSync(join(staged, file), "utf8"));
   const before = contents();
+  const verify = (directory, opts = {}) =>
+    run(extension, ["check-stage", "demo-1", job, directory], { cwd: app, input: sample, ...opts });
+  assert.match(verify(folder).stdout, /Match.*5 files/);
+  assert.equal(verify(folder, { input: changed, status: 1 }).stdout, "");
+  verify("missing", { status: 1 });
+  assert(!existsSync(join(app, "missing")));
   stage([], { status: 1 });
   assert.deepEqual(contents(), before);
 
@@ -110,6 +116,7 @@ test("stage, compare and check a completed invoice", t => {
 
   // An edit after the previews were saved makes both of them stale.
   appendFileSync(join(staged, "jobs/calculation.ts"), "// Edited later.\n");
+  assert.match(verify(folder, { status: 1 }).stderr, /jobs\/calculation\.ts/);
   const stale = check([], { status: 1 });
   assert.equal(stale.stdout, "");
   for (const label of ["VALIDATE_JSON", "PREVIEW_JSON"]) {
@@ -332,6 +339,11 @@ test("stage only the selected worker when two revisions share an ID and input", 
   const staged = join(app, folder);
   assert.equal(readFileSync(join(staged, "jobs/calculation.ts"), "utf8"), source);
   assert.equal(JSON.parse(readFileSync(join(staged, "comparison.json"))).resultSha256, selected.sha256);
+  // Recover a lost stage reply with the original label and timeout, before running the copy.
+  const verify = ["check-stage", "demo-1", job, folder];
+  run(extension, [...verify, ...limit], { ...args, status: 1 });
+  run(extension, [...verify, ...options], { ...args, status: 1 });
+  assert.match(run(extension, [...verify, ...options, ...limit], args).stdout, /Match.*first-job-v2/);
   assert.deepEqual(JSON.parse(compare(limit).stdout), matched);
   assert.deepEqual(JSON.parse(invoke("first-job", "confirm")), prior);
   assert.deepEqual(JSON.parse(invoke("first-job-v2", "confirm")), selected);
@@ -340,7 +352,8 @@ test("stage only the selected worker when two revisions share an ID and input", 
 const stageArgs = ["stage", "demo-1", job, "new review"];
 const compareArgs = ["compare", folder];
 const checkArgs = ["check-preview", folder, "validate.json", "preview.json"];
-const commands = [stageArgs, compareArgs, checkArgs];
+const checkStageArgs = stageArgs.with(0, "check-stage");
+const commands = [stageArgs, checkStageArgs, compareArgs, checkArgs];
 const trialArgs = ["trial-settings", "private scratch", "private records", "sample.json"];
 
 // Copy only the extension. The stub replaces the package, so no real mode can start.
@@ -358,6 +371,9 @@ function stubbed(t) {
     console.error("package stderr");
     process.exitCode = 7;
   `);
+  // The read-only stage entry point gets the same stream and argument checks.
+  mkdirSync(join(examples, "bring-a-job"));
+  writeFileSync(join(examples, "bring-a-job", "stage.mjs"), 'import "../first-worker.mjs";');
   // Set a variable inside the extension process to show that its child does not inherit it.
   const nodeFlags = ["--import", 'data:text/javascript,process.env.LEAK_CHECK=process.env.GH_TOKEN=process.env.JOBS_API_KEY="synthetic"'];
   return {
@@ -371,6 +387,7 @@ test("map each command to one package flag with its streams and exit code", t =>
   const timeouts = [[], [time, "30"], [time, "3600"]];
   for (const [command, flag, stdin, options] of [
     [stageArgs, "--stage-job", "original bytes\n", [...timeouts, ["--name", "v2"], ["--name", "v2", time, "60"]]],
+    [checkStageArgs, "--check-stage", "original bytes\n", [...timeouts, ["--name", "v2"], ["--name", "v2", time, "60"]]],
     [compareArgs, "--compare-job", "original bytes\n", timeouts],
     [checkArgs, "--check-preview", "", [
       [], [time, "30"], [cap, "0"], [time, "3600", cap, "9007199254740991"],
@@ -426,6 +443,7 @@ test("reject other arguments before starting the package", t => {
       ...command.slice(1).flatMap((_, index) => ["", "-x"].map(value => command.with(index + 1, value))),
       ...badEndings.map(ending => [...command, ...ending]),
     ]),
+    [...checkStageArgs, "--name"], [...checkStageArgs, time, "60", "--name", "v2"],
     [...stageArgs, "--name"], [...stageArgs, "--name", "v2", "--name", "v3"],
     [...stageArgs, time, "60", "--name", "v2"],
     ...["", "-v2", "../v2", "V2", "a".repeat(33)].map(label => [...stageArgs, "--name", label]),
