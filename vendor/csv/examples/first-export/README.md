@@ -18,6 +18,8 @@ node worker.mjs status november
 
 Check the ID and month (`november` and `2026-11` here). Stop if either differs or the read fails, even if the worker suggests saving a request. Don’t resubmit or create a new queue.
 
+If this folder lacks `save-csv.mjs` or `node worker.mjs --help` omits `work-checked`, skip to [Older workers](#older-workers).
+
 - For `pending`, check whether a worker is already running. If so, check status again later. Otherwise [finish just this request](#finish-the-work-in-another-process).
 - For `succeeded`, [save a verified copy](#save-the-finished-csv) with the original ID and month and an unused filename. The receipt alone doesn’t verify the CSV. Neither command runs a job.
 
@@ -45,7 +47,7 @@ With only November saved and no result yet, expect `{"pending":1,"completed":0}`
 
 ## Finish the work in another process
 
-From the original directory, use the ID and month you requested. `work-checked` verifies the saved month before calculating or returning a saved result. Stop on any error. If you’re returning to an older queue, check `node worker.mjs --help` first. If it omits `work-checked`, [use the older command](#older-workers).
+From the original directory, use the ID and month you requested. `work-checked` verifies the saved month before calculating or returning a saved result. Stop on any error. If you’re returning to an older queue, check `node worker.mjs --help` first. If it omits `work-checked`, [check the older worker](#older-workers).
 
 ```sh
 node worker.mjs work-checked november 2026-11 &&
@@ -57,7 +59,7 @@ The second worker finds a finished result. Both report 100,000 rows and 2,377,88
 
 ### Older workers
 
-Run `node worker.mjs status november` in the original folder. Only for a matching pending ID and month with no active worker, use `node worker.mjs work november`. Keep the original worker, inputs and queue together.
+Keep the original worker and database together. [Check the saved row before pickup and recover the CSV](https://github.com/primitivesystemsdev/examples/blob/5ca2f28a0d7e288153de7266b41136d20d22560d/docs/first-worker.md#save-a-csv-from-an-older-starter). First Worker versions before 0.50.0, including 0.1.1 from Claude Code Templates, can report `pending` when a restored row still holds CSV data but has lost its digest. Running `work` then overwrites the saved data.
 
 ## Save the finished CSV
 
@@ -79,6 +81,8 @@ try again after it succeeds. The save command never runs a job.
 
 ### Did the file save?
 
+Using smolagents? [Check the selected export](https://github.com/primitivesystemsdev/examples/blob/ce8bab07fa49b8b03393697b109f4f300c5cbb1c/examples/smolagents-export/README.md) without passing the path or rows to the model.
+
 If the terminal closed before you saw the receipt, stay in the same directory.
 Check `node save-csv.mjs --help`. If it lists `--check`, compare the file that
 might already be there with the original result.
@@ -95,8 +99,32 @@ If the file is missing, differs or your older worker lacks `--check`, use an
 unused name to save a verified copy. The save command refuses to replace even
 an empty file. See `--help` for filename rules and temporary file cleanup.
 
-To stream a completed result to another program, use
-`node worker.mjs csv november` and check its exit status.
+### Pipe a verified CSV
+
+To send a finished CSV to another program, check that
+`node save-csv.mjs --help` lists `--stdout`. This mode verifies the ID, original
+month, saved bytes, UTF-8 and SHA-256, then writes the exact CSV with no receipt.
+After a lost reply, repeating it never starts an export.
+
+In Bash or Zsh, this prints a digest only if the whole pipeline succeeds.
+
+```bash
+(
+  set -o pipefail
+  digest=$(
+    node save-csv.mjs --stdout november 2026-11 |
+      node -e 'process.stdin.pipe(require("node:crypto").createHash("sha256")).setEncoding("hex").pipe(process.stdout)'
+  ) && printf '%s\n' "$digest"
+)
+```
+
+Compare it with `sha256` from `node worker.mjs status november`. On a nonzero
+exit, discard any partial stream. This checks the stored bytes. It doesn't recompute the export or count rows.
+
+The shell opens redirection files before verification, so `> november.csv` can
+empty an existing file. Use the save command above for files, or if help omits
+`--stdout`. The older `node worker.mjs csv november` streams a completed result
+without checking its month or bytes.
 
 ## Find a request after the app stops
 

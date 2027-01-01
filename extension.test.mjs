@@ -100,7 +100,8 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "gh first-worker --check-input < sample.json",
       "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init '${spec}'`,
       "gh first-worker csv", "first-export/", "node worker.mjs status november",
-      "node worker.mjs work-checked november 2026-11", "Older workers can use node worker.mjs work november",
+      "node worker.mjs work-checked november 2026-11", "If it omits work-checked, stop.",
+      "https://github.com/primitivesystemsdev/examples/blob/0ce29e7ed5a92f4c15f442db94c3a0e7b4c6d3b3/docs/first-worker.md#save-a-csv-from-an-older-starter",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
       "gh first-worker plan-next-report", "It reads names only", "gh first-worker postgres --nextjs --fit-app",
       "gh first-worker plan-next-report --json",
@@ -130,6 +131,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "Do not submit again or guess the folder", "never the queue. Omit --name.", "hostedTrialIssue",
     ]) assert.ok(output.includes(text), text);
     assert.match(output, billsGuide);
+    assert.doesNotMatch(output, /node worker\.mjs work november/);
     assert.doesNotMatch(output, /extension omits/);
     assert.doesNotMatch(output, /CHILD STARTED/);
   }
