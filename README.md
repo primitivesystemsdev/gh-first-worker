@@ -658,6 +658,8 @@ For a longer trace, run `gh first-worker size 45000 2 < timings.csv`. Use elapse
 
 ### Replay a timing log
 
+**Which exports actually ran late?** [Save a CSV of missed deadlines](examples/slow-requests/README.md) from the same three timing fields and check it after a restart.
+
 Two reports arrive five seconds apart. Both customers get their results within 45 seconds. Would one worker have been enough? Use v1.30.0 or later. Check that `gh first-worker --help` lists `--timing-log`, then run this in Bash or Zsh. The shorter report finished first.
 
 ```sh

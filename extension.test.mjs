@@ -1746,6 +1746,70 @@ test("size the same CSV twice only after checking the expected rows", (t) => {
   }
 });
 
+test("report late exports in log order, excluding exact deadline matches", async () => {
+  const { lateExports } = await import("./examples/slow-requests/late-exports.mts");
+  const header = "line,wait_ms,run_ms,total_ms,late_by_ms\n";
+  const jobs = [
+    { arrivedAtMs: 12000, startedAtMs: 18000, finishedAtMs: 36000 },
+    { arrivedAtMs: 0, startedAtMs: 0, finishedAtMs: 24000 },
+  ];
+  assert.equal(lateExports({ deadlineMs: 24000, jobs }), header);
+  assert.equal(lateExports({ deadlineMs: 23999, jobs }), header + "1,6000,18000,24000,1\n2,0,24000,24000,1\n");
+  assert.throws(() => lateExports({ deadlineMs: 0, jobs }));
+});
+
+test("report late exports from a timing log, then check a saved copy after restart", (t) => {
+  const app = temp(t);
+  cpSync(join(root, "examples/slow-requests"), app, { recursive: true });
+  const log = readFileSync(join(app, "timings.ndjson"), "utf8");
+  const prepare = input => exec(process.execPath, ["late-exports.mts", "24000"], app, input);
+  const input = "late-input.json", id = "late-1", name = ["--name", "late"];
+  const worker = (...args) => exec(process.execPath, ["first-job-late/worker.mjs", ...args], app);
+  const confirm = () => run(app, ["confirm", id, input, ...name]);
+  const save = () => exec(process.execPath, ["first-job-late/save-text.mjs", id, input, "late.csv"], app);
+  const verify = () => run(app, ["check-text", id, input, "late.csv", ...name]);
+  const file = join(app, "late.csv");
+
+  const before = snapshot(app);
+  for (const invalid of [
+    log.replace("37000", "19000"), log.replace("19000", "11999"),
+    log.replace("19000", "19000.1"), log.replace("19000", "19000,\"startedAtMs\":19000"),
+    log.replace("19000", '19000,"owner":"private-name"'), log.replace("62000", "9007199254740992"),
+    log.trimEnd() + "\nnull\n", log.repeat(251),
+  ]) {
+    const result = prepare(invalid);
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.stderr + result.stdout, /private-name/);
+  }
+  assert.deepEqual(snapshot(app), before);
+
+  succeeded(prepare(log.replaceAll("\n", "\r\n")));
+  const saved = readFileSync(join(app, input), "utf8");
+  assert.equal(prepare(log.replace("19000", "18000")).status, 1);
+  assert.equal(readFileSync(join(app, input), "utf8"), saved);
+  succeeded(run(app, ["init", "./late-exports.mts#lateExports", ...name]));
+  assert.equal(JSON.parse(succeeded(worker("check-module"))).status, "loaded");
+  assert.equal(JSON.parse(succeeded(worker("request", id, "--input-file", input))).status, "pending");
+  assert.equal(JSON.parse(succeeded(confirm())).status, "pending");
+  assert.equal(JSON.parse(succeeded(worker("work-checked", id, "--input-file", input))).status, "succeeded");
+  assert.equal(JSON.parse(succeeded(confirm())).status, "succeeded");
+  succeeded(save());
+  const csv = "line,wait_ms,run_ms,total_ms,late_by_ms\n3,7000,18000,25000,1000\n4,0,25000,25000,1000\n";
+  assert.equal(readFileSync(file, "utf8"), csv);
+  const done = snapshot(app);
+  assert.equal(save().status, 1);
+  assert.equal(JSON.parse(succeeded(verify())).status, "verified");
+  assert.deepEqual(snapshot(app), done);
+  writeFileSync(join(app, input), saved + " ");
+  assert.equal(confirm().status, 1);
+  assert.equal(verify().status, 1);
+  writeFileSync(join(app, input), saved);
+  const damaged = csv.replace("7000", "7001");
+  writeFileSync(file, damaged);
+  assert.equal(verify().status, 1);
+  assert.equal(readFileSync(file, "utf8"), damaged);
+});
+
 test("size rejects invalid timings without echoing them or writing files", (t) => {
   const cwd = temp(t);
   for (const input of [
