@@ -72,7 +72,13 @@ export function orderReport(id: string, month: string) {
       signal?.throwIfAborted();
       if (!record(reply)) return unknown;
       const { status, headers } = response;
-      if (response.ok && headers.get("location") !== reportPath + "/" + id) return unknown;
+      if (response.ok) {
+        // A proxy may expand Location. Compare the exact receipt without following it.
+        const receipt = headers.get("location");
+        const path = reportPath + "/" + id;
+        const origin = globalThis.location?.origin;
+        if (receipt !== path && (!origin || origin === "null" || receipt !== origin + path)) return unknown;
+      }
       if (status === 202 && reply["status"] === "pending") return { status: "pending", retryAfter: headers.get("retry-after") };
       if (status === 200 && reply["status"] === "succeeded") return finished(reply["result"], month);
       if (status === 200 && reply["status"] === "failed") return { status: "failed" };

@@ -64,11 +64,12 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Check a saved request](#recover-a-saved-request) with `gh first-worker confirm` on v1.36.0 or later.
 - [Check an existing stage](#did-staging-finish) with `gh first-worker check-stage` on v1.37.0 or later.
 - [Check a saved CSV request](#check-a-saved-csv) with `gh first-worker check-csv` on v1.38.0 or later.
+- Use v1.39.0 or later for a reports page in a Next.js route group or an absolute receipt URL on the same origin.
 
-For a new install, first verify the [v1.38.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.38.0).
+For a new install, first verify the [v1.39.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.39.0).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.38.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.39.0
 gh first-worker --help
 ```
 
@@ -285,7 +286,9 @@ gh first-worker plan-next-report
 
 This reads names only. It does not load app code, write files or connect to PostgreSQL. `PLAN_REPORTS` uses `/reports`. `PLAN_API_REPORTS` keeps an existing reports page and suggests `/api/reports`. On `REFUSED_*` (exit 2), stop and check the conflict. Review `basePath`, rewrites, redirects, middleware or proxy, page extensions, trailing slashes and existing callers yourself.
 
-If help lists `gh first-worker plan-next-report --json`, use it for one review record. Check `ok`, `workerStatus` and `nextStep`. On a refusal or missing record, stop. A plan never authorizes setup. Keep the original worker and database for saved requests.
+**Have a route group?** With v1.39.0 or later, try a package with `src/app/(team)/reports/page.tsx` and `src/app/(team)/feed.xml/route.ts`. The group adds no URL segment. You should see `PLAN_API_REPORTS` and `/api/reports`. Keep both files. If another page also owns `/reports`, stop and resolve the conflict.
+
+If help lists `gh first-worker plan-next-report --json`, use it for one review record. Check `ok`, `workerStatus` and `nextStep`. On a refusal or missing record, stop. If you see `REVIEW_EXISTING_WORKER`, skip setup even on exit 0. A plan never authorizes setup. Keep the original worker and database for saved requests.
 
 **Fit the templates to this app (v1.34.0+).** After reviewing the plan, check that help lists this command. Run it once from the same package.
 
@@ -573,20 +576,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.38.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.39.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.38.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.39.0
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.38.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.39.0 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.38.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.39.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request. For [route groups](#check-a-function-in-a-nextjs-route-group), keep the literal brackets and parentheses.
 

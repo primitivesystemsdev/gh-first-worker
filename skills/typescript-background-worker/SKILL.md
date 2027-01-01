@@ -74,13 +74,14 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.36.0 | `confirm ID INPUT.json` |
 | v1.37.0 | `check-stage` |
 | v1.38.0 | `check-csv ID YYYY-MM` |
+| v1.39.0 | Grouped Next.js pages, same-origin absolute receipts |
 
-Ask before checking a tag against a short ID with `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.38.0 --jq .sha`. Show unclear entries and stop. Never remove or replace unless asked.
+Ask before matching a short ID to `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.39.0 --jq .sha`. If unclear, show entries and stop. Never replace or remove unless asked.
 
-If missing, show [v1.38.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.38.0) for review. Ask before download. Needs Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
+If missing, show [v1.39.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.39.0) for review. Ask before downloading. Let the developer sign in. Requires Git and GitHub only.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.38.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.39.0
 ```
 
 ## Where can the report run?
@@ -103,7 +104,7 @@ For the [Next.js overdue bills example](https://github.com/primitivesystemsdev/e
 
 For `database_queue`, require a shared PostgreSQL primary and `postgres` in help. With approval choose one.
 
-- [Next.js 16 TypeScript](https://github.com/primitivesystemsdev/examples/blob/622cf6ce66734eadaa80f57eabc036e1dc14bde5/examples/next-postgres/README.md#add-one-app-router-route). If listed, run `gh first-worker plan-next-report` first. On v1.35.0+ add `--json` for one record. Stop on `REFUSED_*`, missing output or errors. Plans never authorize setup. Review rewrites and basePath. On v1.34.0+ use `gh first-worker postgres --nextjs --fit-app` for fitted templates. For manual setup use `gh first-worker postgres --nextjs` instead.
+- [Next.js 16 TypeScript](https://github.com/primitivesystemsdev/examples/blob/622cf6ce66734eadaa80f57eabc036e1dc14bde5/examples/next-postgres/README.md#add-one-app-router-route). Run `gh first-worker plan-next-report` first (`--json` on v1.35.0+). Stop on errors, missing output, `REFUSED_*` or an existing worker. Review rewrites and basePath. Ask before `gh first-worker postgres --nextjs` (manual) or adding `--fit-app` (v1.34.0+).
 - For a [TanStack Start app with `src/routes/`](https://github.com/primitivesystemsdev/examples/blob/503fce7264a70ebcbb3bd9dbe4972d5ca449b528/examples/tanstack-postgres/README.md), use `gh first-worker postgres --tanstack`.
 - For the standalone demo, run `gh first-worker postgres` in a fresh private folder.
 
