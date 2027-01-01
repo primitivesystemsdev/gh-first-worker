@@ -15,6 +15,7 @@ const usage = `Usage:
   gh first-worker invoice [--vscode]
   gh first-worker forecast
   gh first-worker csv
+  gh first-worker check-csv ID YYYY-MM
   gh first-worker plan-next-report
   gh first-worker plan-next-report --json
   gh first-worker postgres [--tanstack | --nextjs]
@@ -150,14 +151,17 @@ The --init --from form printed by a worker requires --name and an unused label.
 It creates a separate worker. Keep the original directory for saved requests.
 Use stage and compare for --stage-job and --compare-job.
 
-Lost a CSV reply? Skip setup. Use the original first-export/ directory, ID, month and
-filename. For the November sample, run
-  node worker.mjs status november
-Never repeat work-next to recover a reply. Stop on an error or a different
-ID or month. Check node worker.mjs --help. If it omits work-checked, stop.
-After a partial restore, pending can hide a saved CSV. Check the row first.
+Lost a CSV reply? Skip setup. Stop writers first. In the original first-export/
+directory, check the exact ID and month without loading the local worker.
+  gh first-worker check-csv november 2026-11
+Expect pending or succeeded. The check verifies finished bytes and SHA-256
+inside SQLite. It cannot detect a running worker or verify a separate file.
+On error, stop and keep the files together.
+Never repeat work-next. If restored or unsure of the history, stop on pending.
+A restore that lost all four result fields looks like a new request.
+After review, run node worker.mjs --help. If it omits work-checked, stop.
   https://github.com/primitivesystemsdev/examples/blob/0ce29e7ed5a92f4c15f442db94c3a0e7b4c6d3b3/docs/first-worker.md#save-a-csv-from-an-older-starter
-With work-checked, finish the pending sample only if no worker is running.
+Only finish a pending sample on the intact original with no worker running.
   node worker.mjs work-checked november 2026-11
 After success, compare an existing copy with the saved bytes.
   node save-csv.mjs --check november 2026-11 november.csv
@@ -284,6 +288,7 @@ const jobCommands = new Map([
   ["trial-settings", { flag: "--trial-settings", count: 3 }],
 ]);
 
+const requestId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const workerLabel = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const validLimit = text => /^(?:0|[1-9]\d{0,15})$/.test(text) && Number.isSafeInteger(Number(text));
 
@@ -449,6 +454,8 @@ function vendorArgs(args) {
   if (args.length === 2 && command === "invoice" && args[1] === "--vscode") return ["--init", "--example"];
   if (args.length === 1 && command === "forecast") return ["--init", "--forecast"];
   if (args.length === 1 && command === "csv") return ["--init"];
+  if (command === "check-csv" && args.length === 3 && requestId.test(args[1]) &&
+      /^\d{4}-(?:0[1-9]|1[0-2])$/.test(args[2])) return args.slice(1);
   if (args.length === 1 && command === "postgres") return ["--init", "--postgres"];
   if (args.length === 2 && command === "postgres" && ["--tanstack", "--nextjs"].includes(args[1])) {
     return ["--init", "--postgres", args[1]];
@@ -993,7 +1000,7 @@ function main(args) {
   const childArgs = planNext ? args.slice(1) : args[0] === "try" ? trial?.checkArgs : vendorArgs(args);
   const inspect = args[0] === "inspect-trial" && args[1] && !args[1].startsWith("-") &&
     (args.length === 2 || (args.length === 4 && args[2] === "--expect-review" && /^[0-9a-f]{64}$/.test(args[3])));
-  const receiptArgs = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(args[1]) && inputPath(args[2]);
+  const receiptArgs = requestId.test(args[1]) && inputPath(args[2]);
   const confirm = args[0] === "confirm" && receiptArgs &&
     ((args.length === 4 && args[3] === "--default") ||
      (args.length === 5 && args[3] === "--name" && workerLabel.test(args[4])));
@@ -1017,12 +1024,15 @@ function main(args) {
 
   // Resolve from this file, never from cwd. gh links locally installed extensions.
   const extension = dirname(realpathSync(process.argv[1]));
-  const bundle = args[0] === "csv" ? "csv" : "first-worker";
+  const checkCsv = args[0] === "check-csv";
+  const bundle = args[0] === "csv" || checkCsv ? "csv" : "first-worker";
   // The bundled stage module supports this read directly. Its CLI predates the flag.
   const checkStage = args[0] === "check-stage";
   const entry = join(extension, "vendor", bundle, "examples",
+    checkCsv ? "first-export/check-csv.mjs" :
     planNext ? "next-postgres/plan-route.mjs" : checkStage ? "bring-a-job/stage.mjs" : "first-worker.mjs");
-  if (!existsSync(entry)) return fail("The vendored worker is missing. Reinstall this extension.", 1);
+  if (!existsSync(entry)) return fail(checkCsv ? "The bundled CSV checker is missing. Keep the original files and stop." :
+    "The vendored worker is missing. Reinstall this extension.", 1);
   if (fitApp) return fitNextApp(entry);
   if (appTrial) return tryApp(join(extension, "vendor", "try-app", "examples", "try-function.mjs"), appTrial);
   if (confirm || verifyText) {
@@ -1091,6 +1101,7 @@ function main(args) {
     if (planNext) return fail(`The route check did not finish (${reason}).`, 1);
     if (args[0] === "where") return fail(`The placement check did not finish (${reason}).`, 1);
     if (args[0] === "size") return fail(`The simulation did not finish (${reason}).`, 1);
+    if (checkCsv) return fail("The CSV check did not finish. Keep the original files and stop.", 1);
     if (checkStage) return fail("The staging check did not finish. Keep the original files and stop.", 1);
     if (args[0] === "compare") return fail(`The comparison did not finish (${reason}).`, 1);
     if (args[0] === "check-preview") return fail(`The preview check did not finish (${reason}).`, 1);

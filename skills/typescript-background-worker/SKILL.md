@@ -73,13 +73,14 @@ This guide installs no worker. On macOS or Linux, check `node --version` for 24.
 | v1.35.0 | `plan-next-report --json` |
 | v1.36.0 | `confirm ID INPUT.json` |
 | v1.37.0 | `check-stage` |
+| v1.38.0 | `check-csv ID YYYY-MM` |
 
-Ask before checking a tag against a short ID with `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.37.1 --jq .sha`. Show unclear entries and stop. Never remove or replace unless asked.
+Ask before checking a tag against a short ID with `gh api repos/primitivesystemsdev/gh-first-worker/commits/v1.38.0 --jq .sha`. Show unclear entries and stop. Never remove or replace unless asked.
 
-If missing, show [v1.37.1](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.37.1) for review. Ask before download. Needs Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
+If missing, show [v1.38.0](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.38.0) for review. Ask before download. Needs Git and GitHub. Let the developer sign in. No npm or Primitive account needed.
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.37.1
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.38.0
 ```
 
 ## Where can the report run?
@@ -369,11 +370,11 @@ With v1.12.0+ and separate permission, `check-preview` can check a saved develop
 
 ## Check an existing job
 
-Ask to read the original `first-export/` folder. Never repeat `work-next` to recover a reply. Use the saved ID, e.g. `node worker.mjs status november`. Stop on error or a different ID or month.
+Ask to read the original `first-export/` folder. Stop writers first. Never repeat `work-next` to recover a reply. On v1.38.0+, run `gh first-worker check-csv november 2026-11` with the saved ID and month. This reads SQLite without loading starter code. Stop on error or any status except `pending` or `succeeded`.
 
-Read `node worker.mjs --help`. If it omits `work-checked`, skip the remaining CSV steps here and follow the [older worker guide](https://github.com/primitivesystemsdev/examples/blob/0ce29e7ed5a92f4c15f442db94c3a0e7b4c6d3b3/docs/first-worker.md#save-a-csv-from-an-older-starter). Check all four saved fields before pickup. A partial restore can show `pending` with CSV data still present. Stop if you can’t verify the row.
+Older extension or worker without `work-checked`? Follow the [older worker guide](https://github.com/primitivesystemsdev/examples/blob/0ce29e7ed5a92f4c15f442db94c3a0e7b4c6d3b3/docs/first-worker.md#save-a-csv-from-an-older-starter) instead. A restored or uncertain queue can lose all four result fields and look pending. Never pick up such a request.
 
-For `pending` with `work-checked` and no active worker, ask before pickup. Use `node worker.mjs work-checked november 2026-11` with the approved ID and month. Never drop the month after a failed check. Check status again.
+For `pending` on the intact original, review `node worker.mjs --help`. With `work-checked` and no active worker, ask before pickup. Use `node worker.mjs work-checked november 2026-11` with the approved ID and month. Never drop the month. Check again.
 
 Lost the save reply after success? If `node save-csv.mjs --help` lists `--check`, use the original details, e.g. `node save-csv.mjs --check november 2026-11 november.csv`. Only `verified` confirms the bytes. Leave the file alone.
 

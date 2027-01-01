@@ -99,7 +99,9 @@ test("help and bad syntax start no child and write nothing", (t) => {
     for (const text of [
       "gh first-worker --check-input < sample.json",
       "gh first-worker invoice [--vscode]", "invoice-worker/.vscode/tasks.json", "gh first-worker forecast", `gh first-worker init '${spec}'`,
-      "gh first-worker csv", "first-export/", "node worker.mjs status november",
+      "gh first-worker csv", "first-export/", "gh first-worker check-csv ID YYYY-MM",
+      "gh first-worker check-csv november 2026-11", "Stop writers first.",
+      "If restored or unsure of the history, stop on pending.",
       "node worker.mjs work-checked november 2026-11", "If it omits work-checked, stop.",
       "https://github.com/primitivesystemsdev/examples/blob/0ce29e7ed5a92f4c15f442db94c3a0e7b4c6d3b3/docs/first-worker.md#save-a-csv-from-an-older-starter",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
@@ -155,6 +157,9 @@ test("help and bad syntax start no child and write nothing", (t) => {
     ["where", "--run-free-sample"], ["where", "--demo", "--init"], ["where", "--separate-state"],
     ["where", "--vscode"], ["where", "--wait"], ["where", "facts.json"], ["demo", "where"],
     ["invoice", "--run-free-sample"], ["invoice", "--separate-state"], ["invoice", "forecast"],
+    ["check-csv"], ["check-csv", "november"], ["check-csv", "../id", "2026-11"],
+    ["check-csv", "--vscode", "2026-11"], ["check-csv", "november", "2026-13"],
+    ["check-csv", "november", "2026-11", "--run"], ["--check-csv", "november", "2026-11"],
     ["--csv"], ["csv", "--check"], ["csv", "work-next"], ["csv", "--run-free-sample"], ["csv", "other-directory"],
     ["plan-next-report", "--nextjs"], ["plan-next-report", "."], ["postgres", "--plan-next-report"],
     ["plan-next-report", "--json", "--fit-app"], ["plan-next-report", "--json", "--json"],
@@ -475,6 +480,50 @@ test("csv leaves an incomplete restore alone", t => {
   assert.doesNotMatch(result.stderr, /node worker/);
   assert.deepEqual(readdirSync(app), ["first-export.sqlite-wal"]);
   assert.equal(readFileSync(join(app, "first-export.sqlite-wal"), "utf8"), "keep");
+});
+
+test("check-csv reads only the requested row without loading starter code or changing files", t => {
+  const cwd = temp(t);
+  const file = join(cwd, "first-export.sqlite");
+  const check = (id, month = "2026-11") => run(cwd, ["check-csv", id, month]);
+  assert.equal(check("november").status, 1);
+  assert.deepEqual(readdirSync(cwd), []);
+
+  for (const name of ["worker.mjs", "check-csv.mjs", "save-csv.mjs"]) {
+    writeFileSync(join(cwd, name), 'throw Error("Local code ran");');
+  }
+  const csv = "item,count\r\ncafé,7\r\n";
+  writeFileSync(join(cwd, "november.csv"), "separate copy");
+  const db = new DatabaseSync(file);
+  try {
+    db.exec(`CREATE TABLE exports (id TEXT PRIMARY KEY, month TEXT NOT NULL,
+      rows INTEGER, bytes INTEGER, sha256 TEXT, csv TEXT)`);
+    const insert = db.prepare("INSERT INTO exports VALUES (?, '2026-11', ?, ?, ?, ?)");
+    insert.run("waiting", null, null, null, null);
+    insert.run("november", 1, Buffer.byteLength(csv), hash("sha256", csv), csv);
+    insert.run("partial", 1, Buffer.byteLength(csv), null, csv);
+    insert.run("changed", 1, Buffer.byteLength(csv), "0".repeat(64), csv);
+  } finally { db.close(); }
+
+  const before = readFileSync(file);
+  const files = readdirSync(cwd);
+  assert.equal(succeeded(check("waiting")), '{"status":"pending"}\n');
+  assert.equal(succeeded(check("november")), '{"status":"succeeded"}\n');
+  for (const [id, month, message] of [
+    ["November", "2026-11", /Expected one request/],
+    ["november", "2026-12", /month does not match/],
+    ["partial", "2026-11", /inconsistent CSV/],
+    ["changed", "2026-11", /inconsistent CSV/],
+  ]) {
+    const result = check(id, month);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, message);
+    assert.doesNotMatch(result.stderr, /café|Local code ran/);
+  }
+  assert.deepEqual(readdirSync(cwd), files);
+  assert.deepEqual(readFileSync(file), before);
+  assert.equal(readFileSync(join(cwd, "november.csv"), "utf8"), "separate copy");
 });
 
 test("csv checks the original month before finishing or replaying a named request", t => {
