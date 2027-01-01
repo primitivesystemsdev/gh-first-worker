@@ -106,7 +106,7 @@ test("help and bad syntax start no child and write nothing", (t) => {
       "https://github.com/primitivesystemsdev/examples/blob/0ce29e7ed5a92f4c15f442db94c3a0e7b4c6d3b3/docs/first-worker.md#save-a-csv-from-an-older-starter",
       "node save-csv.mjs --check november 2026-11 november.csv", "Never repeat work-next",
       "gh first-worker plan-next-report", "It reads names only", "gh first-worker postgres --nextjs --fit-app",
-      "gh first-worker plan-next-report --json",
+      "gh first-worker plan-next-report --json", "app/(team)/reports/", "app/(team)/feed.xml/route.ts",
       "gh first-worker postgres [--tanstack | --nextjs]", "These templates stay inactive",
       "gh first-worker postgres --report './bills.mts#buildReport'", "postgres-worker/README.md",
       "postgres-worker/", "never installs pg or connects to a database", "/api/reports in server/route.md",
@@ -830,21 +830,40 @@ test("plan-next-report --json reports only the current package and never authori
 const fitArgs = ["postgres", "--nextjs", "--fit-app"];
 
 test("postgres --nextjs --fit-app fits only new inactive files and keeps the original page", (t) => {
-  for (const moved of [false, true]) {
+  for (const [app, page] of [
+    ["app", null], ["src/app", "reports"], ["app", "(team)/reports"], ["src/app", "(team)/reports"],
+  ]) {
     const cwd = temp(t);
-    const app = moved ? "src/app" : "app";
+    const moved = page !== null;
     const mount = moved ? "/api/reports" : "/reports";
     mkdirSync(join(cwd, app), { recursive: true });
     writeFileSync(join(cwd, "package.json"), "{}");
     writeFileSync(join(cwd, "next.config.mjs"), "throw Error('app code ran')");
     if (moved) {
-      mkdirSync(join(cwd, app, "reports"));
-      writeFileSync(join(cwd, app, "reports/page.tsx"), "existing page");
+      mkdirSync(join(cwd, app, page), { recursive: true });
+      writeFileSync(join(cwd, app, page, "page.tsx"), "existing page");
     }
-    const before = snapshot(cwd);
-    const output = succeeded(run(cwd, fitArgs));
+    if (page === "(team)/reports") {
+      mkdirSync(join(cwd, app, "(team)/feed.xml"));
+      writeFileSync(join(cwd, app, "(team)/feed.xml/route.ts"), "throw Error('feed code ran')");
+    }
     const route = app + mount + "/[[...path]]/route.ts";
-    const lib = moved ? "src/lib/" : "lib/";
+    const lib = app === "src/app" ? "src/lib/" : "lib/";
+    const review = (status, step) => {
+      const plan = JSON.parse(succeeded(run(cwd, ["plan-next-report", "--json"])));
+      assert.equal(plan.route, route);
+      assert.equal(plan.reportPath, mount);
+      assert.equal(plan.client, lib + "order-report.ts");
+      assert.equal(plan.workerStatus, status);
+      assert.equal(plan.nextStep, step);
+      assert.equal(plan.stop, true);
+      assert.equal(plan.setupAuthorized, false);
+    };
+    const before = snapshot(cwd);
+    assert.ok(succeeded(run(cwd, ["plan-next-report"])).includes(route));
+    review("missing", "REVIEW_BEFORE_SETUP");
+    assert.deepEqual(snapshot(cwd), before);
+    const output = succeeded(run(cwd, fitArgs));
     for (const text of [route, app + "/NovemberReport.tsx", lib + "order-report.ts", lib + "report-access.ts",
       "https://github.com/primitivesystemsdev/examples/blob/622cf6ce66734eadaa80f57eabc036e1dc14bde5/examples/next-postgres/README.md#connect-report-access",
       "No app route was added", "original ID and month", "basePath", "reportOrigin", "authorizedReportOwner"]) {
@@ -862,12 +881,37 @@ test("postgres --nextjs --fit-app fits only new inactive files and keeps the ori
     assert.ok(template("client.ts").includes(` = "${mount}";`));
     assert.equal(template("route.ts").includes("handleReportRequest(request, owner, pool, reportPath)"), moved);
     const saved = snapshot(cwd);
+    review("existing", "REVIEW_EXISTING_WORKER");
     const retry = run(cwd, fitArgs);
     assert.equal(retry.status, 2);
     assert.match(retry.stderr, /^REFUSED_WORKER_EXISTS\n/);
     assert.equal(retry.stdout, "");
     assert.deepEqual(snapshot(cwd), saved);
     rmSync(worker, { recursive: true });
+    assert.deepEqual(snapshot(cwd), before);
+  }
+});
+
+test("plan-next-report and fitted setup refuse ambiguous grouped pages without writing", (t) => {
+  for (const conflict of ["reports/page.tsx", "(other)/reports/page.tsx", "(team)/reports/route.ts",
+    "(team)/api.json/route.ts", "(team)/reports.xml/route.ts", "(team)/[slug]/page.tsx"]) {
+    const cwd = temp(t);
+    writeFileSync(join(cwd, "package.json"), "{}");
+    for (const path of ["(team)/reports/page.tsx", "(team)/feed.xml/route.ts", conflict]) {
+      mkdirSync(join(cwd, "app", dirname(path)), { recursive: true });
+      writeFileSync(join(cwd, "app", path), "throw Error('app code ran')");
+    }
+    const before = snapshot(cwd);
+    const result = run(cwd, ["plan-next-report", "--json"]);
+    assert.equal(result.status, 2, conflict);
+    const plan = JSON.parse(result.stdout);
+    assert.equal(plan.code, "REFUSED_UNCERTAIN_ROUTE");
+    assert.equal(plan.setupAuthorized, false);
+    assert.equal("route" in plan, false);
+    const fit = run(cwd, fitArgs);
+    assert.equal(fit.status, 2, conflict);
+    assert.equal(fit.stdout, "");
+    assert.match(fit.stderr, /^REFUSED_UNCERTAIN_ROUTE\n/);
     assert.deepEqual(snapshot(cwd), before);
   }
 });
@@ -942,6 +986,31 @@ test("Next.js setup keeps a src/app dashboard and points both routes at the same
   assert.deepEqual(snapshot(app), saved);
   rmSync(join(app, "postgres-worker"), { recursive: true });
   assert.deepEqual(snapshot(app), before);
+});
+
+test("the shared client accepts only the exact receipt path or its same-origin URL", async (t) => {
+  const { orderReport } = await import("./vendor/first-worker/examples/next-postgres/client.ts");
+  const origin = "https://app.example";
+  const path = "/reports/november";
+  let receipt = origin + path;
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ status: "pending" }, { status: 202, headers: { location: receipt } }));
+  const report = orderReport("november", "2026-11");
+  assert.equal((await report.confirm()).status, "unknown");
+  Object.defineProperty(globalThis, "location", { configurable: true, value: { origin } });
+  t.after(() => { delete globalThis.location; });
+  for (const [location, expected] of [
+    [path, "pending"], [origin + path, "pending"], ["https://other.example" + path, "unknown"],
+    [origin + path + "-old", "unknown"], [origin + path + "?retry", "unknown"],
+  ]) {
+    receipt = location;
+    assert.equal((await report.confirm()).status, expected, location);
+  }
+  assert.equal(fetch.mock.calls.length, 6);
+  for (const { arguments: [url, options] } of fetch.mock.calls) {
+    assert.equal(url, "/reports/requests/confirm");
+    assert.equal(options.redirect, "error");
+  }
 });
 
 test("both clients confirm a lost save on /api/reports without a second insert", async (t) => {

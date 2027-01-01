@@ -54,6 +54,8 @@ or postgres --report for a query you supply.
 
 Before postgres --nextjs, run plan-next-report from the Next.js 16 app
 package. It reads names only. Review the route and imports before setup.
+If app/(team)/reports/ contains only page.tsx, the plan can suggest
+/api/reports even when app/(team)/feed.xml/route.ts exists.
 Add --json for one review record. Even a successful plan requires you to stop.
 On REFUSED_*, stop. Keep the original route and database for saved reports.
 For a new worker, postgres --nextjs --fit-app checks again and fits the
