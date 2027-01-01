@@ -1,5 +1,7 @@
 # Add a background worker with GitHub CLI
 
+No queue yet? [Save a TypeScript job, close the terminal and finish it in a new one](#keep-your-first-typescript-job).
+
 Where should a 90-second report run if the request times out after 10? [Check before setup](#where-should-a-report-run) with [v1.9.0 or later](#install). The demo assumes persistent disk. If your app has only temporary storage, [try a stock forecast on your own machine](#check-a-stock-forecast).
 
 ```sh
@@ -8,7 +10,7 @@ gh first-worker where --demo
 
 Can a report finish after the app exits? [Try one invoice](#try-one-job) or [test your own TypeScript function](#try-your-function-before-setup). Both use a temporary queue and run offline after installation.
 
-Does the report import a helper? [Test it from the app](#try-a-report-with-local-imports). For a 90-second calculation, [set a limit for one trial](#try-a-90-second-report). To keep the result or compare it with a staged job, [use a persistent worker](#use-your-own-function).
+Does the report import a helper? [Test it from the app](#try-a-report-with-local-imports). For a 90-second calculation, [set a limit for one trial](#try-a-90-second-report).
 
 Want a worker ready when the first request arrives? [Start the worker before the request](#start-the-worker-before-the-request).
 
@@ -72,6 +74,53 @@ gh first-worker --help
 The download needs GitHub. After that, setup and the SQLite examples work offline without npm or a Primitive account. Running the PostgreSQL report also requires `pg` and a database.
 
 Already use Carapace with `gh`? [Add tab completion for report commands](completions/README.md).
+
+## Keep your first TypeScript job
+
+**Already tried saving `report-1` in `first-job/`?** Skip setup and [check the receipt](#finish-report-1-in-a-new-terminal). For another ID or worker, [recover the original request](#recover-a-saved-request). Don’t save again to check.
+
+For a new job, use [v1.36.0 or later](#install) on one machine with private persistent storage. Start in the package that owns the function. If `first-job/` exists or you need a separate mount, [choose another layout](#use-your-own-function).
+
+Substitute your own file and named export below. Use `.mts` for ESM in a CommonJS app. Keep a small synthetic input in a regular `sample.json` file. For the [timesheet](#try-your-function-before-setup), use `src/report.ts` and `[30,45,75]`. If you used `try-app`, keep the same input file. Both `try` and `try-app` discard their queues.
+
+```sh
+pwd -P &&
+gh first-worker init './src/report.ts#buildReport'
+```
+
+Note the path. Skip the printed `demo-1` exercise. Review `first-job/`, your code and all imports. The check runs top-level code with your permissions. Keep the calculation safe to repeat.
+
+```sh
+node first-job/worker.mjs check-module
+```
+
+Stop unless the check succeeds with `{"status":"loaded"}`. Save once. This queues the input without starting a worker.
+
+```sh
+node first-job/worker.mjs request report-1 --input-file sample.json
+```
+
+### Finish report-1 in a new terminal
+
+After the save exits, close the terminal. Return to the recorded path on the same disk. Even if you missed the reply, check with the original worker and exact input bytes.
+
+```sh
+gh first-worker confirm report-1 sample.json --default
+```
+
+Expect `{"worker":"first-job","id":"report-1","status":"pending"}`. If the same request says `succeeded`, skip to `result-checked`. Stop on `conflict`, any other reply or an error. Only run a `pending` job with approval and no active worker. Allow two minutes including startup.
+
+```sh
+node first-job/worker.mjs work-checked report-1 --timeout-ms 120000 --input-file sample.json
+```
+
+Check again with `confirm`, including after a timeout or lost reply. Once it says `succeeded`, read the saved answer without running the function again.
+
+```sh
+node first-job/worker.mjs result-checked report-1 --input-file sample.json
+```
+
+Expect `{"hours":2.5}` for the timesheet. Keep `first-job/`, the code and `sample.json` together. Only the entry file is pinned.
 
 ## Where should a report run?
 
@@ -422,7 +471,7 @@ The command copies the file as an ES module into a private temporary directory. 
 - Use one JSON value on standard input. The source, input and JSON result can each be up to 256 KiB. By default, input, setup, calculation and verification share a 30-second limit.
 - Use a writable system temporary directory outside the project. The command removes its queue and copy of the file before printing the result. An interruption can leave a `gh-first-worker-trial-*` folder there. The command never resumes your app's existing requests.
 
-If the answer matches, [create a worker you can keep](#use-your-own-function). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For local imports, [try the report in your app](#try-a-report-with-local-imports).
+If the answer matches, [create a worker you can keep](#keep-your-first-typescript-job). For a CommonJS app, use `.mts` for TypeScript with ESM exports. For local imports, [try the report in your app](#try-a-report-with-local-imports).
 
 ### Try a report with local imports
 
@@ -452,7 +501,7 @@ gh first-worker try-app './src/report.ts#buildReport' --run-trusted --timing --t
 
 `calculationMs` measures elapsed time inside the function, including waits. Startup, loading the module and saving the result are separate. If the timesheet takes 4 ms locally but the request takes 9 seconds, measure the rest of the route. One run can’t tell you typical latency. [Model two reports arriving together](#will-one-worker-be-enough) before choosing a worker count. Keep it inline if it fits under load and can stop on disconnect.
 
-Expect `"mode":"temporary"`, a change from `pending` to `succeeded` and your answer in `result`. For the timesheet, look for 2.5 hours. The command discards its queue. An interruption can leave a private `.first-worker-try-*` directory in the app. Keep it out of Git. To save a **new** job, [create a persistent worker](#use-your-own-function).
+Expect `"mode":"temporary"`, a change from `pending` to `succeeded` and your answer in `result`. For the timesheet, look for 2.5 hours. The command discards its queue. An interruption can leave a private `.first-worker-try-*` directory in the app. Keep it out of Git. To save a **new** job, [create a persistent worker](#keep-your-first-typescript-job).
 
 ### Check a function in a Next.js route group
 
@@ -485,7 +534,7 @@ gh first-worker try './src/report.ts#buildReport' --timeout-ms 120000 --input-fi
 
 Put the timeout before `--input-file`, or replace `--input-file sample.json` with `< sample.json`. Choose 1 to 3,600,000 whole milliseconds. The other steps still share 30 seconds. Check the printed result against the expected answer. A timeout or cancellation during the calculation stops the direct worker. The trial waits for it to exit before removing the temporary queue. It never retries. A forced exit can leave the folder behind.
 
-For older versions, or to keep a result for staging, [use `init`](#use-your-own-function) for a new job. After [confirming the saved request](#recover-a-saved-request) is pending and no worker is active, use `node first-job/worker.mjs work-checked report-1 --timeout-ms 120000 < sample.json` with the original ID, worker and sample. After a lost reply, confirm again before deciding what to do.
+To keep the result, [save a new job with the same two-minute limit](#keep-your-first-typescript-job). For older versions, [use `init`](#use-your-own-function) for a new job. After [confirming the saved request](#recover-a-saved-request) is pending and no worker is active, use `node first-job/worker.mjs work-checked report-1 --timeout-ms 120000 < sample.json` with the original ID, worker and sample. After a lost reply, confirm again before deciding what to do.
 
 ### Try a CSV from a file
 
