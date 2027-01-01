@@ -15,7 +15,7 @@ const positions = {
   stage: [[], [], [], ["--name", "--timeout-seconds"]],
   size: [[], [], ["--demo", "--timing-log", "--trial-arrivals"]],
 };
-const commands = ["check", "check-stage", "confirm", "csv", "forecast", "init", "invoice", "plan-next-report", "postgres", "size", "stage", "try-app", "where"];
+const commands = ["check", "check-csv", "check-stage", "confirm", "csv", "forecast", "init", "invoice", "plan-next-report", "postgres", "size", "stage", "try-app", "where"];
 assert.deepEqual(spec.commands.map(c => c.name), commands);
 assert.equal(spec.name, "gh-first-worker");
 assert.deepEqual(Object.keys(spec).sort(), ["commands", "description", "name"]);

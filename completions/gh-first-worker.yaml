@@ -3,6 +3,7 @@
   "description": "Choose and try a background worker locally",
   "commands": [
     {"name": "check", "description": "Check whether a TypeScript export can run on its own"},
+    {"name": "check-csv", "description": "Check a saved CSV by ID and month without running the worker"},
     {
       "name": "check-stage",
       "description": "Check five files against the original completed job",
