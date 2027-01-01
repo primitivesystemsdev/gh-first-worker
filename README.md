@@ -64,10 +64,10 @@ Check `gh extension list` before changing an existing install. Confirm the sourc
 - [Check a saved request](#recover-a-saved-request) with `gh first-worker confirm` on v1.36.0 or later.
 - [Check an existing stage](#did-staging-finish) with `gh first-worker check-stage` on v1.37.0 or later.
 
-For a new install, first verify the [v1.37.0 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.37.0).
+For a new install, first verify the [v1.37.1 tag](https://github.com/primitivesystemsdev/gh-first-worker/tree/v1.37.1).
 
 ```sh
-gh extension install primitivesystemsdev/gh-first-worker --pin v1.37.0
+gh extension install primitivesystemsdev/gh-first-worker --pin v1.37.1
 gh first-worker --help
 ```
 
@@ -357,7 +357,9 @@ Lost a reply? Return to the directory containing the original `first-export.sqli
 node worker.mjs status november
 ```
 
-Stop on error or a different ID or month. For `pending`, check whether another worker is running. If none is, check `node worker.mjs --help`. When it lists `work-checked`, run `node worker.mjs work-checked november 2026-11`. This checks the month again before calculating or replaying. Older workers can use `node worker.mjs work november` after the status check. Check status again.
+Stop on error or a different ID or month. Check `node worker.mjs --help`. If it omits `work-checked`, [check the saved row and recover the CSV](https://github.com/primitivesystemsdev/examples/blob/0ce29e7ed5a92f4c15f442db94c3a0e7b4c6d3b3/docs/first-worker.md#save-a-csv-from-an-older-starter) and skip the steps below. Older workers can report `pending` after a partial restore. Running `work` can overwrite a saved CSV.
+
+For `pending` with no active worker, run `node worker.mjs work-checked november 2026-11` with the original ID and month. Check status again.
 
 After success, use `node save-csv.mjs november 2026-11 november.csv` with an unused filename. If you lost the **save** reply, compare the existing file first. For an older worker, first check that `node save-csv.mjs --help` lists `--check`.
 
@@ -560,20 +562,20 @@ node ./gh-first-worker demo
 
 This runs offline without an extension, plugin or account. Look for `"before":"pending"`, `"after":"succeeded"`, a total of 250 cents and one completed job. The [demo](#try-one-job) and [function trial](#try-your-function-before-setup) remove their temporary queues. To [compare a finished calculation](#try-a-finished-report-as-a-primitive-job), use a completed job whose files you kept.
 
-The [v1.37.0 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
+The [v1.37.1 guide](skills/typescript-background-worker/SKILL.md) shows how to keep the exact synthetic input from a successful `try-app` trial when you want a saved result. The command works on v1.26.0 and later. Timing needs v1.27.0. [Sizing from two timed trials](#will-one-worker-be-enough) needs v1.28.0. [Timing logs](#replay-a-timing-log) need v1.30.0. Already on v1.8.0? You can keep using it for `stage --name`. Preview the guide with GitHub CLI 2.94.0. Preview and installation contact GitHub and may require sign-in.
 
 ```sh
-gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.37.0
+gh skill preview primitivesystemsdev/gh-first-worker typescript-background-worker@v1.37.1
 ```
 
 In a trusted Git project, check `gh skill list` first. If the guide is absent and you want it in Codex, run the following. For Claude Code, replace `codex` with `claude-code` in both commands.
 
 ```sh
-gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.37.0 --agent codex --scope project
+gh skill install primitivesystemsdev/gh-first-worker typescript-background-worker --pin v1.37.1 --agent codex --scope project
 gh skill list --scope project --agent codex --json skillName,version,pinned
 ```
 
-Look for `typescript-background-worker`, version `v1.37.0` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
+Look for `typescript-background-worker`, version `v1.37.1` and `"pinned":true`. This adds one Markdown file to the project. The [extension](#install) is separate.
 
 In a new session, substitute your file and export in this request. For [route groups](#check-a-function-in-a-nextjs-route-group), keep the literal brackets and parentheses.
 
